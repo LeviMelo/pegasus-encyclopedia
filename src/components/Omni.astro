@@ -30,15 +30,15 @@ const id = size === "head" ? "omni-h" : "omni-b";
       const ranked = rank(q), hits = ranked.hits; topScore = ranked.top;
       const looksCode = /\d/.test(q) && q.length >= 2 && !/\s/.test(q);
       let html = "";
-      if (looksCode) html += `<a href="${base}/codes/?q=${encodeURIComponent(q)}"><span class="k">${KIND.code[PT ? 1 : 0]}</span><span class="t"><b>${esc(q)}</b><span>${PT ? "o que significa em cada vocabulário" : "what it means in every vocabulary"}</span></span></a>`;
+      if (looksCode) html += `<a role="option" aria-label="${KIND.code[PT ? 1 : 0]}: ${esc(q)}" href="${base}/codes/?q=${encodeURIComponent(q)}"><span class="k">${KIND.code[PT ? 1 : 0]}</span><span class="t"><b>${esc(q)}</b><span>${PT ? "o que significa em cada vocabulário" : "what it means in every vocabulary"}</span></span></a>`;
       for (const r of hits) {
         const label = labelOf(r), keyText = keyOf(r);
-        html += `<a href="${base}${r[3]}"><span class="k">${KIND[r[0]][PT ? 1 : 0]}</span><span class="t"><b>${esc(keyText)}</b><span>${esc(String(label).slice(0, 110))}</span></span></a>`;
+        html += `<a role="option" aria-label="${KIND[r[0]][PT ? 1 : 0]}: ${esc(keyText)}, ${esc(String(label).slice(0, 80))}" href="${base}${r[3]}"><span class="k">${KIND[r[0]][PT ? 1 : 0]}</span><span class="t"><b>${esc(keyText)}</b><span>${esc(String(label).slice(0, 110))}</span></span></a>`;
       }
       // plain words (a disease, a theme, perhaps a year): the datasets that record them, by name or by ICD-10 code
       const yr = q.split(/\s+/).find((w) => /^(19|20)\d\d$/.test(w)), words = q.split(/\s+/).filter((w) => w && w !== yr).join(" ");
-      if (!looksCode || yr) if (words) html += `<a class="ds-a" href="${base}/datasets/?q=${encodeURIComponent(words)}${yr ? `&from=${yr}&to=${yr}` : ""}"><span class="k">${KIND.d[PT ? 1 : 0]}</span><span class="t">${PT ? "Bases que registram" : "Datasets that record"} “${esc(words)}”${yr ? (PT ? ` em ${yr}` : ` in ${yr}`) : ""}</span></a>`;
-      html += `<a class="more-a" href="${base}/search/?q=${encodeURIComponent(q)}"><span class="k">${KIND.text[PT ? 1 : 0]}</span><span class="t">${PT ? "Buscar" : "Search all pages for"} “${esc(q)}”</span></a>`;
+      if (!looksCode || yr) if (words) html += `<a role="option" class="ds-a" href="${base}/datasets/?q=${encodeURIComponent(words)}${yr ? `&from=${yr}&to=${yr}` : ""}"><span class="k">${KIND.d[PT ? 1 : 0]}</span><span class="t">${PT ? "Bases que registram" : "Datasets that record"} “${esc(words)}”${yr ? (PT ? ` em ${yr}` : ` in ${yr}`) : ""}</span></a>`;
+      html += `<a role="option" class="more-a" href="${base}/search/?q=${encodeURIComponent(q)}"><span class="k">${KIND.text[PT ? 1 : 0]}</span><span class="t">${PT ? "Buscar" : "Search all pages for"} “${esc(q)}”</span></a>`;
       list.innerHTML = html; list.classList.add("on"); sel = -1;
     };
     input.addEventListener("focus", () => { load(rootPath).then(render); });

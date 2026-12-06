@@ -192,7 +192,15 @@ const facets = [
       sum.innerHTML = `<b>${PTL ? (yrs ? `Cobrindo ${yrs}, em colunas de CID-10 sobre` : "Em colunas de CID-10 sobre") : (yrs ? `Covering ${yrs}, in ICD-10 columns about` : "In ICD-10 columns about")}:</b> ` + [...by.entries()].sort((a, b) => weight(b[1]) - weight(a[1])).map(([k, ds]) => `<b>${k}</b> (${ds.length}): ${ds.slice(0, 5).join(", ")}${ds.length > 5 ? "…" : ""}`).join("; ") + ".";
     } else sum.textContent = "";
     // the datasets found only by the code follow those named for the words, those with the most ICD-10 columns first
-    if (rows.some((r) => r.classList.contains("via-icd"))) { const tb = table.tBodies[0]; tb.append(...rows.filter((r) => !r.classList.contains("via-icd")), ...rows.filter((r) => r.classList.contains("via-icd")).sort((a, b) => Number(b.dataset.icdn) - Number(a.dataset.icdn))); }
+    // two labelled groups when the code adds datasets: those named for the words, then those recording it as a code
+    table.tBodies[0].querySelectorAll("tr.grp-row").forEach((g) => g.remove());
+    if (rows.some((r) => r.classList.contains("via-icd"))) {
+      const tb = table.tBodies[0], named = rows.filter((r) => !r.classList.contains("via-icd")), coded = rows.filter((r) => r.classList.contains("via-icd")).sort((a, b) => Number(b.dataset.icdn) - Number(a.dataset.icdn));
+      const head = (t: string) => { const tr = document.createElement("tr"); tr.className = "grp-row"; tr.innerHTML = `<td colspan="8"><b>${t}</b></td>`; return tr; };
+      const nNamed = named.filter((r) => !r.hidden).length, w = textOf();
+      tb.append(head(PTL ? `Bases sobre “${w}” (${nNamed})` : `Datasets about “${w}” (${nNamed})`), ...named,
+        head(PTL ? `Bases que o registram como código CID-10, entre outros diagnósticos ou causas (${coded.length})` : `Datasets that record it as an ICD-10 code, among other diagnoses or causes (${coded.length})`), ...coded);
+    }
     // counts: how many rows each option would show, given the other filters
     for (const f of facets) {
       const k = f.dataset.facet!;
