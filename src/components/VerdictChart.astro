@@ -2,7 +2,7 @@
 // Each judged run of a linkage: its false-match (chance) rate's 95% upper bound against the strongest held-out check's
 // agreement. Bands are drawn only when the map carries the verdict's thresholds.
 import { verdictOf } from "../lib/data";
-interface Props { runs: any[]; bands: { band: string; chance_upper95_max: number; held_out_min: number }[] }
+interface Props { runs: any[]; bands: { band: string; chance_upper95_max: number; held_out_min: number; min_compared?: number | null }[] }
 const { runs, bands } = Astro.props;
 const pts = runs.filter((r) => r.chance_upper95_percent != null && r.held_out_percent != null);
 const W = 640, H = 320, L = 52, R = 16, T = 14, B = 42;
@@ -44,6 +44,7 @@ const sorted = [...bands].sort((a, b) => b.chance_upper95_max - a.chance_upper95
       <span><span class="sw" style="background:var(--star);border-radius:50%"></span>use with caution or depends on the stratum</span>
       <span><span class="sw" style="background:var(--ink-3);border-radius:50%"></span>not viable</span>
     </div>
+    {bands.length > 0 && <p class="figcap">A run is viable when the upper end of its chance rate's 95% interval is at most {bands.find((b) => b.band === "viable")?.chance_upper95_max}% and its strongest check against facts held out of the matching agrees at least {bands.find((b) => b.band === "viable")?.held_out_min}% of the time; to be used with caution, at most {bands.find((b) => b.band === "caution")?.chance_upper95_max}% and at least {bands.find((b) => b.band === "caution")?.held_out_min}%.{bands[0].min_compared ? ` A held-out check counts only when it compares at least ${bands[0].min_compared.toLocaleString("en")} pairs.` : ""} The thresholds were fixed before any result.</p>}
     {bands.length === 0 && <p class="figcap">The verdict's thresholds are not in this edition's map, so the viable and caution zones are not drawn; each run's verdict is shown by its colour.</p>}
     {runs.length > pts.length && <p class="figcap">{runs.length - pts.length} more run{runs.length - pts.length > 1 ? "s lack" : " lacks"} a chance rate or a held-out check and {runs.length - pts.length > 1 ? "are" : "is"} listed below only.</p>}
   </div>
