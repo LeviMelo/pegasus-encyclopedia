@@ -42,6 +42,8 @@ def diff(cur: sqlite3.Connection, prev: sqlite3.Connection) -> dict:
         "datasets_added": sorted(b["datasets"].keys() - a["datasets"].keys()),
         "datasets_removed": sorted(a["datasets"].keys() - b["datasets"].keys()),
         "datasets_named": sorted(d for d in ds_shared if b["datasets"][d] and not a["datasets"][d]),
+        "datasets_renamed": [[d, a["datasets"][d], b["datasets"][d]] for d in sorted(ds_shared)
+                             if a["datasets"][d] and b["datasets"][d] and a["datasets"][d] != b["datasets"][d]],
         "columns_added": dict(cols_added), "columns_removed": dict(cols_removed),
         "variables_named": [list(k) for k in named], "variables_unnamed": [list(k) for k in unnamed],
         "variables_described": [list(k) for k in described], "variables_undescribed": [list(k) for k in undescribed],

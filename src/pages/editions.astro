@@ -8,13 +8,14 @@ const mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
 const d = optional<any>("edition_diff.json", { previous: null });
 const cnt = (o: any) => (Array.isArray(o) ? o.length : Object.values(o ?? {}).reduce((a: number, v: any) => a + v.length, 0));
 const lines = d.previous ? [
-  ["datasets added", d.datasets_added], ["datasets removed", d.datasets_removed], ["datasets given an English name", d.datasets_named],
+  ["datasets added", d.datasets_added], ["datasets removed", d.datasets_removed], ["datasets given an English name", d.datasets_named], ["datasets whose English name changed", d.datasets_renamed],
   ["columns added", d.columns_added], ["columns removed", d.columns_removed],
   ["column names described for the first time", d.variables_described], ["column names no longer described", d.variables_undescribed],
   ["column names given an English name", d.variables_named], ["column names that lost their English name", d.variables_unnamed],
   ["column names whose meaning now comes from another source", d.variables_source_changed],
 ].filter(([, v]) => cnt(v) > 0) : [];
-const show = (v: any) => Array.isArray(v) ? v.map((x: any) => Array.isArray(x) ? `${x[0]}.${x[1]}${x[2] ? ` (${x[2]} to ${x[3]})` : ""}` : x)
+const show = (v: any) => Array.isArray(v) ? v.map((x: any) => !Array.isArray(x) ? x : x.length === 3 ? `${x[0]}: ${x[1]} → ${x[2]}`
+    : `${x[0]}.${x[1]}${x[2] ? ` (${x[2]} to ${x[3]})` : ""}`)
   : Object.entries(v).map(([k, xs]: any) => `${k}: ${xs.join(", ")}`);
 ---
 <Base title="Editions" nav="editions">
