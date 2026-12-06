@@ -186,7 +186,8 @@ const CHUNK = c.chunk ?? 256;
             return (v[2] === "column" ? esc(t) : '<a href="' + BASE + P + "/vocabularies/" + v[0] + '/">' + esc(t) + "</a>") + ' <span class="tag">' + esc(SCOPE[v[2]] || v[2]) + "</span>";
           }
           function rowHtml(h, r) {
-            var v = listing[h.vi], code = r[0] === r[1] ? r[0] : r[0] + "–" + r[1];
+            var v = listing[h.vi], dot = function (c) { return v[0] === "icd10" && /^[A-Z][0-9]{3}$/.test(c) ? c.slice(0, 3) + "." + c.slice(3) : c; };
+            var code = r[0] === r[1] ? dot(r[0]) : dot(r[0]) + "–" + dot(r[1]);
             var lab = esc(r[2] || "") + (r[4] ? ' <span class="tiny faint">' + esc(r[4]) + "</span>" : "");
             if (v[6] && r[0] === r[1]) lab += ' <details class="code-hier" data-tree="' + esc(v[6]) + '" data-code="' + esc(r[0]) + '" data-v="' + esc(v[0]) + '"><summary class="tiny">' + T("hierarchy", "hierarquia") + "</summary></details>";
             var w = winText(r[3]);
@@ -212,7 +213,11 @@ const CHUNK = c.chunk ?? 256;
             if (!st.vf) h += facets(); else h += facets();
             if (st.yr) h += '<p class="tiny muted">' + T("Rows not valid in " + st.yr + " are left out; the counts above are before that filter.", "As linhas não válidas em " + st.yr + " ficam de fora; as contagens acima são anteriores a esse filtro.") + "</p>";
             if (!shown.length) h += '<p class="note">' + T("No matching row is valid in that year.", "Nenhuma linha correspondente é válida nesse ano.") + "</p>";
-            else h += '<div class="table-wrap"><table class="data code-table"><thead><tr><th>' + T("Code", "Código") + "</th><th>" + T("Label", "Rótulo") + "</th><th>" + T("Vocabulary", "Vocabulário") + "</th><th>" + T("Valid", "Válido") + "</th><th>" + T("Carried by", "Carregado por") + "</th></tr></thead><tbody>" + shown.map(function (x) { return rowHtml(x[0], x[1]); }).join("") + "</tbody></table></div>";
+            else h += '<div class="table-wrap"><table class="data code-table"><thead><tr><th>' + T("Code", "Código") + "</th><th>" + T("Label", "Rótulo") + "</th><th>" + T("Vocabulary", "Vocabulário") + "</th><th>" + T("Valid", "Válido") + "</th><th>" + T("Carried by", "Carregado por") + "</th></tr></thead><tbody>" + shown.map(function (x, i) {
+              // the same characters in another vocabulary can mean something else: say so where the shared classifications end
+              var cur = listing[x[0].vi][2] === "canonical", prev = i > 0 && listing[shown[i - 1][0].vi][2] === "canonical";
+              var sep = !cur && prev ? '<tr class="grp-row"><td colspan="5">' + T("Below: the same characters in other code tables, where they may mean something else. Read the vocabulary before using a row.", "Abaixo: os mesmos caracteres em outras tabelas de códigos, onde podem significar outra coisa. Leia o vocabulário antes de usar uma linha.") + "</td></tr>" : "";
+              return sep + rowHtml(x[0], x[1]); }).join("") + "</tbody></table></div>";
             if (st.shown.length > shown.length || st.cursor < st.list.length) h += '<p><button type="button" class="btn" id="code-more">' + T("Show more", "Mostrar mais") + "</button></p>";
             out.innerHTML = h;
           }

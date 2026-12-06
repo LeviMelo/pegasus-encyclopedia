@@ -15,6 +15,8 @@ const cell = (a: string, b: string) => sysPairs.get(a < b ? `${a}|${b}` : `${b}|
 // order systems by how connected they are at record level, most first
 const degree = (s: string) => sysList.reduce((t: number, o: string) => t + (o !== s && ["key", "link"].includes(cell(s, o)?.level ?? "") ? 1 : 0), 0);
 const order = [...sysList].sort((a, b) => degree(b) - degree(a) || a.localeCompare(b));
+// systems with no record-level connection are folded away by default: their row would only repeat "aggregate only"
+const aggOnly = new Set(order.filter((s) => degree(s) === 0));
 const recCount = (c: any) => c.pairs.filter((p: any) => p.how.some((x: any) => x.kind === "key" || (x.kind === "link" && x.verdict && !x.verdict.startsWith("not")))).length;
 const firstDs = (s: string) => [...sysOf].find(([, x]: any) => x === s)?.[0] ?? "";
 const detail: Record<string, any> = {};
@@ -39,15 +41,19 @@ const L = {
 <div class="sysmatrix" data-sysmatrix>
   <div class="matrix-legend">
     <span><i class="rec"></i>{L.key}</span><span><i class="link"></i>{L.link}</span><span><i class="agg"></i>{L.agg}</span>
+    <span><i class="none"></i>{tr("no declared connection", "nenhuma conexão declarada")}</span><span><i class="self"></i>{tr("same system", "mesmo sistema")}</span>
     <span class="faint">{tr("The number is the dataset pairs that join at record level. Click a cell for the pairs and their routes.", "O número é o de pares de bases que se ligam no nível de registro. Clique numa célula para ver os pares e suas rotas.")}</span>
   </div>
+  {aggOnly.size > 0 && <p class="small" style="margin:0.2rem 0 0.4rem"><button class="btn" type="button" data-agg-toggle aria-pressed="false"
+    data-show={tr(`Show the ${aggOnly.size} systems linked only through aggregates`, `Mostrar os ${aggOnly.size} sistemas ligados só por agregados`)}
+    data-hide={tr(`Hide the ${aggOnly.size} systems linked only through aggregates`, `Ocultar os ${aggOnly.size} sistemas ligados só por agregados`)}>{tr(`Show the ${aggOnly.size} systems linked only through aggregates`, `Mostrar os ${aggOnly.size} sistemas ligados só por agregados`)}</button></p>}
   <div class="matrix-wrap" style={compact ? "max-height:none" : undefined}>
     <table class="matrix">
-      <thead><tr><th class="corner">{tr("System", "Sistema")}</th>{order.map((s) => <th class="v mono" title={sysName.get(s)}><a href={h(`/systems/${s}/`)} style="color:inherit">{s}</a></th>)}</tr></thead>
+      <thead><tr><th class="corner">{tr("System", "Sistema")}</th>{order.map((s) => <th class="v" data-agg-only={aggOnly.has(s) ? "" : undefined} hidden={aggOnly.has(s)} title={sysName.get(s)}><a href={h(`/systems/${s}/`)} style="color:inherit">{s}</a></th>)}</tr></thead>
       <tbody>
         {order.map((a) => (
-          <tr>
-            <th><a href={h(`/systems/${a}/`)} class="mono" style="color:inherit">{a}</a> <span class="faint tiny">{(sysName.get(a) ?? "").slice(0, compact ? 0 : 34)}</span></th>
+          <tr data-agg-only={aggOnly.has(a) ? "" : undefined} hidden={aggOnly.has(a)}>
+            <th title={sysName.get(a)}><a href={h(`/systems/${a}/`)} style="color:inherit;font-weight:600">{a}</a>{!compact && <span class="faint tiny"> {sysName.get(a)}</span>}</th>
             {order.map((b) => {
               const c = cell(a, b);
               const key = a < b ? `${a}|${b}` : `${b}|${a}`;
@@ -55,7 +61,7 @@ const L = {
               const lvl = c?.level ?? "none";
               const tip = lvl === "none" ? `${a} × ${b}: ${tr("no declared connection", "nenhuma conexão declarada")}`
                 : `${a} × ${b}: ${lvl === "key" ? L.key : lvl === "link" ? L.link : L.agg}${n ? `; ${n} ${tr("record-level dataset pairs", "pares de bases no nível de registro")}` : ""}${c?.vocab.length ? `; ${tr("shared", "compartilham")}: ${c.vocab.join(", ")}` : ""}`;
-              return <td class={`c ${cls(c, a === b)}`} data-tip={tip}>{lvl !== "none" && <button type="button" data-cell={key} style="all:unset;display:block;width:100%;height:100%;line-height:1.6rem;cursor:pointer">{n || ""}</button>}</td>;
+              return <td class={`c ${cls(c, a === b)}`} data-agg-only={aggOnly.has(b) ? "" : undefined} hidden={aggOnly.has(b)} data-tip={tip}>{lvl !== "none" && <button type="button" data-cell={key} style="all:unset;display:block;width:100%;height:100%;line-height:1.6rem;cursor:pointer">{n ? <b class="n">{n}</b> : ""}</button>}</td>;
             })}
           </tr>
         ))}
@@ -70,6 +76,12 @@ const L = {
   for (const root of document.querySelectorAll<HTMLElement>("[data-sysmatrix]")) {
     const data = JSON.parse(root.querySelector(".sm-data")!.textContent || "{}");
     const panel = root.querySelector<HTMLElement>(".sm-detail")!;
+    const tg = root.querySelector<HTMLButtonElement>("[data-agg-toggle]");
+    tg?.addEventListener("click", () => {
+      const on = tg.getAttribute("aria-pressed") !== "true";
+      tg.setAttribute("aria-pressed", String(on)); tg.textContent = on ? tg.dataset.hide! : tg.dataset.show!;
+      for (const el of root.querySelectorAll<HTMLElement>("[data-agg-only]")) el.hidden = !on;
+    });
     const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
     root.addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>("[data-cell]");

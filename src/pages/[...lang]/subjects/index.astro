@@ -9,15 +9,15 @@ const { pt, tr, h, en } = i18n(Astro.url);
 const ss = subjects();
 const kinds = [...new Set(ss.map((s) => s.kind ?? "other"))].sort((a, b) => Object.keys(KIND_LABEL).indexOf(a) - Object.keys(KIND_LABEL).indexOf(b));
 ---
-<Base title={tr("Subjects", "Sujeitos")} nav="subjects">
-  <div class="page-head"><h1>{tr("Subjects", "Sujeitos")}</h1>
+<Base title={tr("Subjects", "Entidades")} nav="subjects">
+  <div class="page-head"><h1>{tr("Subjects", "Entidades")}</h1>
     <span class="faint small">{tr("What the data observes: people, events, institutions and places. Each opens as a grid of what every dataset records about it.", "O que os dados observam: pessoas, eventos, instituições e lugares. Cada um abre como uma grade do que cada base registra sobre ele.")}</span></div>
-  {!connected() ? <Missing what={tr("subjects", "os sujeitos")} table="subjects" /> : kinds.map((k) => (
+  {!connected() ? <Missing what={tr("subjects", "as entidades")} table="subjects" /> : kinds.map((k) => (
     <>
       <div class="section-head"><h2>{KIND_LABEL[k] ? kindLabel(k, pt) : (k === "other" ? tr("Not yet defined", "Ainda não definido") : k)}</h2></div>
       <div class="table-wrap">
         <table class="data">
-          <thead><tr><th data-sort>{tr("Subject", "Sujeito")}</th><th>{tr("What it is", "O que é")}</th><th data-sort="num" class="num">{tr("Datasets", "Bases")}</th><th data-sort="num" class="num">{tr("Columns", "Colunas")}</th><th>{tr("Records joined by", "Registros ligados por")}</th></tr></thead>
+          <thead><tr><th data-sort>{tr("Subject", "Entidade")}</th><th>{tr("What it is", "O que é")}</th><th data-sort="num" class="num">{tr("Datasets", "Bases")}</th><th data-sort="num" class="num">{tr("Columns", "Colunas")}</th><th>{tr("Records joined by", "Registros ligados por")}</th></tr></thead>
           <tbody>
             {ss.filter((s) => (s.kind ?? "other") === k).sort((a, b) => b.datasets - a.datasets).map((s) => (
               <tr><td><a href={h(`/subjects/${s.slug}/`)} style="font-weight:500">{s.subject}</a></td>

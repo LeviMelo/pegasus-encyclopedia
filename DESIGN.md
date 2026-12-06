@@ -187,11 +187,11 @@ pegasus_data (repo)                       pegasus-encyclopedia (this repo)
   pegasus_data's own readers (`tools/export_codes.py`: the canonical tables, each system's label-pack rows with their
   windows, the code trees) and attached to the release as `codes.sqlite.gz`, so the site never re-reads the resources
   by rules of its own.
-- **Static, no server.** Astro (content from JSON, interactive islands only where needed); graphs with
-  graphology + sigma.js (the sky) and a lighter renderer for ego-graphs; charts drawn as SVG at build time (coverage, column lifetimes, timelines: static, themable, readable without
+- **Static, no server.** Astro (content from JSON, interactive islands only where needed); no graph
+  library (connections are matrices and tables, revision 2); charts drawn as SVG at build time (coverage, column lifetimes, timelines: static, themable, readable without
   JavaScript; Observable Plot where a chart needs client-side interaction); search with
-  Pagefind; code lookup from per-vocabulary JSON shards loaded on demand (DuckDB-WASM only if shards prove too
-  coarse).
+  Pagefind; code lookup from JSON shards loaded on demand: per vocabulary, by the code's first two characters and
+  by label word (DuckDB-WASM only if shards prove too coarse).
 - **Graceful contract.** The build reads the map's tables by name and degrades a page (with a visible note) when a
   table is absent, so the site never breaks when pegasus_data's map evolves.
 - **Privacy.** Only metadata is published. Personal identifiers (CPF, CNS, names) appear as flagged connections,

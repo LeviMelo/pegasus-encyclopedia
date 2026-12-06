@@ -31,7 +31,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
     <div><dt>{tr("From", "De")}</dt><dd>{l.left ? <a class="mono" href={h(`/datasets/${l.left}/`)}>{l.left}</a> : l.left_dataset} <span class="muted">{dsName(l.left, l.left_name)}</span></dd></div>
     <div><dt>{tr("To", "Para")}</dt><dd>{l.right ? <a class="mono" href={h(`/datasets/${l.right}/`)}>{l.right}</a> : l.right_dataset} <span class="muted">{dsName(l.right, l.right_name)}</span></dd></div>
     <div><dt>{tr("Joins", "Liga")}</dt><dd>{l.same_event ? tr("the same event on both sides", "o mesmo evento nos dois lados") : tr("the same person, in two events", "a mesma pessoa, em dois eventos")}</dd></div>
-    <div><dt>{tr("Best verdict", "Melhor veredito")}</dt><dd><Verdict v={l.best} /></dd></div>
+    <div><dt>{stale ? tr("Best verdict found (not recomputed)", "Melhor veredito encontrado (não recalculado)") : tr("Best verdict", "Melhor veredito")}</dt><dd style={stale ? "opacity:0.7" : undefined}><Verdict v={l.best} />{stale && <span class="small muted"> {tr("historical", "histórico")}</span>}</dd></div>
     <div><dt>{tr("Runs", "Execuções")}</dt><dd>{runs.length}, {nowCurrent} {tr("current", "atuais")}{tally.length > 0 && <span class="small muted"> ({tally.map(([k, c]) => `${c} ${verdictOf(k, pt)?.label.toLowerCase()}`).join(", ")})</span>}</dd></div>
   </dl>
   {vb && cb && (
@@ -67,7 +67,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
         <input id="rn-q" type="search" placeholder={tr("Filter by period, place or code", "Filtrar por período, lugar ou código")} aria-label={tr("Filter runs", "Filtrar execuções")} />
         <select id="rn-v" aria-label={tr("Verdict", "Veredito")}><option value="">{tr("Any verdict", "Qualquer veredito")}</option>{verdictsHere.map((v) => <option value={v}>{verdictOf(v, pt)?.label}</option>)}</select>
         <select id="rn-g" aria-label={tr("Geography", "Geografia")}><option value="">{tr("Any geography", "Qualquer geografia")}</option>{geos.map((g) => <option value={g}>{g}</option>)}</select>
-        <label class="sans small"><input id="rn-c" type="checkbox" /> {tr("current only", "apenas atuais")}</label>
+        <label class="small"><input id="rn-c" type="checkbox" /> {tr("current only", "apenas atuais")}</label>
         <span class="count" id="rn-n"></span>
         <span class="spacer"></span>
         <button type="button" class="btn" data-csv="rn-table" data-name={l.name + "-runs"}>{tr("Export CSV", "Exportar CSV")}</button>

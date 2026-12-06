@@ -25,7 +25,7 @@ const TYPE = (t: string) => (t === "C" ? tr("text", "texto") : t === "N" ? tr("n
 <Base title={v.name} description={head?.translated_name ?? undefined} index kind={tr("Column", "Coluna")} nav="variables">
   <div class="crumbs" data-pagefind-ignore><a href={h("/variables/")}>{tr("Columns", "Colunas")}</a> / <span class="mono">{v.name}</span></div>
   <div class="page-head">
-    <h1 class="mono" style="font-weight:500" data-pagefind-weight="8" data-pagefind-meta={`title:${v.name}${head?.translated_name ? " — " + head.translated_name : ""}`}>{v.name}</h1>
+    <h1 class="mono" style="font-weight:600;font-size:1.75rem" data-pagefind-weight="8" data-pagefind-meta={`title:${v.name}${head?.translated_name ? " — " + head.translated_name : ""}`}>{v.name}</h1>
     {head && <span class="muted"><span {...(head.translated_name ? en() : {})}>{pt ? head.official_name ?? head.translated_name : head.translated_name ?? head.official_name}</span></span>}
   </div>
   <dl class="facts" data-pagefind-ignore>

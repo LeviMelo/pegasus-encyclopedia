@@ -41,10 +41,10 @@ const cols = sysOrder.flatMap((sy) => bySys.get(sy)!.sort((a, b) => a.dataset.lo
 const best = (d: string, cs: any[]) => cs.map((c) => srcOf.get(`${d}|${c.column_name}`) ?? "undocumented").sort((a, b) => rank(a) - rank(b))[0];
 const yrs = (cs: any[]) => { const y = cs.flatMap((c) => [c.first_year, c.last_year]).filter(Boolean); return y.length ? `${Math.min(...y)}–${Math.max(...y)}` : tr("years not stated", "anos não declarados"); };
 ---
-<Base title={s.subject} description={s.what ?? undefined} index kind={tr("Subject", "Sujeito")} nav="subjects">
-  <div class="crumbs" data-pagefind-ignore><a href={h("/subjects/")}>{tr("Subjects", "Sujeitos")}</a> / {kindName}</div>
+<Base title={s.subject} description={s.what ?? undefined} index kind={tr("Subject", "Entidade")} nav="subjects">
+  <div class="crumbs" data-pagefind-ignore><a href={h("/subjects/")}>{tr("Subjects", "Entidades")}</a> / {kindName}</div>
   <div class="page-head"><h1 data-pagefind-meta="title" data-pagefind-weight="8">{s.subject}</h1><span class="faint">{kindName}</span></div>
-  {s.what ? <p class="lede" {...en()}>{s.what}</p> : <p class="note">{tr("The map does not define this subject yet.", "O mapa ainda não define este sujeito.")}</p>}
+  {s.what ? <p class="lede" {...en()}>{s.what}</p> : <p class="note">{tr("The map does not define this subject yet.", "O mapa ainda não define esta entidade.")}</p>}
   <dl class="facts" data-pagefind-ignore>
     <div><dt>{tr("Datasets", "Bases")}</dt><dd>{fmt(s.datasets)}</dd></div>
     <div><dt>{tr("Columns describing it", "Colunas que o descrevem")}</dt><dd>{fmt(s.columns)}</dd></div>

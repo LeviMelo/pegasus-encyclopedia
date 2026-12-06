@@ -14,7 +14,9 @@ const used = new Set(rows.flatMap((r: any) => Object.keys(r.cells)));
 const bySys = new Map<string, string[]>();
 for (const code of [...used].sort()) { const s = dsInfo.get(code)?.system ?? "?"; (bySys.get(s) ?? bySys.set(s, []).get(s)!).push(code); }
 // systems with the most identifier-bearing datasets first
-const sysOrder = [...bySys.keys()].sort((a, b) => bySys.get(b)!.length - bySys.get(a)!.length || a.localeCompare(b));
+// systems whose datasets carry the most record keys first, so the grid opens where records join
+const keyCells = (s: string) => rows.filter((r: any) => r.kind === "key").reduce((t: number, r: any) => t + bySys.get(s)!.filter((c) => r.cells[c]).length, 0);
+const sysOrder = [...bySys.keys()].sort((a, b) => keyCells(b) - keyCells(a) || bySys.get(b)!.length - bySys.get(a)!.length || a.localeCompare(b));
 const sysName = new Map(systems().map((s: any) => [s.code, name(s)]));
 const KIND: Record<string, [string, string]> = { key: ["Record keys", "Chaves de registro"], personal: ["Personal identifiers", "Identificadores pessoais"], place: ["Places", "Lugares"] };
 const groups = ["key", "personal", "place"].filter((k) => rows.some((r: any) => r.kind === k));

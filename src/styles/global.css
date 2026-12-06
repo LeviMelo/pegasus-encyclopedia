@@ -177,7 +177,8 @@ main { padding-top: 1rem; padding-bottom: 1rem; min-height: 60vh; }
 .rail li a .n { margin-left: auto; color: var(--ink-3); font-size: 0.76rem; }
 .rail .start { color: var(--conn-record); font-size: 0.7rem; }
 @media (max-width: 900px) {
-  .with-rail { grid-template-columns: 1fr; }
+  .with-rail { grid-template-columns: minmax(0, 1fr); }
+  .rail.rail-nav { display: none; }
   .rail { position: static; max-height: 14rem; border-right: 0; border-bottom: 1px solid var(--rule); padding: 0 0 0.6rem; }
 }
 
@@ -383,3 +384,18 @@ html[lang="pt-BR"] [data-en]::after { content: "EN"; }
 .subnav a:hover { color: var(--ink); text-decoration: none; background: var(--hover); }
 .subnav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--link); font-weight: 500; }
 table.matrix thead th.sys { height: 1.65rem; box-sizing: border-box; }
+
+/* the data dictionary: fixed widths, so a long meaning wraps inside its column and never pushes the years off-screen */
+table.cols-table { table-layout: fixed; width: 100%; }
+table.cols-table td { overflow-wrap: anywhere; }
+@media (max-width: 900px) { table.cols-table { min-width: 860px; } }
+@media (max-width: 900px) {
+  .table-wrap { overflow-x: auto; }
+  main, .with-rail > *, .launch > *, .page-head, .lede { min-width: 0; overflow-wrap: anywhere; }
+}
+/* a count on a hatched cell sits on a solid chip so the hatching never hides it */
+table.matrix td.c b.n { font-weight: 600; padding: 0 3px; border-radius: 2px; }
+table.matrix td.c.link b.n, table.matrix td.c.agg b.n { background: var(--surface); color: var(--ink); }
+.matrix-legend i.none { background: var(--surface); outline: 1px solid var(--rule-strong); outline-offset: -1px; }
+.matrix-legend i.self { background: var(--sunk); outline: 1px solid var(--rule); outline-offset: -1px; }
+table.data tr.grp-row td { background: var(--sunk); color: var(--ink-2); font-size: 0.8rem; padding: 0.35rem 0.6rem; }

@@ -33,7 +33,7 @@ const yMin = Math.min(...ds.map((d) => d.year_min ?? 9999)), yMax = Math.max(...
 const facet = (key: string, items: [string, string, number][], search = false) => ({ key, items, search });
 const facets = [
   { id: "system", label: tr("System", "Sistema"), search: false, items: [...sysCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, `${k}`, n, sysName.get(k) ?? ""]) },
-  { id: "subject", label: tr("Observes (subject)", "Observa (sujeito)"), search: true, items: [...subCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, k, n, ""]) },
+  { id: "subject", label: tr("Observes (subject)", "Observa (entidade)"), search: true, items: [...subCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, k, n, ""]) },
   { id: "grain", label: tr("Record or aggregate", "Registro ou agregado"), search: false, items: GRAIN.filter(([k]) => grCount.get(k)).map(([k, en, p]) => [k, pt ? p : en, grCount.get(k)!, ""]) },
   { id: "states", label: tr("States", "Estados"), search: false, items: STATES.filter(([k]) => stCount.get(k)).map(([k, en, p]) => [k, pt ? p : en, stCount.get(k)!, ""]) },
   { id: "unit", label: tr("One row is about (unit)", "Uma linha é sobre (unidade)"), search: true, items: [...unitCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, k, n, ""]) },
@@ -56,7 +56,7 @@ const facets = [
           {f.search && <input type="search" placeholder={tr("Filter this list", "Filtrar esta lista")} data-facet-q aria-label={f.label} />}
           <div class="opts">
             {f.items.map(([v, label, n, sub]) => (
-              <label data-tip={sub || undefined}><input type="checkbox" value={v} /> <span class={f.id === "system" ? "mono" : ""} {...(f.id === "unit" ? en() : {})}>{label}</span><span class="n" data-count={v}>{n}</span></label>
+              <label data-tip={sub || undefined}><input type="checkbox" value={v} /> <span {...(f.id === "unit" ? en() : {})}>{label}</span><span class="n" data-count={v}>{n}</span></label>
             ))}
           </div>
         </details>
@@ -134,6 +134,8 @@ const facets = [
         const v = (lab.querySelector("input") as HTMLInputElement).value;
         const c = base.filter((r) => (multi.has(k) ? (r.dataset[k] || "").split("|") : [r.dataset[k] || ""]).includes(v)).length;
         lab.querySelector("[data-count]")!.textContent = String(c);
+        // an option no remaining dataset has is hidden, unless it is ticked
+        lab.hidden = c === 0 && !(lab.querySelector("input") as HTMLInputElement).checked;
         lab.classList.toggle("zero", c === 0);
       }
     }

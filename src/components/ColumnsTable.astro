@@ -21,6 +21,9 @@ const vocabOf = (c: any) => (c.vocab ?? []).map((v: any) => v.label as string);
 const vocabs = [...new Set(columns.flatMap(vocabOf))].sort();
 const personal = (c: any) => (c.subjects ?? []).some((s: any) => s.personal);
 const nPersonal = columns.filter(personal).length;
+// the first sentence of a meaning stays in the row; the rest opens on demand, so a row is one or two lines
+const cut = (s: string) => { const m = s.match(/^(.{40,220}?[.;])\s+(?=[A-Z0-9(])/s); return m ? [m[1], s.slice(m[0].length)] : s.length > 240 ? [s.slice(0, s.lastIndexOf(" ", 220)) + " …", s.slice(s.lastIndexOf(" ", 220) + 1)] : [s, ""]; };
+const first = (s: string) => cut(s)[0], rest = (s: string | null) => (s ? cut(s)[1] : "");
 ---
 <div class="filter-row" data-filter={id}>
   <label class="visually-hidden" for={`${id}-q`}>{tr("Filter columns", "Filtrar colunas")}</label>
@@ -40,13 +43,14 @@ const nPersonal = columns.filter(personal).length;
   <button class="btn" type="button" data-csv={id} data-name={csvName}>{tr("Download CSV", "Baixar CSV")}</button>
 </div>
 <div class="table-wrap">
-  <table class="data" id={id}>
+  <table class="data cols-table" id={id}>
+    <colgroup><col style="width:11%" /><col style="width:37%" /><col style="width:9%" /><col style="width:14%" /><col style="width:13%" /><col style="width:16%" /></colgroup>
     <thead><tr>
       <th data-sort>{tr("Column", "Coluna")}</th>
       <th data-sort data-csv={tr("Meaning", "Significado")}>{tr("Meaning", "Significado")}</th>
       <th data-sort>{tr("Source", "Origem")}</th>
       <th>{tr("Vocabulary / codes", "Vocabulário / códigos")}</th>
-      <th>{tr("Subject", "Sujeito")}</th>
+      <th>{tr("Describes", "Descreve")}</th>
       <th data-sort data-csv={tr("Years present", "Anos presentes")}>{tr("Years present", "Anos presentes")} {y0 ? <span class="faint" style="font-weight:400">({y0}–{y1})</span> : ""}</th>
     </tr></thead>
     <tbody>
@@ -67,9 +71,10 @@ const nPersonal = columns.filter(personal).length;
                 <>
                   {label && <strong style="color:var(--ink);font-weight:500" {...(pt && !c.official_name ? en() : {})}>{label}</strong>}
                   {altName(c) && <span class="faint" {...(pt ? en() : {})}> · {altName(c)}</span>}
-                  {c.description && <div {...en()}>{c.description}</div>}
-                  {(c.source_ref || c.reasoning) && (
-                    <details><summary class="tiny">{tr("Source", "Fonte")}</summary>
+                  {c.description && <div {...en()}>{first(c.description)}</div>}
+                  {(rest(c.description) || c.source_ref || c.reasoning) && (
+                    <details><summary class="tiny">{rest(c.description) ? tr("More, and the source", "Mais, e a fonte") : tr("Source", "Fonte")}</summary>
+                      {rest(c.description) && <p class="small" style="margin:0.2rem 0" {...en()}>{rest(c.description)}</p>}
                       {c.source_ref && <p class="tiny mono" style="white-space:pre-wrap;word-break:break-word;margin:0.2rem 0">{c.source_ref}</p>}
                       {c.reasoning && <p class="small" {...en()}>{c.reasoning}</p>}
                     </details>

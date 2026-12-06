@@ -8,9 +8,9 @@ const { tr, h, root } = i18n(Astro.url);
 const id = size === "head" ? "omni-h" : "omni-b";
 ---
 <form class={size === "head" ? "omni-head" : "omni-big"} action={h("/search/")} method="get" role="search" data-omni>
-  <label class="visually-hidden" for={id}>{tr("Look up a code, column, dataset or subject", "Consultar um código, coluna, base ou sujeito")}</label>
+  <label class="visually-hidden" for={id}>{tr("Look up a code, column, dataset or subject", "Consultar um código, coluna, base ou entidade")}</label>
   <input id={id} name="q" type="search" autocomplete="off" spellcheck="false" autofocus={autofocus}
-    placeholder={size === "head" ? tr("Code, column, dataset, subject…", "Código, coluna, base, sujeito…")
+    placeholder={size === "head" ? tr("Code, column, dataset, subject…", "Código, coluna, base, entidade…")
       : tr("I21.0, DIAG_PRINC, SIH.RD, dengue, facility…", "I21.0, DIAG_PRINC, SIH.RD, dengue, estabelecimento…")}
     aria-autocomplete="list" aria-controls={`${id}-list`} data-root={root} data-base={h("/").replace(/\/$/, "")} />
   <div class="omni-list" id={`${id}-list`} role="listbox"></div>
@@ -19,7 +19,7 @@ const id = size === "head" ? "omni-h" : "omni-b";
   type Row = [string, string, string, string, string | number];
   const PT = document.documentElement.lang === "pt-BR";
   const KIND: Record<string, [string, string]> = {
-    code: ["Code", "Código"], d: ["Dataset", "Base"], s: ["System", "Sistema"], c: ["Column", "Coluna"], u: ["Subject", "Sujeito"],
+    code: ["Code", "Código"], d: ["Dataset", "Base"], s: ["System", "Sistema"], c: ["Column", "Coluna"], u: ["Subject", "Entidade"],
     v: ["Vocabulary", "Vocabulário"], l: ["Linkage", "Vinculação"], i: ["ICD-10", "CID-10"], text: ["Full text", "Texto"],
   };
   const ORDER: Record<string, number> = { d: 0, s: 1, c: 2, i: 3, u: 4, v: 5, l: 6 };

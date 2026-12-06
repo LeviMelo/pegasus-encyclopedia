@@ -12,6 +12,8 @@ import { i18n } from "../../../lib/i18n";
 
 export function getStaticPaths() { return withLangs(datasets().map((d) => ({ params: { code: d.code } }))); }
 const { pt, tr, h, fmt, name, altName, en, years, n } = i18n(Astro.url);
+const CONF: Record<string, string> = { high: "alta", medium: "média", low: "baixa" };
+const STATUS: Record<string, string> = { active: "ativa", discontinued: "descontinuada", deprecated: "obsoleta", superseded: "substituída", historical: "histórica", tooling: "ferramenta" };
 const { code } = Astro.params;
 const d = loadFresh(`datasets/${code}.json`);
 const sys = systems().find((s) => s.code === d.system);
@@ -44,7 +46,7 @@ const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${t
 ---
 <Base title={`${title} (${d.code})`} description={d.what_it_is ?? undefined} index kind={tr("Dataset", "Base")} nav="datasets">
   <div class="with-rail">
-    <aside class="rail" data-pagefind-ignore aria-label={tr("Datasets of this system", "Bases deste sistema")}>
+    <aside class="rail rail-nav" data-pagefind-ignore aria-label={tr("Datasets of this system", "Bases deste sistema")}>
       <div class="rail-h"><a href={h(`/systems/${d.system}/`)}>{d.system}</a> · {n(siblings.length, "dataset", "base")}</div>
       <ul>{siblings.map((x) => <li><a href={h(`/datasets/${x.code}/`)} aria-current={x.code === d.code ? "page" : undefined}><span class="mono">{x.short_code ?? x.code}</span><span class="n">{x.year_min ? `${x.year_min}–${String(x.year_max).slice(2)}` : ""}</span></a></li>)}</ul>
       <div class="rail-h">{tr("On this page", "Nesta página")}</div>
@@ -74,13 +76,13 @@ const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${t
         <div><dt>{tr("Files", "Arquivos")}</dt><dd>{fmt(d.files)}{d.split_by?.length > 0 && <span class="faint" style="font-weight:400"> {tr("by", "por")} {d.split_by.map((s: string) => SPLIT[s] ?? s).join(", ")}</span>}</dd></div>
         <div><dt>{tr("Columns described", "Colunas descritas")}</dt><dd>{d.columns_described != null ? fmt(d.columns_described) : "—"} / {d.columns_total != null ? fmt(d.columns_total) : "—"}</dd></div>
         {d.rows_held != null && <div><dt data-tip={tr("Rows held in the pegasus_data lake when the map was built", "Linhas guardadas no lago do pegasus_data quando o mapa foi gerado")}>{tr("Rows held", "Linhas guardadas")}</dt><dd>{fmt(d.rows_held)}</dd></div>}
-        {d.confidence && <div><dt data-tip={tr("How sure the map's authors are of this entry's description: high means checked against the publisher's documents; low means partly inferred.", "Quão seguros os autores do mapa estão da descrição desta entrada: alta significa conferida com os documentos do publicador; baixa significa parcialmente inferida.")}>{tr("Confidence in this entry", "Confiança nesta entrada")} ⓘ</dt><dd {...en()}>{d.confidence}</dd></div>}
-        {d.status && d.status !== "active" && <div><dt>{tr("Status", "Situação")}</dt><dd {...en()}>{d.status}</dd></div>}
+        {d.confidence && <div><dt data-tip={tr("How sure the map's authors are of this entry's description: high means checked against the publisher's documents; low means partly inferred.", "Quão seguros os autores do mapa estão da descrição desta entrada: alta significa conferida com os documentos do publicador; baixa significa parcialmente inferida.")}>{tr("Confidence in this entry", "Confiança nesta entrada")} ⓘ</dt><dd >{CONF[d.confidence] ? tr(d.confidence, CONF[d.confidence]) : <span {...en()}>{d.confidence}</span>}</dd></div>}
+        {d.status && d.status !== "active" && <div><dt>{tr("Status", "Situação")}</dt><dd>{STATUS[d.status] ? tr(d.status, STATUS[d.status]) : <span {...en()}>{d.status}</span>}</dd></div>}
       </dl>
       {(d.join_keys.length > 0 || personal.length > 0) && (
         <div class="chips" style="margin:0.2rem 0 0.4rem">
           {d.join_keys.map((k: any) => <a class="chip rec" href={h(`/connect/#key-${k.name}`)} data-tip={`${tr("Record key", "Chave de registro")} ${k.name}: ${tr("column", "coluna")} ${k.column}`}>{k.name} <span class="mono faint">{k.column}</span></a>)}
-          {personal.length > 0 && <a class="chip" href="#columns" data-tip={personal.map((c: any) => c.name).join(", ")}><span class="flag-personal" style="border:0;padding:0">{personal.length} {tr("personal identifiers", "identificadores pessoais")}</span></a>}
+          {personal.length > 0 && <a class="chip" href="#columns" data-tip={personal.map((c: any) => c.name).join(", ")}><span class="flag-personal" style="border:0;padding:0">{n(personal.length, "personal identifier", "identificador pessoal", "personal identifiers", "identificadores pessoais")}</span></a>}
         </div>
       )}
 
@@ -88,7 +90,7 @@ const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${t
       {!d.known_biases && !d.gotchas?.length ? <p class="small muted">{tr("None recorded in this edition's map. That is an absence of notes, not a guarantee.", "Nenhum registrado no mapa desta edição. É ausência de notas, não uma garantia.")}</p> : (
         <div class="warn-box">
           {d.known_biases && <p style="margin:0 0 0.3rem" {...en()}>{d.known_biases}</p>}
-          {d.gotchas?.length > 0 && <ul>{d.gotchas.map((g: string) => <li {...en()}>{g}</li>)}</ul>}
+          {d.gotchas?.length > 0 && <ul {...en()}>{d.gotchas.map((g: string) => <li>{g}</li>)}</ul>}
         </div>
       )}
 

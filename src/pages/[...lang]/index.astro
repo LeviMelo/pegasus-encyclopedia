@@ -30,10 +30,10 @@ const tag = ed.edition?.edition;
 
     <section class="grid-3" aria-label={tr("Common tasks", "Tarefas comuns")}>
       <div class="card task">
-        <h2>{tr("Which datasets observe my subject?", "Quais bases observam meu sujeito?")}</h2>
+        <h2>{tr("Which datasets observe my subject?", "Quais bases observam minha entidade?")}</h2>
         <p>{tr("Datasets with columns about it, filtered by years.", "Bases com colunas sobre ele, filtradas por anos.")}</p>
         <form action={h("/datasets/")} method="get">
-          <select name="subject" aria-label={tr("Subject", "Sujeito")}>
+          <select name="subject" aria-label={tr("Subject", "Entidade")}>
             {kinds.map((k) => <optgroup label={kindLabel(k, pt)}>{subs.filter((s) => s.kind === k).sort((a, b) => a.subject.localeCompare(b.subject)).map((s) => <option value={s.subject}>{s.subject} ({s.datasets})</option>)}</optgroup>)}
           </select>
           <input name="from" type="number" min="1979" max="2030" placeholder={tr("from", "de")} aria-label={tr("First year", "Primeiro ano")} style="width:5.2rem" />
@@ -51,7 +51,7 @@ const tag = ed.edition?.edition;
         </form>
       </div>
       <div class="card task">
-        <h2>{tr("Can I connect dataset A to B?", "Posso conectar a base A à B?")}</h2>
+        <h2>{tr("Can I connect dataset A to B?", "Posso ligar a base A à base B?")}</h2>
         <p>{tr("The route between them, with record-level joins kept apart from aggregate comparisons.", "A rota entre elas, com uniões de registros separadas de comparações de agregados.")}</p>
         <form action={h("/routes/")} method="get">
           <select name="from" aria-label={tr("From", "De")}>{dsSorted.map((d) => <option value={d.code} selected={d.code === "SIH.RD"}>{d.code}</option>)}</select>

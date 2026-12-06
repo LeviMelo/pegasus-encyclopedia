@@ -16,7 +16,7 @@ const tag = ed.edition?.edition ?? null;
 // four doors, each with its own pages (DESIGN.md §3); `nav` names the page, the door follows from it
 const DOORS: { key: string; en: string; pt: string; href: string; pages: [string, string, string, string][] }[] = [
   { key: "find", en: "Find data", pt: "Encontrar dados", href: "/datasets/", pages: [
-    ["datasets", "Datasets", "Bases", "/datasets/"], ["subjects", "Subjects", "Sujeitos", "/subjects/"], ["systems", "Systems", "Sistemas", "/systems/"]] },
+    ["datasets", "Datasets", "Bases", "/datasets/"], ["subjects", "Subjects", "Entidades", "/subjects/"], ["systems", "Systems", "Sistemas", "/systems/"]] },
   { key: "lookup", en: "Look up", pt: "Consultar", href: "/codes/", pages: [
     ["codes", "Codes", "Códigos", "/codes/"], ["variables", "Columns", "Colunas", "/variables/"], ["search", "Full-text search", "Busca no texto", "/search/"]] },
   { key: "connect", en: "Connect", pt: "Conectar", href: "/connect/", pages: [
@@ -79,8 +79,8 @@ const brand = tr("Pegasus Encyclopedia", "Enciclopédia Pegasus");
   <footer class="site-foot">
     <div class="wrap">
       <p>
-        {tag ? <>{tr("Edition", "Edição")} <a href={h("/editions/")}>{tag.replace("edition-", "")}</a> · {tr("map of", "mapa do")}{" "}
-          <a href={`https://github.com/LeviMelo/pegasus_data/tree/${ed.edition.pegasus_data.commit}`}>pegasus_data {ed.edition.pegasus_data.commit.slice(0, 8)}</a></>
+        {tag ? <>{tr("Edition", "Edição")} <a href={h("/editions/")}>{tag.replace("edition-", "")}</a> · {tr("built from the map of the pegasus_data library, version", "gerada do mapa da biblioteca pegasus_data, versão")}{" "}
+          <a class="mono" href={`https://github.com/LeviMelo/pegasus_data/tree/${ed.edition.pegasus_data.commit}`}>{ed.edition.pegasus_data.commit.slice(0, 8)}</a></>
           : <>{tr("Unpublished build from a local map.", "Versão não publicada, de um mapa local.")}</>}
       </p>
       <nav aria-label={tr("About this site", "Sobre este site")}>
