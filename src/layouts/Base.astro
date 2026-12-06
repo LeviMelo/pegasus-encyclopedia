@@ -5,8 +5,8 @@ import { i18n, alternate } from "../lib/i18n";
 import Tip from "../components/Tip.astro";
 import Omni from "../components/Omni.astro";
 import TableTools from "../components/TableTools.astro";
-interface Props { title: string; description?: string; index?: boolean; kind?: string; nav?: string }
-const { title, description, index = false, kind, nav } = Astro.props;
+interface Props { title: string; description?: string; index?: boolean; kind?: string; nav?: string; home?: boolean }
+const { title, description, index = false, kind, nav, home = false } = Astro.props;
 const { pt, tr, h, root } = i18n(Astro.url);
 const alt = alternate(Astro.url);
 const site = Astro.site ? Astro.site.origin : "";
@@ -55,7 +55,7 @@ const brand = tr("Pegasus Encyclopedia", "Enciclopédia Pegasus");
         <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 L11.6 8.4 L20 10 L11.6 11.6 L10 20 L8.4 11.6 L0 10 L8.4 8.4 Z" fill="currentColor"/></svg>
         {brand}
       </a>
-      <Omni size="head" />
+      {home ? <span class="omni-head" aria-hidden="true"></span> : <Omni size="head" />}
       <nav class="doors" aria-label={tr("Sections", "Seções")}>
         {DOORS.map((d) => <a href={h(d.href)} aria-current={door?.key === d.key ? "page" : undefined}>{pt ? d.pt : d.en}</a>)}
       </nav>

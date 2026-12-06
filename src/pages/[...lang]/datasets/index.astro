@@ -89,10 +89,10 @@ const facets = [
                 <td class="code"><a href={h(`/datasets/${r.d.code}/`)}>{r.d.code}</a></td>
                 <td data-label={tr("Name", "Nome")}>{name(r.d)}</td>
                 <td data-label={tr("One row is", "Uma linha é")} class="desc" style="max-width:34rem" {...en()}>{r.d.what_one_row_is ?? <span class="faint">—</span>}</td>
-                <td data-label={tr("From", "De")} class="num">{r.d.year_min ?? "—"}</td><td data-label={tr("To", "Até")} class="num">{r.d.year_max ?? "—"}</td>
+                <td data-label={tr("Years", "Anos")} class="num" data-v={r.d.year_min ?? 0} data-csv={r.d.year_min ?? ""}><span class="lg-only">{r.d.year_min ?? "—"}</span><span class="sm-only">{r.d.year_min ?? "—"}–{r.d.year_max ?? "—"}</span></td><td data-label={tr("To", "Até")} class="num opt-sm">{r.d.year_max ?? "—"}</td>
                 <td data-label={tr("States in file names", "Estados nos arquivos")} class="num" data-v={r.d.ufs ?? 0}>{r.d.ufs || "—"}</td>
-                <td data-label={tr("Columns", "Colunas")} class="num" data-v={r.d.columns_total ?? 0}>{r.d.columns_total != null ? <>{fmt(r.d.columns_described)}<span class="faint">/{fmt(r.d.columns_total)}</span></> : "—"}</td>
-                <td data-label={tr("Observes", "Observa")} class="small">{r.subs.slice(0, 4).join(", ")}{r.subs.length > 4 && <span class="faint"> +{r.subs.length - 4}</span>}</td>
+                <td data-label={tr("Columns", "Colunas")} class="num" data-v={r.d.columns_total ?? 0}>{r.d.columns_total != null ? <span>{fmt(r.d.columns_described)}<span class="faint">/{fmt(r.d.columns_total)}</span></span> : "—"}</td>
+                <td data-label={tr("Observes", "Observa")} class="small">{r.subs.length ? <span>{r.subs.slice(0, 4).join(", ")}{r.subs.length > 4 && <span class="faint"> +{r.subs.length - 4}</span>}</span> : <span class="faint">{tr("not stated", "não declarado")}</span>}</td>
               </tr>
             ))}
           </tbody>

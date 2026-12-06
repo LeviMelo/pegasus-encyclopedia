@@ -10,7 +10,7 @@ import { variables, loadFresh } from "../../../lib/data";
 import { i18n } from "../../../lib/i18n";
 
 export function getStaticPaths() { return withLangs(variables().map((v) => ({ params: { slug: v.slug } }))); }
-const { pt, tr, h, en, fmt, dsName } = i18n(Astro.url);
+const { pt, tr, h, en, fmt, dsName, n } = i18n(Astro.url);
 const { slug } = Astro.params;
 const v = loadFresh(`variables/${slug}.json`);
 const head = v.definitions.find((d: any) => d.translated_name || d.official_name);
@@ -58,7 +58,7 @@ const TYPE = (t: string) => (t === "C" ? tr("text", "texto") : t === "N" ? tr("n
             </td>
             <td><Badge source={d.source} /></td>
             <td class="small" style="white-space:nowrap">{d.physical_type ? TYPE(d.physical_type) : "—"}{d.width ? ` (${d.width})` : ""}</td>
-            <td class="small">{d.codelist ? <Codes ids={d.codelist.split(",")} codes={v.codes ?? {}} /> : <span class="faint">—</span>}</td>
+            <td class="small">{d.code_system && <div>{d.code_system}</div>}{d.codelist ? <details><summary class="tiny">{n(d.codelist.split(",").length, "code table", "tabela de códigos", "code tables", "tabelas de códigos")}</summary><Codes ids={d.codelist.split(",")} codes={v.codes ?? {}} /></details> : !d.code_system && <span class="faint">—</span>}</td>
           </tr>
         ))}
       </tbody>

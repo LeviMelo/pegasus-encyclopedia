@@ -433,3 +433,8 @@ body > main { flex: 1 0 auto; width: 100%; }
 }
 :root:not([data-theme="dark"]) table.matrix td:is(.av-layout_doc, .av-def, .av-manual) a { color: #fff; font-weight: 600; }
 :root[data-theme="dark"] table.matrix td:is(.av-layout_doc, .av-def, .av-manual) a { color: #0d1523; font-weight: 600; }
+.sm-only, .sm-only-block { display: none; }
+@media (max-width: 600px) {
+  .sm-only { display: inline; } .sm-only-block { display: block; } .lg-only { display: none; }
+  table.fold-sm tbody tr:nth-child(n+11) { display: none; }
+}

@@ -75,7 +75,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
         <button type="button" class="btn" data-csv="rn-table" data-name={l.name + "-runs"}>{tr("Export CSV", "Exportar CSV")}</button>
       </form>
       <div class="table-wrap">
-        <table class="data stack-sm" id="rn-table">
+        <table class="data stack-sm fold-sm" id="rn-table">
           <thead><tr>
             <th data-sort>{tr("Method", "Método")}</th>
             <th data-sort>{tr("Period (as held)", "Período (como guardado)")}</th>
@@ -94,17 +94,18 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
               <td data-label={tr("Method", "Método")} class="small">{r.method}</td>
               <td data-label={tr("Period (as held)", "Período (como registrado)")} class="mono small nowrap">{r.period ?? "—"}</td>
               <td data-label={tr("Geography", "Geografia")} class="mono small nowrap">{r.geography ?? "—"}</td>
-              <td class="opt-sm small" data-label={tr("Restricted to codes", "Restrita aos códigos")} data-csv={codesOf(r).join(" ")}>{codesOf(r).length ? <span class="mono">{codesOf(r).join(", ")}</span> : <span class="faint">{tr("none", "nenhum")}</span>}{otherParams(r) && <div class="tiny muted">{otherParams(r)}</div>}</td>
+              <td class="small" data-label={tr("Restricted to codes", "Restrita aos códigos")} data-csv={codesOf(r).join(" ")}>{codesOf(r).length ? <span class="mono">{codesOf(r).join(", ")}</span> : <span class="faint">{tr("none", "nenhum")}</span>}{otherParams(r) && <div class="tiny muted">{otherParams(r)}</div>}</td>
               <td data-label={tr("Verdict", "Veredito")} data-v={rank(r.verdict)} data-csv={r.verdict ?? ""}><Verdict v={r.verdict} /></td>
               <td class="opt-sm small desc" data-label={tr("Why", "Por quê")} style="min-width:11rem" data-csv={(r.verdict_reasons ?? []).join("; ")}>{(r.verdict_reasons ?? []).length ? <span {...en()}>{r.verdict_reasons.join("; ")}</span> : <span class="faint">—</span>}</td>
               <td data-label={tr("Chance (upper 95%)", "Acaso (limite 95%)")} class="num" data-v={n(r.chance_upper95_percent)} data-csv={n(r.chance_upper95_percent)}>{pct(r.chance_upper95_percent)}</td>
-              <td class="opt-sm num" data-label={tr("Held-out agreement", "Concordância reservada")} data-v={n(r.held_out_percent)} data-csv={n(r.held_out_percent)}>{pct(r.held_out_percent)}</td>
+              <td class="num" data-label={tr("Held-out agreement", "Concordância reservada")} data-v={n(r.held_out_percent)} data-csv={n(r.held_out_percent)}>{pct(r.held_out_percent)}</td>
               <td data-label={tr("Pairs compared", "Pares comparados")} class="num" data-v={n(r.pairs)} data-csv={n(r.pairs)}>{fmt(r.pairs)}</td>
-              <td class="opt-sm num" data-label={tr("Linked share", "Parcela vinculada")} data-v={n(r.linked_share)} data-csv={n(r.linked_share == null ? null : Math.round(r.linked_share * 1000) / 10)}>{r.linked_share == null ? "—" : `${Math.round(r.linked_share * 1000) / 10}%`}</td>
+              <td class="num" data-label={tr("Linked share", "Parcela vinculada")} data-v={n(r.linked_share)} data-csv={n(r.linked_share == null ? null : Math.round(r.linked_share * 1000) / 10)}>{r.linked_share == null ? "—" : `${Math.round(r.linked_share * 1000) / 10}%`}</td>
               <td class="opt-sm small" data-label={tr("Current", "Atual")} data-csv={r.current ? "yes" : "no"}>{r.current ? tr("yes", "sim") : tr("no", "não")}</td>
             </tr>
           ))}</tbody>
         </table>
+        {runs.length > 10 && <p class="sm-only-block"><button class="btn" type="button" onclick="document.getElementById('rn-table').classList.remove('fold-sm');this.parentNode.remove()">{tr(`Show all ${runs.length} runs`, `Mostrar as ${runs.length} execuções`)}</button></p>}
       </div>
       <p class="tiny muted" style="margin-top:0.4rem">{tr("Period and geography are shown exactly as the map stores them. The linked share is the part of the left-hand records that found a partner. In the CSV the share is a percentage.", "Período e geografia aparecem exatamente como o mapa os guarda. A parcela vinculada é a parte dos registros do lado esquerdo que encontrou par. No CSV, a parcela é uma porcentagem.")}</p>
       {/* A state x year verdict heatmap waits for the map's structured run columns: a run's period and geography are

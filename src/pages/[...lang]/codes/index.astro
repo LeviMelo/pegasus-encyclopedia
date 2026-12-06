@@ -201,7 +201,7 @@ const CHUNK = c.chunk ?? 256;
             if (seen[h.vi]) carried = '<span class="faint small">' + T("same columns as the first " + v[1] + " row", "as mesmas colunas da primeira linha de " + v[1]) + "</span>";
             seen[h.vi] = 1;
             var how = [T("exact", "exato"), T("in range", "na faixa"), T("starts with", "começa com"), T("label", "rótulo")][h.cls];
-            return '<tr><td class="code" data-label="' + T("Code", "Código") + '"><span>' + esc(code) + (st0() && how ? ' <span class="tag">' + how + "</span>" : "") + '</span></td><td data-label="' + T("Label", "Rótulo") + '">' + lab + "</td><td data-label=\"" + T("Vocabulary", "Vocabulário") + "\">" + vocabCell(h.vi) + '</td><td class="small" data-label="' + T("Valid", "Válido") + '">' + (w ? esc(w) : '<span class="faint">' + T("all periods", "todos os períodos") + "</span>") + '</td><td data-label="' + T("Carried by", "Carregado por") + '">' + carried + "</td></tr>";
+            return '<tr><td class="code" data-label="' + T("Code", "Código") + '"><span>' + esc(code) + (st0() && how ? ' <span class="tag">' + how + "</span>" : "") + '</span></td><td data-label="' + T("Label", "Rótulo") + '"><div>' + lab + "</div></td><td data-label=\"" + T("Vocabulary", "Vocabulário") + "\"><span>" + vocabCell(h.vi) + '</span></td><td class="small" data-label="' + T("Valid", "Válido") + '">' + (w ? esc(w) : '<span class="faint">' + T("all periods", "todos os períodos") + "</span>") + '</td><td data-label="' + T("Carried by", "Carregado por") + '">' + carried + "</td></tr>";
           }
           async function more() {
             var st = state; if (!st) return;
