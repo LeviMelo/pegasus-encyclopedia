@@ -1,0 +1,22 @@
+---
+// A dataset's (or the whole map's) columns by source of meaning, as one strip + legend.
+import { LADDER } from "../lib/ladder";
+interface Props { sources: Record<string, number>; legend?: boolean }
+const { sources, legend = true } = Astro.props;
+const total = Object.values(sources).reduce((a, b) => a + b, 0) || 1;
+const parts = LADDER.filter((r) => sources[r.key]);
+---
+<div class="ladder" role="img" aria-label={parts.map((r) => `${sources[r.key]} ${r.label}`).join(", ")}>
+  {parts.map((r) => (
+    <span class={r.key === "undocumented" ? "sw-undoc" : ""}
+      style={`flex:${sources[r.key]} 0 0;${r.key === "undocumented" ? "" : `background:var(--ev-${r.key})`}`}
+      title={`${sources[r.key]} ${r.label} (${Math.round((100 * sources[r.key]) / total)}%)`}></span>
+  ))}
+</div>
+{legend && (
+  <div class="legend">
+    {parts.map((r) => (
+      <span><span class={`sw ${r.key === "undocumented" ? "sw-undoc" : ""}`} style={r.key === "undocumented" ? "" : `background:var(--ev-${r.key})`}></span>{r.label} <b>{sources[r.key].toLocaleString("en-US")}</b></span>
+    ))}
+  </div>
+)}

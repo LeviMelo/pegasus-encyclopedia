@@ -1,0 +1,93 @@
+---
+import Base from "../../layouts/Base.astro";
+import Coverage from "../../components/Coverage.astro";
+import Lifetimes from "../../components/Lifetimes.astro";
+import ColumnsTable from "../../components/ColumnsTable.astro";
+import Ladder from "../../components/Ladder.astro";
+import Missing from "../../components/Missing.astro";
+import { datasets, systems, loadFresh, u, fmt, years, missing } from "../../lib/data";
+
+export function getStaticPaths() {
+  return datasets().map((d) => ({ params: { code: d.code } }));
+}
+const { code } = Astro.params;
+const d = loadFresh(`datasets/${code}.json`);
+const sys = systems().find((s) => s.code === d.system);
+const title = d.translated_name ?? d.official_name ?? d.code;
+const SPLIT: Record<string, string> = { uf: "state", year: "year", month: "month" };
+const undocumented = d.sources?.undocumented ?? 0;
+const allDescribed = d.columns_total != null && d.columns_described === d.columns_total;
+---
+<Base title={`${title} (${d.code})`} description={d.what_it_is ?? undefined} index kind="Dataset" nav="datasets">
+  <div class="crumbs sans" data-pagefind-ignore><a href={u("/systems/")}>Systems</a> / <a href={u(`/systems/${d.system}/`)}>{d.system}</a> / <span class="mono">{d.code}</span></div>
+  <h1 data-pagefind-meta="title" data-pagefind-weight="8">{title}</h1>
+  {d.official_name && d.official_name !== title && <p class="pt-name" style="font-size:1.15rem;margin-top:-0.6rem" data-pagefind-weight="6">{d.official_name}</p>}
+  {d.what_it_is && <p class="lede">{d.what_it_is}</p>}
+
+  <dl class="facts" data-pagefind-ignore>
+    <div><dt>Dataset</dt><dd class="mono">{d.code}</dd></div>
+    <div><dt>Published by</dt><dd>{sys?.authority ?? d.system}</dd></div>
+    <div><dt>Years</dt><dd>{years(d.year_min, d.year_max)}</dd></div>
+    <div><dt>States</dt><dd>{d.ufs ?? "—"}</dd></div>
+    <div><dt>Files</dt><dd>{fmt(d.files)}</dd></div>
+    <div><dt>Column layouts</dt><dd>{d.generations ?? "—"}</dd></div>
+    <div><dt>Columns described</dt><dd>{d.columns_described ?? "—"} of {d.columns_total ?? "—"}</dd></div>
+    {d.split_by?.length > 0 && <div><dt>Files split by</dt><dd>{d.split_by.map((s: string) => SPLIT[s] ?? s).join(", ")}</dd></div>}
+    {d.status && <div><dt>Status</dt><dd>{d.status}</dd></div>}
+    {d.confidence && <div><dt>Confidence in this entry</dt><dd>{d.confidence}</dd></div>}
+  </dl>
+
+  {d.what_one_row_is && <p class="onerow"><b>One row is</b>{d.what_one_row_is}</p>}
+
+  <h2 id="coverage">Coverage</h2>
+  <p class="section-intro">Which years and states have a published file. A gap is a file the publisher did not release, not a count of zero.</p>
+  {missing("coverage") ? <Missing what="Coverage by year and state" table="coverage" /> : <Coverage coverage={d.coverage} generations={d.layouts} />}
+
+  <h2 id="lifetimes">Column lifetimes</h2>
+  <p class="section-intro">When each column existed in the files. A column absent from a year is structurally absent: there is nothing to be missing. Bars are coloured by where the column's meaning comes from.</p>
+  {missing("field_validity") ? <Missing what="Year-by-year column layout" table="field_validity" /> : <Lifetimes validity={d.validity} columns={d.columns} />}
+
+  <h2 id="columns">Columns</h2>
+  <p class="section-intro">
+    Every column, its meaning and the source of that meaning.
+    {allDescribed ? " Every column is described." : undocumented ? ` ${undocumented} column${undocumented > 1 ? "s are" : " is"} undocumented: no document defines ${undocumented > 1 ? "them" : "it"}, and none is guessed.` : ""}
+  </p>
+  {d.columns.length > 0 && <Ladder sources={d.sources} />}
+  {d.columns.length ? <ColumnsTable columns={d.columns} validity={d.validity} /> : <p class="note">This edition's map lists no columns for this dataset.</p>}
+
+  <h2 id="connections">Connections</h2>
+  {missing("join_key_members") ? <Missing what="Shared identifiers" table="join_key_members" /> :
+    d.join_keys.length === 0 ? (
+      <p class="section-intro">This edition's map records no shared identifier for this dataset. Linkages, shared vocabularies and subjects arrive with the connections layer of a later edition.</p>
+    ) : (
+      <>
+        <p class="section-intro">Shared identifiers join records across datasets. How many rows share one key decides what a join counts.</p>
+        {d.join_keys.map((k: any) => (
+          <section style="margin-bottom:1.6rem">
+            <h3><span class="mono">{k.name}</span> <span class="small sans muted">through column <code>{k.column}</code>, {k.rows_per_key === "one" ? "one row per key" : k.rows_per_key === "many" ? "many rows per key" : "rows per key not measured"}</span></h3>
+            {k.what && <p>{k.what}</p>}
+            {k.note && <p class="muted">Here: {k.note}</p>}
+            {k.as_of && <p class="note">Versioned in time: join as of the record's {k.as_of}. Joining to today's version answers what it is now, not what it was then.</p>}
+            {k.caveats?.length > 0 && <ul class="gotchas">{k.caveats.map((c: string) => <li>{c}</li>)}</ul>}
+            {k.others.length > 0 && (
+              <p class="sans small">Also carried by: {k.others.map((o: any, i: number) => (
+                <>{i > 0 && ", "}<a class="mono" href={u(`/datasets/${o.dataset}/`)}>{o.dataset}</a> <span class="faint">({o.column})</span></>
+              ))}</p>
+            )}
+          </section>
+        ))}
+      </>
+    )}
+
+  <h2 id="pitfalls">Biases and pitfalls</h2>
+  {!d.known_biases && !d.gotchas?.length && <p class="section-intro">None recorded in this edition's map.</p>}
+  {d.known_biases && <p>{d.known_biases}</p>}
+  {d.gotchas?.length > 0 && <ul class="gotchas">{d.gotchas.map((g: string) => <li>{g}</li>)}</ul>}
+
+  <h2 id="read">How to read it</h2>
+  <p class="section-intro">With <a href="https://github.com/LeviMelo/pegasus_data">pegasus_data</a>, in Python or on the command line:</p>
+  <pre class="howto">from pegasus_data import query
+{d.how ?? `query("${d.query_as ?? d.code}")`}
+
+pegasus-data info {d.code}</pre>
+</Base>

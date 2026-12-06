@@ -1,0 +1,26 @@
+---
+import Base from "../../../layouts/Base.astro";
+import Badge from "../../../components/Badge.astro";
+import { variables, u } from "../../../lib/data";
+const letter = (n: string) => { const c = n.normalize("NFD")[0].toUpperCase(); return /[A-Z]/.test(c) ? c : "0"; };
+export function getStaticPaths() {
+  const ls = new Set(variables().map((v) => { const c = v.name.normalize("NFD")[0].toUpperCase(); return /[A-Z]/.test(c) ? c : "0"; }));
+  return [...ls].map((l) => ({ params: { l } }));
+}
+const { l } = Astro.params;
+const vs = variables().filter((v) => letter(v.name) === l).sort((a, b) => a.name.localeCompare(b.name));
+---
+<Base title={`Columns: ${l === "0" ? "other" : l}`} nav="variables">
+  <div class="crumbs sans"><a href={u("/variables/")}>Columns</a> / {l === "0" ? "other" : l}</div>
+  <h1>Columns starting with {l === "0" ? "a digit or symbol" : l}</h1>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Column</th><th>Meaning (best documented)</th><th>Source</th><th class="num">Datasets</th><th>Systems</th></tr></thead>
+      <tbody>{vs.map((v) => (
+        <tr><td class="col-name"><a href={u(`/variables/${v.slug}/`)}>{v.name}</a></td>
+          <td class="desc">{v.title ?? <em class="faint">undocumented</em>}</td><td><Badge source={v.source} /></td>
+          <td class="num">{v.datasets}</td><td class="mono small">{v.systems.join(", ")}</td></tr>
+      ))}</tbody>
+    </table>
+  </div>
+</Base>

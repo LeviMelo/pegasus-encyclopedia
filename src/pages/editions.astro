@@ -1,0 +1,38 @@
+---
+import Base from "../layouts/Base.astro";
+import { edition, editions, u } from "../lib/data";
+const ed = edition();
+const list = editions();
+const cur = ed.edition;
+const mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
+---
+<Base title="Editions" nav="editions">
+  <h1>Editions</h1>
+  <p class="lede">Each edition is a dated, citable snapshot of the map it was built from, pinned to the commit of pegasus_data that produced the map. The map itself is attached to each edition as a SQLite file anyone can open.</p>
+  {cur ? (
+    <>
+      <h2>This edition: {cur.date}</h2>
+      <dl class="facts">
+        <div><dt>pegasus_data commit</dt><dd><a class="mono" href={`${cur.pegasus_data.repository}/tree/${cur.pegasus_data.commit}`}>{cur.pegasus_data.commit.slice(0, 10)}</a></dd></div>
+        <div><dt>Map built</dt><dd>{cur.map.generated_at?.replace("T", " ").replace("+00:00", " UTC")}</dd></div>
+        <div><dt>Server listing read</dt><dd>{cur.map.crawl_last_seen?.replace("T", " ").replace("+00:00", " UTC") ?? "—"}</dd></div>
+        <div><dt>Map layout version</dt><dd class="mono">{cur.map.schema_version}</dd></div>
+        <div><dt>Map size</dt><dd>{mb(cur.map.bytes)} ({mb(cur.map.asset_bytes)} compressed)</dd></div>
+      </dl>
+      {cur.pegasus_data.uncommitted_changes && <p class="note" style="margin-top:1.2rem">The map was built from that commit with further changes not yet committed, so the commit alone does not reproduce it exactly; the attached map file does.</p>}
+      <p class="small sans muted" style="margin-top:1rem">SHA-256 of the map: <span class="mono" style="word-break:break-all">{cur.map.sha256}</span></p>
+    </>
+  ) : <p class="note">This build was made from a local map and is not a published edition.</p>}
+  {ed.missing.length > 0 && <p class="note">Tables this site reads that this edition's map does not have: {ed.missing.map((t: string) => <code>{t} </code>)}. The pages that need them say so.</p>}
+
+  <h2>All editions</h2>
+  {list.length === 0 ? <p class="note">The list of editions could not be read when this site was built.</p> : (
+    <ul class="plain entry-list">
+      {list.map((r: any) => (
+        <li><a href={r.url}>{r.name ?? r.tag}</a> <span class="faint small sans">{r.published_at?.slice(0, 10)}</span>
+          {r.body && <span class="sub">{r.body}</span>}
+          <span class="sub">{r.assets.map((a: any, i: number) => <>{i > 0 && ", "}<a href={a.url}>{a.name}</a> ({mb(a.size)})</>)}</span></li>
+      ))}
+    </ul>
+  )}
+</Base>

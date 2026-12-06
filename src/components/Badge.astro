@@ -1,0 +1,6 @@
+---
+import { rung } from "../lib/ladder";
+interface Props { source: string | null | undefined; long?: boolean }
+const r = rung(Astro.props.source);
+---
+<span class={`ev ev-${r.key}`} title={`Source of this meaning: ${r.long}`}><i aria-hidden="true"></i>{r.label}</span>

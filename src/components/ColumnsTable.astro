@@ -1,0 +1,73 @@
+---
+import Badge from "./Badge.astro";
+import { LADDER, rung } from "../lib/ladder";
+import { u } from "../lib/data";
+interface Props { columns: any[]; validity: Record<string, [number, number, number, number[]][]>; id?: string }
+const { columns, validity, id = "cols" } = Astro.props;
+const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const yearsOf = (name: string) => (validity[name] ?? []).map((r) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`)).join(", ");
+const present = LADDER.filter((r) => columns.some((c) => rung(c.source).key === r.key));
+---
+<div class="filter-row" data-filter={id}>
+  <label class="visually-hidden" for={`${id}-q`}>Filter columns</label>
+  <input type="search" id={`${id}-q`} placeholder="Filter by name or meaning" />
+  <label class="visually-hidden" for={`${id}-s`}>Source of meaning</label>
+  <select id={`${id}-s`}>
+    <option value="">Every source of meaning</option>
+    {present.map((r) => <option value={r.key}>{r.label}</option>)}
+  </select>
+  <span class="count" aria-live="polite"><span data-n>{columns.length}</span> of {columns.length} columns</span>
+</div>
+<div class="table-wrap" style="max-height:44rem">
+  <table class="data" id={id}>
+    <thead><tr><th>Column</th><th>Meaning</th><th>Source of meaning</th><th>Codes</th><th>Years present</th></tr></thead>
+    <tbody>
+      {columns.map((c) => {
+        const k = rung(c.source).key;
+        return (
+          <tr data-source={k} data-text={fold(`${c.name} ${c.translated_name ?? ""} ${c.official_name ?? ""} ${c.description ?? ""}`)}>
+            <td class="col-name"><a href={u(`/variables/${c.slug}/`)}>{c.name}</a></td>
+            <td class="desc">
+              {k === "undocumented" ? (
+                <><em>No document defines this column; no meaning is given.</em>
+                  {c.reasoning && <details><summary class="small">What was searched</summary><p class="small">{c.reasoning}</p></details>}</>
+              ) : (
+                <>
+                  {(c.translated_name || c.official_name) && <strong>{c.translated_name ?? c.official_name}</strong>}
+                  {c.official_name && c.translated_name && <span class="pt-name"> ({c.official_name})</span>}
+                  {c.description && <div>{c.description}</div>}
+                  {(c.source_ref || c.reasoning) && (
+                    <details><summary class="small">Where this comes from</summary>
+                      {c.source_ref && <p class="small mono" style="white-space:pre-wrap;word-break:break-word">{c.source_ref}</p>}
+                      {c.reasoning && <p class="small">{c.reasoning}</p>}
+                    </details>
+                  )}
+                </>
+              )}
+            </td>
+            <td><Badge source={c.source} /></td>
+            <td class="small codes">{c.codelists?.length ? <span class="mono">{c.codelists.join(", ")}</span> : c.code_system === "external" || c.code_system === "internal" ? <span class="mono">{c.codelist}</span> : <span class="faint">—</span>}</td>
+            <td class="small" style="white-space:nowrap">{yearsOf(c.name) || <span class="faint">—</span>}</td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+</div>
+<script is:inline define:vars={{ id }}>
+  (function () {
+    var box = document.querySelector('[data-filter="' + id + '"]');
+    var q = box.querySelector("input"), s = box.querySelector("select"), n = box.querySelector("[data-n]");
+    var rows = Array.prototype.slice.call(document.getElementById(id).tBodies[0].rows);
+    function fold(t) { return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+    function run() {
+      var words = fold(q.value).split(/\s+/).filter(Boolean), src = s.value, shown = 0;
+      rows.forEach(function (r) {
+        var ok = (!src || r.dataset.source === src) && words.every(function (w) { return r.dataset.text.indexOf(w) >= 0; });
+        r.hidden = !ok; if (ok) shown++;
+      });
+      n.textContent = shown;
+    }
+    q.addEventListener("input", run); s.addEventListener("change", run);
+  })();
+</script>

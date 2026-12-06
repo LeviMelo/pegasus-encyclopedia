@@ -1,0 +1,28 @@
+---
+// One shared hover tooltip for every chart: any element with data-tip shows its text.
+---
+<div class="chart-tip" id="chart-tip" role="tooltip"></div>
+<script is:inline>
+  (function () {
+    if (window.__tip) return; window.__tip = 1;
+    var tip = document.getElementById("chart-tip");
+    function show(e) {
+      var t = e.target.closest && e.target.closest("[data-tip]");
+      if (!t) { tip.classList.remove("on"); return; }
+      tip.textContent = t.getAttribute("data-tip");
+      var x = e.clientX + 14, y = e.clientY + 14;
+      tip.classList.add("on");
+      var w = tip.offsetWidth, h = tip.offsetHeight;
+      if (x + w > innerWidth - 8) x = e.clientX - w - 14;
+      if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+      tip.style.left = x + "px"; tip.style.top = y + "px";
+    }
+    document.addEventListener("pointermove", show);
+    document.addEventListener("pointerleave", function () { tip.classList.remove("on"); });
+    document.addEventListener("focusin", function (e) {
+      var t = e.target.closest && e.target.closest("[data-tip]");
+      if (!t) return; var r = t.getBoundingClientRect();
+      show({ target: t, clientX: r.right, clientY: r.bottom });
+    });
+  })();
+</script>

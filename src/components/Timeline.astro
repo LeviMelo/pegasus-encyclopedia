@@ -1,0 +1,31 @@
+---
+// Datasets of a system on a shared year axis.
+import { u } from "../lib/data";
+interface Props { items: any[] }
+const items = Astro.props.items.filter((d) => d.year_min != null);
+const undated = Astro.props.items.filter((d) => d.year_min == null);
+const y0 = Math.min(...items.map((d) => d.year_min)), y1 = Math.max(...items.map((d) => d.year_max));
+const n = y1 - y0 + 1, LW = 150, RH = 20, TOP = 20;
+const W = 760, CW = Math.max(6, Math.min(22, (W - LW) / n));
+const width = LW + n * CW + 8, height = TOP + items.length * RH + 4;
+const x = (y: number) => LW + (y - y0) * CW;
+const step = n > 30 ? 10 : n > 12 ? 5 : 1;
+const ticks = Array.from({ length: n }, (_, i) => y0 + i).filter((y) => y % step === 0);
+---
+{items.length > 0 && (
+  <div class="figure">
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Years covered by each dataset, ${y0} to ${y1}`}>
+      {ticks.map((y) => (<><line x1={x(y)} x2={x(y)} y1={TOP - 4} y2={height} style="stroke:var(--rule)" /><text x={x(y)} y={TOP - 8} font-size="10">{y}</text></>))}
+      {items.map((d, i) => (
+        <a href={u(`/datasets/${d.code}/`)}>
+          <g data-tip={`${d.code}: ${d.translated_name ?? d.official_name ?? ""}, ${d.year_min === d.year_max ? d.year_min : `${d.year_min}–${d.year_max}`}`}>
+            <text x={LW - 8} y={TOP + i * RH + 13} text-anchor="end" font-size="11" font-family="var(--mono)" style="fill:var(--link)">{d.code}</text>
+            <rect x={x(d.year_min)} y={TOP + i * RH + 5} width={Math.max(4, (d.year_max - d.year_min + 1) * CW - 1)} height={10} rx="5" style="fill:var(--cov-on)" />
+            <rect x={0} y={TOP + i * RH} width={width} height={RH} fill="transparent" />
+          </g>
+        </a>
+      ))}
+    </svg>
+  </div>
+)}
+{undated.length > 0 && <p class="figcap">Not dated by year in this edition's map: {undated.map((d) => d.code).join(", ")}.</p>}

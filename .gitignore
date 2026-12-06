@@ -6,3 +6,4 @@ src/data/generated/
 __pycache__/
 .claude/
 .DS_Store
+.cache/

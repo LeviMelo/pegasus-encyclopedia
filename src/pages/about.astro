@@ -1,0 +1,32 @@
+---
+import Base from "../layouts/Base.astro";
+import { LADDER } from "../lib/ladder";
+import { edition } from "../lib/data";
+const cur = edition().edition;
+const date = cur?.date ?? new Date().toISOString().slice(0, 10);
+const site = "https://levimelo.github.io/pegasus-encyclopedia/";
+---
+<Base title="About and how to cite" nav="about">
+  <h1>About</h1>
+  <p class="lede">The Pegasus Encyclopedia describes Brazilian public health data as an atlas: what each dataset observes, what each column means, where that meaning comes from, and how the datasets connect.</p>
+  <p>Every page is generated from one map: the description that <a href="https://github.com/LeviMelo/pegasus_data">pegasus_data</a> (PEGAr dados do SUS) keeps of the data it reads. The same map answers that library's own search and description commands, so the site and the library never disagree. Nothing here is written separately: a fact missing from a page is missing from the map, and is added there.</p>
+
+  <h2>Where a meaning comes from</h2>
+  <p>Every column carries the source of its meaning, from the strongest to the weakest. A column no document defines is shown as undocumented; its meaning is never guessed, because a wrong meaning is worse than none.</p>
+  <ul class="plain entry-list">
+    {LADDER.map((r) => (
+      <li><span class={`ev ev-${r.key}`}><i aria-hidden="true"></i>{r.label}</span> <span class="sub">The meaning comes from {r.long}.</span></li>
+    ))}
+  </ul>
+
+  <h2>How to cite</h2>
+  <p>Cite the edition you read, so that a reader can see the same map:</p>
+  <pre class="howto" style="white-space:pre-wrap">Amorim, L. de M. Pegasus Encyclopedia: an atlas of Brazilian public health data. Edition {date}. {site}{cur ? ` Generated from pegasus_data ${cur.pegasus_data.commit.slice(0, 8)}.` : ""}</pre>
+  <p class="small muted">Each edition is a release of the site's repository with its map attached, so the cited edition can be opened and checked.</p>
+
+  <h2>Author</h2>
+  <p>Levi de Melo Amorim, Núcleo de Excelência em Tecnologias Educacionais (NEES) and Faculdade de Medicina (FAMED), Universidade Federal de Alagoas (UFAL).</p>
+
+  <h2>Licence</h2>
+  <p>The site's code is under the MIT licence. The data described are public data of the Brazilian Ministry of Health (DATASUS), IBGE and the other publishers named on each page. Only descriptions are published here: no records and no personal data.</p>
+</Base>

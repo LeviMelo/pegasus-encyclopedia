@@ -1,0 +1,72 @@
+---
+import "../styles/global.css";
+import { u, edition } from "../lib/data";
+import Tip from "../components/Tip.astro";
+interface Props { title: string; description?: string; index?: boolean; kind?: string; nav?: string; }
+const { title, description, index = false, kind, nav } = Astro.props;
+const ed = edition();
+const tag = ed.edition?.edition ?? null;
+const links = [
+  ["systems", "Systems"], ["datasets", "Datasets"], ["variables", "Columns"], ["editions", "Editions"], ["about", "About"],
+];
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title === "Pegasus Encyclopedia" ? title : `${title} · Pegasus Encyclopedia`}</title>
+  {description && <meta name="description" content={description} />}
+  <link rel="icon" href={u("/favicon.svg")} type="image/svg+xml" />
+  <script is:inline>
+    (function () {
+      var t = localStorage.getItem("theme");
+      if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="mark" href={u("/")}>
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 L11.6 8.4 L20 10 L11.6 11.6 L10 20 L8.4 11.6 L0 10 L8.4 8.4 Z" fill="currentColor"/></svg>
+        Pegasus Encyclopedia
+      </a>
+      <nav class="site-nav" aria-label="Sections">
+        {links.map(([p, l]) => <a href={u(`/${p}/`)} aria-current={nav === p ? "page" : undefined}>{l}</a>)}
+      </nav>
+      <div class="head-tools">
+        <form action={u("/search/")} method="get" role="search">
+          <label class="visually-hidden" for="q">Search the encyclopedia</label>
+          <input class="head-search" id="q" name="q" type="search" placeholder="Search datasets, columns…" />
+        </form>
+        <button class="theme-toggle" type="button" aria-label="Switch between light and dark" id="theme-toggle">◐</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" {...(index ? { "data-pagefind-body": "" } : {})}>
+    {kind && <span data-pagefind-filter="kind" hidden>{kind}</span>}
+    <slot />
+  </main>
+  <footer class="site-foot">
+    <div class="wrap">
+      <p>
+        {tag ? <>Edition <a href={u("/editions/")}>{tag.replace("edition-", "")}</a>, generated from the map of{" "}
+          <a href={`https://github.com/LeviMelo/pegasus_data/tree/${ed.edition.pegasus_data.commit}`}>pegasus_data {ed.edition.pegasus_data.commit.slice(0, 8)}</a>.</>
+          : <>Unpublished build from a local map.</>}
+        {" "}<a href={u("/about/")}>How to cite</a>.
+      </p>
+      <p>The data described are public data of the Brazilian Ministry of Health (DATASUS), IBGE and the other publishers named on each page.</p>
+    </div>
+  </footer>
+  <Tip />
+  <script is:inline>
+    document.getElementById("theme-toggle").addEventListener("click", function () {
+      var t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = t;
+      localStorage.setItem("theme", t);
+    });
+  </script>
+</body>
+</html>

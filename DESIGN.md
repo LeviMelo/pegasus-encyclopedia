@@ -108,9 +108,10 @@ hop is.
 pegasus_data (repo)                       pegasus-encyclopedia (this repo)
   _compendium.py → the map (SQLite) ──┐
   resources/*.parquet (code labels) ──┤   tools/publish_edition.py  (author's machine, pegasus env)
-                                      └─►   writes edition/map.sqlite + edition/edition.json, commits, pushes
-                                           GitHub Actions on push:
-                                             tools/build_data.py   map + labels → JSON shards (stdlib + pyarrow)
+                                      └─►   writes edition/edition.json, commits, tags edition-YYYY-MM-DD,
+                                            releases it with the map attached (map.sqlite.gz)
+                                           GitHub Actions on push and on release:
+                                             tools/build_data.py   latest release's map → JSON shards (stdlib)
                                              astro build           static pages
                                              pagefind              search index
                                              deploy to GitHub Pages
@@ -120,11 +121,14 @@ pegasus_data (repo)                       pegasus-encyclopedia (this repo)
   ADR-0216). The CLI's `info`, the manual and this site are renderings of it. Nothing here re-derives meaning from
   curation YAML: if the site needs a fact the map lacks, the fact is added to the map in pegasus_data, so `info`,
   `search` and PegaSUS see it too.
+- **Editions are GitHub Releases** (decided 2026-12-06): the map is the release's asset, not a file in git, because a
+  30 MB map per edition would bloat the history and a release is citable (a Zenodo DOI later).
 - **The link between the repos is the edition.** `edition/edition.json` names the pegasus_data commit, the map's build
   time and its schema version. Code labels are read from pegasus_data's committed `resources/` at that same commit.
   An edition is reproducible from those two facts.
 - **Static, no server.** Astro (content from JSON, interactive islands only where needed); graphs with
-  graphology + sigma.js (the sky) and a lighter renderer for ego-graphs; charts with Observable Plot; search with
+  graphology + sigma.js (the sky) and a lighter renderer for ego-graphs; charts drawn as SVG at build time (coverage, column lifetimes, timelines: static, themable, readable without
+  JavaScript; Observable Plot where a chart needs client-side interaction); search with
   Pagefind; code lookup from per-vocabulary JSON shards loaded on demand (DuckDB-WASM only if shards prove too
   coarse).
 - **Graceful contract.** The build reads the map's tables by name and degrades a page (with a visible note) when a

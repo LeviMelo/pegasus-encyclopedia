@@ -1,0 +1,25 @@
+---
+import Base from "../../layouts/Base.astro";
+import Ladder from "../../components/Ladder.astro";
+import { variables, edition, u } from "../../lib/data";
+const vs = variables();
+const letter = (n: string) => { const c = n.normalize("NFD")[0].toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; };
+const groups = new Map<string, number>();
+for (const v of vs) groups.set(letter(v.name), (groups.get(letter(v.name)) ?? 0) + 1);
+const common = [...vs].sort((a, b) => b.datasets - a.datasets).slice(0, 40);
+const c = edition().counts;
+---
+<Base title="Columns" nav="variables">
+  <h1>Columns</h1>
+  <p class="lede">{c.variable_names.toLocaleString("en-US")} column names, defined {c.variables.toLocaleString("en-US")} times across the systems. A column name can mean different things in different systems; each page shows every definition and where it occurs.</p>
+  <h2 style="margin-top:1.6rem">Where the meanings come from</h2>
+  <Ladder sources={c.sources} />
+  <h2>By first letter</h2>
+  <p class="sans" style="display:flex;flex-wrap:wrap;gap:0.5rem 0.9rem;font-size:1.05rem">
+    {[...groups.keys()].sort().map((l) => <a href={u(`/variables/letter/${l === "#" ? "0" : l}/`)}>{l}<span class="faint small"> {groups.get(l)}</span></a>)}
+  </p>
+  <h2>Carried by the most datasets</h2>
+  <ul class="plain cols-2 entry-list">
+    {common.map((v) => <li><a class="code" href={u(`/variables/${v.slug}/`)}>{v.name}</a> <span class="sub">{v.title ?? "undocumented"}; {v.datasets} datasets</span></li>)}
+  </ul>
+</Base>

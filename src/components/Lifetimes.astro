@@ -1,0 +1,53 @@
+---
+// Each column as a bar across the years it exists (DESIGN §4.3), coloured by the source of its meaning.
+import { rung } from "../lib/ladder";
+interface Props { validity: Record<string, [number, number, number, number[]][]>; columns: any[] }
+const { validity, columns } = Astro.props;
+const src = new Map(columns.map((c) => [c.name, c.source]));
+const fields = Object.entries(validity).filter(([, runs]) => runs.length);
+const all = fields.flatMap(([, runs]) => runs.flatMap((r) => [r[0], r[1]]));
+const y0 = Math.min(...all), y1 = Math.max(...all);
+const rows = fields
+  .map(([name, runs]) => ({ name, runs, first: runs[0][0], last: runs[runs.length - 1][1] }))
+  .sort((a, b) => a.first - b.first || b.last - a.last || a.name.localeCompare(b.name));
+const n = y1 - y0 + 1;
+const CW = n > 36 ? 13 : 16, G = 2, RH = 11, LW = 128, TOP = 20;
+const width = LW + n * (CW + G) + 8;
+const height = TOP + rows.length * RH + 6;
+const x = (y: number) => LW + (y - y0) * (CW + G);
+const years = Array.from({ length: n }, (_, i) => y0 + i).filter((y) => n <= 12 || y % 5 === 0);
+const changing = rows.filter((r) => r.first > y0 || r.last < y1 || r.runs.length > 1).length;
+---
+{rows.length === 0 ? (
+  <p class="note">This edition's map records no year-by-year column layout for this dataset.</p>
+) : (
+  <div class="figure" style={rows.length > 48 ? "max-height:34rem;overflow:auto;border:1px solid var(--rule);border-radius:8px" : ""}>
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img"
+      aria-label={`${rows.length} columns across ${y0}–${y1}; ${changing} of them do not span the whole period.`}>
+      {years.map((y) => (
+        <>
+          <line x1={x(y)} x2={x(y)} y1={TOP - 4} y2={height} style="stroke:var(--rule)" stroke-width="1" />
+          <text x={x(y)} y={TOP - 8} text-anchor="start" font-size="10">{y}</text>
+        </>
+      ))}
+      {rows.map((r, i) => {
+        const key = rung(src.get(r.name)).key;
+        const fill = key === "undocumented" ? "var(--ev-undoc-a)" : `var(--ev-${key})`;
+        const yy = TOP + i * RH;
+        return (
+          <g data-tip={`${r.name}: ${r.runs.map((x) => (x[0] === x[1] ? x[0] : `${x[0]}–${x[1]}`)).join(", ")}. Meaning from: ${rung(src.get(r.name)).label}.` +
+            (r.runs.some((x) => x[3].length) ? ` Years inside a run with no data: ${r.runs.flatMap((x) => x[3]).join(", ")}.` : "")}>
+            <text x={LW - 8} y={yy + 8.5} text-anchor="end" font-size="9.5" font-family="var(--mono)">{r.name}</text>
+            {r.runs.map((run) => (
+              <rect x={x(run[0])} y={yy + 2} width={(run[1] - run[0] + 1) * (CW + G) - G} height={RH - 4} rx="3.5" style={`fill:${fill}`} />
+            ))}
+            {r.runs.flatMap((run) => run[3]).map((b) => (
+              <rect x={x(b) + 1} y={yy + 3} width={CW - 2} height={RH - 6} rx="2" style="fill:var(--surface)" />
+            ))}
+            <rect x={0} y={yy} width={width} height={RH} fill="transparent" />
+          </g>
+        );
+      })}
+    </svg>
+  </div>
+)}

@@ -1,0 +1,43 @@
+---
+import Base from "../../layouts/Base.astro";
+import Ladder from "../../components/Ladder.astro";
+import { datasets, u, years } from "../../lib/data";
+const ds = datasets();
+const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+---
+<Base title="Datasets" nav="datasets">
+  <h1>Datasets</h1>
+  <p class="lede">{ds.length} datasets. Each entry says what one row is, which years and states are covered, how the columns changed, what each column means and where that meaning comes from.</p>
+  <div class="filter-row" data-filter="ds">
+    <label class="visually-hidden" for="ds-q">Filter datasets</label>
+    <input type="search" id="ds-q" placeholder="Filter by code, name or what a row is" />
+    <span class="count"><span data-n>{ds.length}</span> of {ds.length}</span>
+  </div>
+  <div class="table-wrap">
+    <table class="data" id="ds">
+      <thead><tr><th>Dataset</th><th>Name</th><th>Years</th><th class="num">Columns</th><th style="min-width:9rem">Sources of meaning</th></tr></thead>
+      <tbody>
+        {ds.map((d) => (
+          <tr data-text={fold(`${d.code} ${d.official_name ?? ""} ${d.translated_name ?? ""} ${d.what_one_row_is ?? ""}`)}>
+            <td class="col-name"><a href={u(`/datasets/${d.code}/`)}>{d.code}</a></td>
+            <td class="desc"><strong>{d.translated_name ?? d.official_name}</strong>{d.official_name && d.translated_name && <span class="pt-name"> ({d.official_name})</span>}</td>
+            <td style="white-space:nowrap">{years(d.year_min, d.year_max)}</td>
+            <td class="num">{d.columns_total ?? 0}</td>
+            <td>{Object.keys(d.sources).length ? <Ladder sources={d.sources} legend={false} /> : <span class="faint">—</span>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <script is:inline>
+    (function () {
+      var q = document.getElementById("ds-q"), n = document.querySelector('[data-filter="ds"] [data-n]');
+      var rows = Array.prototype.slice.call(document.getElementById("ds").tBodies[0].rows);
+      q.addEventListener("input", function () {
+        var w = q.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/\s+/).filter(Boolean), k = 0;
+        rows.forEach(function (r) { var ok = w.every(function (x) { return r.dataset.text.indexOf(x) >= 0; }); r.hidden = !ok; if (ok) k++; });
+        n.textContent = k;
+      });
+    })();
+  </script>
+</Base>
