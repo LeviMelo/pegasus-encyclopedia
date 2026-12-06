@@ -195,9 +195,13 @@ const CHUNK = c.chunk ?? 256;
             var lab = esc(r[2] || "") + (r[4] ? ' <span class="tiny faint">' + esc(r[4]) + "</span>" : "");
             if (v[6] && r[0] === r[1]) lab += ' <details class="code-hier" data-tree="' + esc(v[6]) + '" data-code="' + esc(r[0]) + '" data-v="' + esc(v[0]) + '"><summary class="tiny">' + T("hierarchy", "hierarquia") + "</summary></details>";
             var w = winText(r[3]);
+            // the carriers belong to the vocabulary, not the code: listed on its first row, pointed to after
             var carried = v[7] ? '<details class="code-cols" data-vi="' + h.vi + '"><summary class="small">' + v[7].toLocaleString(PT ? "pt-BR" : "en") + " " + (v[7] === 1 ? T("column", "coluna") : T("columns", "colunas")) + "</summary></details>" : '<span class="faint small" data-tip="' + T("No column in this edition is declared to carry this vocabulary", "Nenhuma coluna desta edição é declarada como portadora deste vocabulário") + '">' + T("none declared", "nenhuma declarada") + "</span>";
+            var seen = rowHtml.seen || (rowHtml.seen = {});
+            if (seen[h.vi]) carried = '<span class="faint small">' + T("same columns as the first " + v[1] + " row", "as mesmas colunas da primeira linha de " + v[1]) + "</span>";
+            seen[h.vi] = 1;
             var how = [T("exact", "exato"), T("in range", "na faixa"), T("starts with", "começa com"), T("label", "rótulo")][h.cls];
-            return '<tr><td class="code" data-label="' + T("Code", "Código") + '">' + esc(code) + (st0() && how ? ' <span class="tag">' + how + "</span>" : "") + '</td><td data-label="' + T("Label", "Rótulo") + '">' + lab + "</td><td data-label=\"" + T("Vocabulary", "Vocabulário") + "\">" + vocabCell(h.vi) + '</td><td class="small" data-label="' + T("Valid", "Válido") + '">' + (w ? esc(w) : '<span class="faint">' + T("all periods", "todos os períodos") + "</span>") + '</td><td data-label="' + T("Carried by", "Carregado por") + '">' + carried + "</td></tr>";
+            return '<tr><td class="code" data-label="' + T("Code", "Código") + '"><span>' + esc(code) + (st0() && how ? ' <span class="tag">' + how + "</span>" : "") + '</span></td><td data-label="' + T("Label", "Rótulo") + '">' + lab + "</td><td data-label=\"" + T("Vocabulary", "Vocabulário") + "\">" + vocabCell(h.vi) + '</td><td class="small" data-label="' + T("Valid", "Válido") + '">' + (w ? esc(w) : '<span class="faint">' + T("all periods", "todos os períodos") + "</span>") + '</td><td data-label="' + T("Carried by", "Carregado por") + '">' + carried + "</td></tr>";
           }
           async function more() {
             var st = state; if (!st) return;
@@ -211,14 +215,15 @@ const CHUNK = c.chunk ?? 256;
             }
           }
           async function render(first) {
-            var st = state; st.page = st.page || PAGE;
+            var st = state; rowHtml.seen = {}; st.page = st.page || PAGE;
             await more(); if (st !== state) return;
             var shown = st.shown.slice(0, st.page), left = st.list.length - st.cursor + Math.max(0, st.shown.length - shown.length);
-            var h = '<div class="section-head"><h2>' + (PT ? st.list.length.toLocaleString("pt-BR") + (st.list.length === 1 ? " linha" : " linhas") : st.list.length.toLocaleString("en") + (st.list.length === 1 ? " row" : " rows")) + '</h2><span class="aside">' + T("canonical vocabularies first, then code tables; exact code, then code prefix, then label", "vocabulários canônicos primeiro, depois tabelas de códigos; código exato, depois prefixo do código, depois rótulo") + "</span></div>";
+            var nn = st.list.length, nf = (st.full || st.list).length, loc = PT ? "pt-BR" : "en";
+            var h = '<div class="section-head"><h2>' + nn.toLocaleString(loc) + (PT ? (nn === 1 ? " linha" : " linhas") : (nn === 1 ? " row" : " rows")) + (st.held ? T(" in the shared classifications", " nas classificações compartilhadas") + '</h2><span class="aside">' + T((nf - nn).toLocaleString(loc) + " more in other code tables, below", "mais " + (nf - nn).toLocaleString(loc) + " em outras tabelas de códigos, abaixo") + "; " : '</h2><span class="aside">') + T("canonical vocabularies first, then code tables; exact code, then code prefix, then label", "vocabulários canônicos primeiro, depois tabelas de códigos; código exato, depois prefixo do código, depois rótulo") + "</span></div>";
             if (!st.vf) h += facets(); else h += facets();
             if (st.yr) h += '<p class="tiny muted">' + T("Rows not valid in " + st.yr + " are left out; the counts above are before that filter.", "As linhas não válidas em " + st.yr + " ficam de fora; as contagens acima são anteriores a esse filtro.") + "</p>";
             if (!shown.length) h += '<p class="note">' + T("No matching row is valid in that year.", "Nenhuma linha correspondente é válida nesse ano.") + "</p>";
-            else h += '<div class="table-wrap"><table class="data code-table stack-sm"><thead><tr><th>' + T("Code", "Código") + "</th><th>" + T("Label", "Rótulo") + "</th><th>" + T("Vocabulary", "Vocabulário") + "</th><th>" + T("Valid", "Válido") + "</th><th>" + T("Carried by", "Carregado por") + "</th></tr></thead><tbody>" + shown.map(function (x, i) {
+            else h += '<div class="table-wrap"><table class="data code-table stack-sm"><thead><tr><th>' + T("Code", "Código") + "</th><th>" + T("Label", "Rótulo") + "</th><th>" + T("Vocabulary", "Vocabulário") + "</th><th>" + T("Valid", "Válido") + "</th><th>" + T("Columns using its vocabulary", "Colunas que usam o vocabulário") + "</th></tr></thead><tbody>" + shown.map(function (x, i) {
               // the same characters in another vocabulary can mean something else: say so where the shared classifications end
               var cur = listing[x[0].vi][2] === "canonical", prev = i > 0 && listing[shown[i - 1][0].vi][2] === "canonical";
               var sep = !cur && prev ? '<tr class="grp-row"><td colspan="5">' + T("Below: the same characters in other code tables, where they may mean something else. Read the vocabulary before using a row.", "Abaixo: os mesmos caracteres em outras tabelas de códigos, onde podem significar outra coisa. Leia o vocabulário antes de usar uma linha.") + "</td></tr>" : "";

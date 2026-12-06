@@ -46,7 +46,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
 
   <div class="section-head"><h2>{tr("Keys and passes", "Chaves e passagens")}</h2><span class="aside">{tr("strictest pass first; a pair matched earlier is not offered to a later pass", "da passagem mais estrita à menos; um par pareado antes não é oferecido a uma passagem posterior")}</span></div>
   {l.passes.length === 0 ? <p class="muted small">{tr("This linkage declares no deterministic pass", "Esta vinculação não declara passagem determinística")}{l.compared ? tr("; it compares records probabilistically", "; ela compara os registros de forma probabilística") : ""}.</p> : (
-    <div class="table-wrap"><table class="data">
+    <div class="table-wrap"><table class="data stack-sm">
       <thead><tr><th class="num">#</th><th>{tr("Pass", "Passagem")}</th><th>{tr("Keys (left = right)", "Chaves (esquerda = direita)")}</th></tr></thead>
       <tbody>{l.passes.map((p: any) => (
         <tr><td class="num">{p.pass_order}</td><td {...en()}>{p.name}</td><td class="small">{p.keys.map((k: string[]) => <span class="chip" style="margin:0 0.25rem 0.2rem 0">{role(k[0])} = {role(k[1])}</span>)}</td></tr>
@@ -94,14 +94,14 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
               <td data-label={tr("Method", "Método")} class="small">{r.method}</td>
               <td data-label={tr("Period (as held)", "Período (como registrado)")} class="mono small nowrap">{r.period ?? "—"}</td>
               <td data-label={tr("Geography", "Geografia")} class="mono small nowrap">{r.geography ?? "—"}</td>
-              <td data-label={tr("Restricted to codes", "Restrita aos códigos")} data-csv={codesOf(r).join(" ")} class="small">{codesOf(r).length ? <span class="mono">{codesOf(r).join(", ")}</span> : <span class="faint">{tr("none", "nenhum")}</span>}{otherParams(r) && <div class="tiny muted">{otherParams(r)}</div>}</td>
+              <td class="opt-sm small" data-label={tr("Restricted to codes", "Restrita aos códigos")} data-csv={codesOf(r).join(" ")}>{codesOf(r).length ? <span class="mono">{codesOf(r).join(", ")}</span> : <span class="faint">{tr("none", "nenhum")}</span>}{otherParams(r) && <div class="tiny muted">{otherParams(r)}</div>}</td>
               <td data-label={tr("Verdict", "Veredito")} data-v={rank(r.verdict)} data-csv={r.verdict ?? ""}><Verdict v={r.verdict} /></td>
-              <td data-label={tr("Why", "Por quê")} class="small desc" style="min-width:11rem" data-csv={(r.verdict_reasons ?? []).join("; ")}>{(r.verdict_reasons ?? []).length ? <span {...en()}>{r.verdict_reasons.join("; ")}</span> : <span class="faint">—</span>}</td>
+              <td class="opt-sm small desc" data-label={tr("Why", "Por quê")} style="min-width:11rem" data-csv={(r.verdict_reasons ?? []).join("; ")}>{(r.verdict_reasons ?? []).length ? <span {...en()}>{r.verdict_reasons.join("; ")}</span> : <span class="faint">—</span>}</td>
               <td data-label={tr("Chance (upper 95%)", "Acaso (limite 95%)")} class="num" data-v={n(r.chance_upper95_percent)} data-csv={n(r.chance_upper95_percent)}>{pct(r.chance_upper95_percent)}</td>
-              <td data-label={tr("Held-out agreement", "Concordância reservada")} class="num" data-v={n(r.held_out_percent)} data-csv={n(r.held_out_percent)}>{pct(r.held_out_percent)}</td>
+              <td class="opt-sm num" data-label={tr("Held-out agreement", "Concordância reservada")} data-v={n(r.held_out_percent)} data-csv={n(r.held_out_percent)}>{pct(r.held_out_percent)}</td>
               <td data-label={tr("Pairs compared", "Pares comparados")} class="num" data-v={n(r.pairs)} data-csv={n(r.pairs)}>{fmt(r.pairs)}</td>
-              <td data-label={tr("Linked share", "Parcela vinculada")} class="num" data-v={n(r.linked_share)} data-csv={n(r.linked_share == null ? null : Math.round(r.linked_share * 1000) / 10)}>{r.linked_share == null ? "—" : `${Math.round(r.linked_share * 1000) / 10}%`}</td>
-              <td data-label={tr("Current", "Atual")} class="small" data-csv={r.current ? "yes" : "no"}>{r.current ? tr("yes", "sim") : tr("no", "não")}</td>
+              <td class="opt-sm num" data-label={tr("Linked share", "Parcela vinculada")} data-v={n(r.linked_share)} data-csv={n(r.linked_share == null ? null : Math.round(r.linked_share * 1000) / 10)}>{r.linked_share == null ? "—" : `${Math.round(r.linked_share * 1000) / 10}%`}</td>
+              <td class="opt-sm small" data-label={tr("Current", "Atual")} data-csv={r.current ? "yes" : "no"}>{r.current ? tr("yes", "sim") : tr("no", "não")}</td>
             </tr>
           ))}</tbody>
         </table>

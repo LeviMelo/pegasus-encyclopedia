@@ -52,9 +52,9 @@ const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${t
       <div class="rail-h">{tr("On this page", "Nesta página")}</div>
       <ul>
         <li><a href="#pitfalls">{tr("Biases and pitfalls", "Vieses e armadilhas")}</a></li>
-        <li><a href="#columns">{tr("Columns", "Colunas")} <span class="n">{d.columns.length}</span></a></li>
         <li><a href="#coverage">{tr("Coverage", "Cobertura")}</a></li>
         <li><a href="#lifetimes">{tr("Column lifetimes", "Vida das colunas")}</a></li>
+        <li><a href="#columns">{tr("Columns", "Colunas")} <span class="n">{d.columns.length}</span></a></li>
         <li><a href="#connections">{tr("Connections", "Conexões")}</a></li>
         <li><a href="#read">{tr("How to read it", "Como ler")}</a></li>
       </ul>
@@ -90,16 +90,10 @@ const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${t
       {!d.known_biases && !d.gotchas?.length ? <p class="small muted">{tr("None recorded in this edition's map. That is an absence of notes, not a guarantee.", "Nenhum registrado no mapa desta edição. É ausência de notas, não uma garantia.")}</p> : (
         <div class="warn-box">
           {d.known_biases && <p style="margin:0 0 0.3rem" {...en()}>{d.known_biases}</p>}
-          {d.gotchas?.length > 0 && <ul {...en()}>{d.gotchas.map((g: string) => <li>{g}</li>)}</ul>}
+          {d.gotchas?.length > 0 && <ul {...en()}>{d.gotchas.slice(0, 5).map((g: string) => <li>{g}</li>)}</ul>}
+          {d.gotchas?.length > 5 && <details><summary class="small">{tr(`${d.gotchas.length - 5} more`, `mais ${d.gotchas.length - 5}`)}</summary><ul {...en()}>{d.gotchas.slice(5).map((g: string) => <li>{g}</li>)}</ul></details>}
         </div>
       )}
-
-      <div class="section-head" id="columns"><h2>{tr("Columns", "Colunas")}</h2>
-        <span class="aside">{d.columns_described === d.columns_total ? tr("every column described", "todas as colunas descritas")
-          : tr(`${(d.columns_total ?? 0) - (d.columns_described ?? 0)} undocumented: no document defines them, none is guessed`, `${(d.columns_total ?? 0) - (d.columns_described ?? 0)} não documentadas: nenhum documento as define, nenhuma é adivinhada`)}</span>
-        <span class="tools">{d.columns.length > 0 && <Ladder sources={d.sources} />}</span></div>
-      {d.columns.length ? <ColumnsTable columns={d.columns} validity={d.validity} codes={d.codes ?? {}} csvName={`${d.code}-columns`} />
-        : <p class="note">{tr("This edition's map lists no columns for this dataset: its files have not been read into the map, so no column is described or guessed.", "O mapa desta edição não lista colunas para esta base: seus arquivos não foram lidos para o mapa, então nenhuma coluna é descrita ou adivinhada.")}</p>}
 
       <div class="section-head" id="coverage"><h2>{tr("Coverage", "Cobertura")}</h2></div>
       {missing("coverage") ? <Missing what={tr("coverage by year and state", "a cobertura por ano e estado")} table="coverage" /> : (
@@ -114,6 +108,13 @@ const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${t
       <div class="section-head" id="lifetimes"><h2>{tr("Column lifetimes", "Vida das colunas")}</h2>
         <span class="aside">{tr("A column absent from a year is structurally absent, not missing.", "Uma coluna ausente num ano está ausente por construção, não faltando.")}</span></div>
       {missing("field_validity") ? <Missing what={tr("the year-by-year column layout", "o layout de colunas ano a ano")} table="field_validity" /> : <Lifetimes validity={d.validity} columns={d.columns} />}
+
+      <div class="section-head" id="columns"><h2>{tr("Columns", "Colunas")}</h2>
+        <span class="aside">{d.columns_described === d.columns_total ? tr("every column described", "todas as colunas descritas")
+          : tr(`${(d.columns_total ?? 0) - (d.columns_described ?? 0)} undocumented: no document defines them, none is guessed`, `${(d.columns_total ?? 0) - (d.columns_described ?? 0)} não documentadas: nenhum documento as define, nenhuma é adivinhada`)}</span>
+        <span class="tools">{d.columns.length > 0 && <Ladder sources={d.sources} />}</span></div>
+      {d.columns.length ? <ColumnsTable columns={d.columns} validity={d.validity} codes={d.codes ?? {}} csvName={`${d.code}-columns`} />
+        : <p class="note">{tr("This edition's map lists no columns for this dataset: its files have not been read into the map, so no column is described or guessed.", "O mapa desta edição não lista colunas para esta base: seus arquivos não foram lidos para o mapa, então nenhuma coluna é descrita ou adivinhada.")}</p>}
 
       <div class="section-head" id="connections"><h2>{tr("Connections", "Conexões")}</h2>
         <span class="tools"><a class="btn" href={h(`/routes/?from=${d.code}`)}>{tr("Route to another dataset", "Rota para outra base")}</a></span></div>

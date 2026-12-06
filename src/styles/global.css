@@ -88,7 +88,7 @@
   --conn-record: #43b8a8;
   --conn-record-soft: #173a37;
   --conn-aggregate: #d6a64e;
-  --conn-aggregate-soft: #5a4512;
+  --conn-aggregate-soft: #3a3322;
   --personal: #ef7b72;
   --good: #5cc283;
   --caution: #e0a644;
@@ -415,3 +415,10 @@ table.cols-table .ev i { margin-top: 0.2rem; }
 }
 :root[data-theme="dark"] .btn.primary { background: #2f63b8; border-color: #2f63b8; color: #fff; }
 .sysmatrix .matrix-wrap { width: fit-content; max-width: 100%; }
+@media (max-width: 600px) { table.stack-sm td.opt-sm { display: none !important; } }
+[hidden] { display: none !important; }
+/* dark: aggregate-only cells as a faint amber tint with an amber edge, so the record-level teal stays the figure */
+:root[data-theme="dark"] table.matrix td.c.agg { background: rgba(214, 166, 78, 0.13); box-shadow: inset 0 0 0 1px rgba(214, 166, 78, 0.5); }
+:root[data-theme="dark"] .matrix-legend i.agg { background: rgba(214, 166, 78, 0.13); outline-color: rgba(214, 166, 78, 0.7); }
+body { display: flex; flex-direction: column; min-height: 100vh; }
+body > main { flex: 1 0 auto; width: 100%; }

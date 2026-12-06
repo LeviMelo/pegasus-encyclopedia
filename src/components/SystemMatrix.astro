@@ -41,7 +41,7 @@ const L = {
 <div class="sysmatrix" data-sysmatrix>
   <div class="matrix-legend">
     <span><i class="rec"></i>{L.key}</span><span><i class="link"></i>{L.link}</span><span><i class="agg"></i>{L.agg}</span>
-    <span><i class="none"></i>{tr("no declared connection", "nenhuma conexão declarada")}</span><span><i class="self"></i>{tr("same system", "mesmo sistema")}</span>
+    <span><i class="none"></i>{tr("no declared connection", "nenhuma conexão declarada")}</span><span><i class="self"></i>{tr("same system, its datasets not joined", "mesmo sistema, bases não ligadas")}</span>
     <span class="faint">{tr("The number is the dataset pairs that join at record level. Click a cell for the pairs and their routes.", "O número é o de pares de bases que se ligam no nível de registro. Clique numa célula para ver os pares e suas rotas.")}</span>
   </div>
   {aggOnly.size > 0 && <p class="small" style="margin:0.2rem 0 0.4rem"><button class="btn" type="button" data-agg-toggle aria-pressed="false"

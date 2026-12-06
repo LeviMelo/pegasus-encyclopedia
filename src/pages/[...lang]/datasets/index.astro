@@ -88,7 +88,7 @@ const facets = [
                 <td>{name(r.d)}</td>
                 <td class="desc" style="max-width:34rem" {...en()}>{r.d.what_one_row_is ?? <span class="faint">—</span>}</td>
                 <td class="num">{r.d.year_min ?? "—"}</td><td class="num">{r.d.year_max ?? "—"}</td>
-                <td class="num">{r.d.ufs || "—"}</td>
+                <td class="num" data-v={r.d.ufs ?? 0}>{r.states === "one" ? <span class="small">{tr("national", "nacional")}</span> : r.d.ufs || "—"}</td>
                 <td class="num" data-v={r.d.columns_total ?? 0}>{r.d.columns_total != null ? <>{fmt(r.d.columns_described)}<span class="faint">/{fmt(r.d.columns_total)}</span></> : "—"}</td>
                 <td class="small">{r.subs.slice(0, 4).join(", ")}{r.subs.length > 4 && <span class="faint"> +{r.subs.length - 4}</span>}</td>
               </tr>
