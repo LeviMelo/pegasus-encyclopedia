@@ -12,7 +12,8 @@ Runs on the author's machine, in the ``pegasus`` conda env (it imports pegasus_d
 4. commits that file, tags ``edition-YYYY-MM-DD``, pushes, and creates the release with ``map.sqlite.gz`` attached.
 
 The map lives in the release, not in git: a 30 MB file per edition would bloat the history, and a release is citable.
-``--replace`` re-publishes today's edition (the asset is replaced in place, the tag moved to the new commit).
+A second edition on the same day is tagged ``edition-YYYY-MM-DD.2`` (then ``.3``); ``--replace`` re-publishes the latest
+of today's editions instead (the asset is replaced in place, the tag moved to the new commit).
 """
 
 from __future__ import annotations
@@ -63,9 +64,17 @@ def main() -> None:
     commit = run("git", "rev-parse", "HEAD", cwd=pkg_root)
     dirty = bool(run("git", "status", "--porcelain", "--untracked-files=no", cwd=pkg_root))
 
-    tag = f"edition-{dt.date.today().isoformat()}"
-    if run("git", "tag", "-l", tag) and not args.replace:
-        sys.exit(f"{tag} exists; pass --replace to re-publish today's edition")
+    # a second edition on one day is edition-YYYY-MM-DD.2 (and so on): the earlier one stays, citable and comparable;
+    # --replace re-publishes the latest of today's instead
+    day = f"edition-{dt.date.today().isoformat()}"
+    today = [t for t in run("git", "tag", "-l", f"{day}*").split() if t == day or t.startswith(day + ".")]
+    latest = max(today, key=lambda t: int(t.split(".")[-1]) if t != day else 1, default=None)
+    if args.replace:
+        tag = latest or day
+    elif latest:
+        tag = f"{day}.{(int(latest.split('.')[-1]) if latest != day else 1) + 1}"
+    else:
+        tag = day
 
     work = Path(tempfile.mkdtemp(prefix="pegasus-edition-"))
     snapshot = work / "map.sqlite"
