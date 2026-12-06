@@ -1,0 +1,104 @@
+---
+// The join matrix (DESIGN.md §3.1): identifiers × datasets. Reading across a row answers "what can I join to a
+// hospital?"; reading down a column answers "what can this dataset be joined by?". Grouped by system, collapsible.
+import { bothLangs } from "../../../lib/i18n";
+export const getStaticPaths = bothLangs;
+import Base from "../../../layouts/Base.astro";
+import { connections } from "../../../lib/connect";
+import { datasets, systems } from "../../../lib/data";
+import { i18n } from "../../../lib/i18n";
+const { pt, tr, h, name, en } = i18n(Astro.url);
+const { rows } = connections();
+const dsInfo = new Map(datasets().map((d) => [d.code, d]));
+const used = new Set(rows.flatMap((r: any) => Object.keys(r.cells)));
+const bySys = new Map<string, string[]>();
+for (const code of [...used].sort()) { const s = dsInfo.get(code)?.system ?? "?"; (bySys.get(s) ?? bySys.set(s, []).get(s)!).push(code); }
+// systems with the most identifier-bearing datasets first
+const sysOrder = [...bySys.keys()].sort((a, b) => bySys.get(b)!.length - bySys.get(a)!.length || a.localeCompare(b));
+const sysName = new Map(systems().map((s: any) => [s.code, name(s)]));
+const KIND: Record<string, [string, string]> = { key: ["Record keys", "Chaves de registro"], personal: ["Personal identifiers", "Identificadores pessoais"], place: ["Places", "Lugares"] };
+const groups = ["key", "personal", "place"].filter((k) => rows.some((r: any) => r.kind === k));
+const cellClass = (r: any, cells: any[]) => (r.kind === "place" ? "agg" : r.kind === "personal" ? "pers" : cells.every((c) => c.grain === "one") ? "rec" : "rec-many");
+const mark = (r: any, cells: any[]) => (r.kind === "place" ? "" : cells.some((c) => c.grain === "one") ? "1" : cells.some((c) => c.grain === "many") ? "n" : "") + (cells.some((c) => c.as_of) ? "·t" : "");
+const tipOf = (r: any, code: string, cells: any[]) => `${r.label} · ${code}: ${cells.map((c) => c.column).join(", ")}` +
+  (cells.some((c) => c.grain) ? `. ${cells[0].grain === "one" ? tr("one row per value", "uma linha por valor") : tr("many rows per value", "várias linhas por valor")}` : "") +
+  (cells.some((c) => c.as_of) ? `. ${tr("Join as of the record's", "Unir conforme o")} ${cells.find((c) => c.as_of).as_of}` : "");
+---
+<Base title={tr("Join matrix", "Matriz de ligação")} nav="connect" description={tr("Which identifiers and places each dataset carries, so you can see what joins to what.", "Quais identificadores e lugares cada base carrega, para ver o que se liga a quê.")}>
+  <div class="page-head"><h1>{tr("Join matrix: identifiers × datasets", "Matriz de ligação: identificadores × bases")}</h1></div>
+  <p class="lede">{tr("Across a row: every dataset you can join through that identifier. Down a column: everything a dataset can be joined by. Record keys join records; places only let you compare aggregates.", "Ao longo de uma linha: todas as bases que se ligam por aquele identificador. Ao longo de uma coluna: tudo pelo que uma base pode ser ligada. Chaves de registro unem registros; lugares só permitem comparar agregados.")}</p>
+  <div class="filter-row">
+    <button class="btn" type="button" id="jm-toggle" aria-pressed="false">{tr("Collapse to systems", "Agrupar por sistema")}</button>
+    <span class="matrix-legend" style="margin:0">
+      <span><i class="rec"></i>{tr("record key, one row per value", "chave de registro, uma linha por valor")}</span>
+      <span><i class="rec-many"></i>{tr("record key, many rows per value (n)", "chave de registro, várias linhas por valor (n)")}</span>
+      <span><i class="pers"></i>{tr("personal identifier (no values published)", "identificador pessoal (sem valores publicados)")}</span>
+      <span><i class="agg"></i>{tr("place: aggregates only", "lugar: só agregados")}</span>
+      <span class="faint">·t = {tr("join as of the record's date", "unir pela data do registro")}</span>
+    </span>
+  </div>
+  <div class="matrix-wrap">
+    <table class="matrix" id="jm">
+      <thead>
+        <tr>
+          <th class="corner" rowspan="2">{tr("Identifier", "Identificador")}</th>
+          {sysOrder.map((s) => <th class="sys" colspan={bySys.get(s)!.length} data-sys={s} data-level="ds" title={sysName.get(s)}><button type="button" data-expand={s}>{s}</button></th>)}
+          {sysOrder.map((s) => <th class="v mono" rowspan="2" data-sys={s} data-level="sys" hidden title={sysName.get(s)}><button type="button" data-expand={s}>{s} ({bySys.get(s)!.length})</button></th>)}
+        </tr>
+        <tr>{sysOrder.flatMap((s) => bySys.get(s)!.map((c) => <th class="v mono" data-sys={s} data-level="ds" style="top:1.65rem"><a href={h(`/datasets/${c}/`)} style="color:inherit" title={name(dsInfo.get(c))}>{c}</a></th>))}</tr>
+      </thead>
+      <tbody>
+        {groups.map((g) => (
+          <>
+            <tr class="grp"><th colspan={1 + used.size + sysOrder.length}>{pt ? KIND[g][1] : KIND[g][0]}</th></tr>
+            {rows.filter((r: any) => r.kind === g).map((r: any) => (
+              <tr id={r.kind === "key" ? `key-${r.label}` : undefined}>
+                <th data-tip={r.what ?? undefined}>{r.href ? <a href={h(r.href)} class={r.kind === "key" ? "mono" : ""}>{r.label}</a> : <span>{r.label}</span>}
+                  <span class="faint tiny"> {Object.keys(r.cells).length}</span></th>
+                {sysOrder.flatMap((s) => bySys.get(s)!.map((c) => {
+                  const cells = r.cells[c];
+                  return cells ? <td class={`c ${cellClass(r, cells)}`} data-sys={s} data-level="ds" data-tip={tipOf(r, c, cells)}><a href={h(`/datasets/${c}/#col-${cells[0].column}`)}>{mark(r, cells)}</a></td>
+                    : <td class="c" data-sys={s} data-level="ds"></td>;
+                }))}
+                {sysOrder.map((s) => {
+                  const n = bySys.get(s)!.filter((c) => r.cells[c]).length;
+                  return <td class={`c ${n ? cellClass(r, bySys.get(s)!.filter((c) => r.cells[c]).flatMap((c) => r.cells[c])) : ""}`} data-sys={s} data-level="sys" hidden
+                    data-tip={n ? `${r.label} · ${s}: ${n} ${tr("of", "de")} ${bySys.get(s)!.length} ${tr("datasets", "bases")}` : undefined}>{n || ""}</td>;
+                })}
+              </tr>
+            ))}
+          </>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted" style="margin-top:0.6rem">{tr("Personal identifiers are listed where the map flags a column as identifying a person; joining through them needs the identified microdata and the legal basis for it. A dataset with no identifier here can still be joined by probabilistic linkage: see", "Identificadores pessoais aparecem onde o mapa marca uma coluna como identificadora de pessoa; ligar por eles exige os microdados identificados e base legal para isso. Uma base sem identificador aqui ainda pode ser ligada por vinculação probabilística: veja")} <a href={h("/links/")}>{tr("record linkages", "vinculações de registros")}</a>.</p>
+</Base>
+<script>
+  const t = document.getElementById("jm") as HTMLTableElement;
+  const btn = document.getElementById("jm-toggle") as HTMLButtonElement;
+  const PT = document.documentElement.lang === "pt-BR";
+  const expanded = new Set<string>();
+  let collapsed = false;
+  function apply() {
+    for (const el of t.querySelectorAll<HTMLElement>("[data-level]")) {
+      const s = el.dataset.sys!, showDs = !collapsed || expanded.has(s);
+      el.hidden = el.dataset.level === "ds" ? !showDs : showDs;
+    }
+    btn.textContent = collapsed ? (PT ? "Mostrar todas as bases" : "Show every dataset") : (PT ? "Agrupar por sistema" : "Collapse to systems");
+    btn.setAttribute("aria-pressed", String(collapsed));
+  }
+  btn.addEventListener("click", () => { collapsed = !collapsed; expanded.clear(); apply(); });
+  t.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-expand]");
+    if (!b || !collapsed) return;
+    const s = b.dataset.expand!;
+    expanded.has(s) ? expanded.delete(s) : expanded.add(s);
+    apply();
+  });
+  if (location.hash) document.querySelector(location.hash)?.classList.add("hl");
+</script>
+<style>
+  #jm tr.hl th { background: #fff6d6; }
+  :root[data-theme="dark"] #jm tr.hl th { background: #3a3420; }
+</style>

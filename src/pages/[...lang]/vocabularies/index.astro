@@ -1,37 +1,44 @@
 ---
+// The code systems columns are written in: shared classifications first, then each system's own tables.
 import { bothLangs, i18n } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
 import Missing from "../../../components/Missing.astro";
 import { vocabularies, connected } from "../../../lib/data";
-const { tr, h, fmt, en } = i18n(Astro.url);
+const { tr, h, fmt, n } = i18n(Astro.url);
 const vs = vocabularies();
-const canon = vs.filter((v) => v.scope === "canonical");
-const bySys = new Map<string, any[]>();
-for (const v of vs.filter((v) => v.scope === "system")) (bySys.get(v.system) ?? bySys.set(v.system, []).get(v.system)!).push(v);
+const canon = vs.filter((v) => v.scope === "canonical").sort((a, b) => (b.datasets ?? 0) - (a.datasets ?? 0));
+const own = vs.filter((v) => v.scope === "system").sort((a, b) => a.system.localeCompare(b.system) || a.label.localeCompare(b.label));
 ---
 <Base title={tr("Vocabularies", "Vocabulários")} nav="vocabularies">
-  <h1>{tr("Vocabularies", "Vocabulários")}</h1>
-  <p class="lede">{tr("The code systems columns are written in. A shared classification such as ICD-10 lets datasets be compared in aggregate; it does not join their records.", "Os sistemas de códigos em que as colunas são escritas. Uma classificação compartilhada, como a CID-10, permite comparar bases em agregado; não liga os seus registros.")}</p>
-  <p class="sub">{tr("Old codes converted to new ones, and identifiers translated into others, are on ", "Códigos antigos convertidos em novos, e identificadores traduzidos em outros, estão em ")}<a href={h("/crosswalks/")}>{tr("crosswalks and code bridges", "tabelas de equivalência e pontes de códigos")}</a>{tr(". Any code can be looked up in ", ". Qualquer código pode ser consultado em ")}<a href={h("/codes/")}>{tr("find a code", "buscar um código")}</a>.</p>
+  <div class="page-head"><h1>{tr("Vocabularies", "Vocabulários")}</h1>
+    <span class="faint small">{tr("The code systems columns are written in. A shared classification lets datasets be compared in aggregate; it does not join their records.", "Os sistemas de códigos em que as colunas são escritas. Uma classificação compartilhada permite comparar bases em agregado; não liga os seus registros.")}</span></div>
+  <div class="chips"><a class="chip" href={h("/codes/")}>{tr("Look up a code", "Consultar um código")}</a><a class="chip" href={h("/crosswalks/")}>{tr("Crosswalks and code bridges", "Equivalências e pontes de códigos")}</a></div>
   {!connected() ? <Missing what={tr("vocabularies", "os vocabulários")} table="vocabularies" /> : (
     <>
-      <h2>{tr("Shared classifications", "Classificações compartilhadas")}</h2>
-      <p class="section-intro">{tr("One table for every system that uses it.", "Uma só tabela para todos os sistemas que a usam.")}</p>
-      <ul class="plain cols-2 entry-list">
-        {canon.map((v) => <li><a href={h(`/vocabularies/${v.slug}/`)} style="font-weight:600">{v.label}</a> <span class="mono faint small">{v.vocabulary}</span>
-          <span class="sub">{v.authority ? `${v.authority}. ` : ""}{v.members ?? 0} {tr("columns in", "colunas em")} {v.datasets ?? 0} {tr("datasets", "bases")}{v.codes ? tr(`, ${fmt(v.codes)} codes`, `, ${fmt(v.codes)} códigos`) : ""}</span></li>)}
-      </ul>
-      <h2>{tr("Each system's own code tables", "As tabelas de códigos próprias de cada sistema")}</h2>
-      <p class="section-intro">{tr("Code tables a publisher keeps for its own system. The same name in two systems is two tables.", "Tabelas de códigos que o órgão mantém para o seu próprio sistema. O mesmo nome em dois sistemas são duas tabelas.")}</p>
-      {[...bySys.keys()].sort().map((sys) => (
-        <details style="margin-bottom:0.4rem"><summary class="sans"><span class="mono">{sys}</span> <span class="faint">{bySys.get(sys)!.length} {tr("tables", "tabelas")}</span></summary>
-          <ul class="plain cols-2 entry-list" style="margin:0.4rem 0 1rem">
-            {bySys.get(sys)!.map((v) => <li><a href={h(`/vocabularies/${v.slug}/`)}>{v.label}</a><span class="sub">{v.members ?? 0} {tr("columns", "colunas")}{v.vintages > 1 ? tr(`, ${v.vintages} versions`, `, ${v.vintages} versões`) : ""}</span></li>)}
-          </ul>
-        </details>
-      ))}
-      <p class="small muted sans" style="margin-top:1.5rem">{tr("Code lists defined for a single column are shown with that column on its dataset's page.", "As listas de códigos definidas para uma única coluna aparecem com essa coluna, na página da sua base.")}</p>
+      <div class="section-head"><h2>{tr("Shared classifications", "Classificações compartilhadas")}</h2><span class="aside">{tr("One table for every system that uses it.", "Uma só tabela para todos os sistemas que a usam.")}</span></div>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th data-sort>{tr("Classification", "Classificação")}</th><th data-sort>{tr("Code", "Código")}</th><th data-sort>{tr("Kept by", "Mantida por")}</th><th data-sort="num" class="num">{tr("Codes", "Códigos")}</th><th data-sort="num" class="num">{tr("Columns", "Colunas")}</th><th data-sort="num" class="num">{tr("Datasets", "Bases")}</th></tr></thead>
+          <tbody>{canon.map((v) => <tr><td><a href={h(`/vocabularies/${v.slug}/`)}>{v.label}</a></td><td class="mono small">{v.vocabulary}</td><td class="small">{v.authority ?? <span class="faint">—</span>}</td>
+            <td class="num" data-v={v.codes ?? 0}>{v.codes ? fmt(v.codes) : "—"}</td><td class="num">{v.members ?? 0}</td><td class="num">{v.datasets ?? 0}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <div class="section-head"><h2>{tr("Each system's own code tables", "As tabelas de códigos próprias de cada sistema")}</h2>
+        <span class="aside">{tr("The same name in two systems is two tables.", "O mesmo nome em dois sistemas são duas tabelas.")}</span></div>
+      <div class="filter-row"><input type="search" id="vq" placeholder={tr("Filter by system or name", "Filtrar por sistema ou nome")} aria-label={tr("Filter tables", "Filtrar tabelas")} /><span class="faint small">{n(own.length, "table", "tabela")}</span></div>
+      <div class="table-wrap">
+        <table class="data" id="vown">
+          <thead><tr><th data-sort>{tr("System", "Sistema")}</th><th data-sort>{tr("Table", "Tabela")}</th><th data-sort="num" class="num">{tr("Columns", "Colunas")}</th><th data-sort="num" class="num">{tr("Versions", "Versões")}</th></tr></thead>
+          <tbody>{own.map((v) => <tr><td class="code"><a href={h(`/systems/${v.system}/`)}>{v.system}</a></td><td><a href={h(`/vocabularies/${v.slug}/`)}>{v.label}</a></td><td class="num">{v.members ?? 0}</td><td class="num">{v.vintages ?? 1}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <p class="small muted" style="margin-top:1rem">{tr("Code lists defined for a single column are shown with that column on its dataset's page.", "As listas de códigos definidas para uma única coluna aparecem com essa coluna, na página da sua base.")}</p>
     </>
   )}
 </Base>
+<script>
+  const q = document.getElementById("vq") as HTMLInputElement | null;
+  const t = document.getElementById("vown") as HTMLTableElement | null;
+  if (q && t) q.addEventListener("input", () => { const w = q.value.trim().toLowerCase(); for (const r of t.tBodies[0].rows) r.hidden = !!w && !r.textContent!.toLowerCase().includes(w); });
+</script>

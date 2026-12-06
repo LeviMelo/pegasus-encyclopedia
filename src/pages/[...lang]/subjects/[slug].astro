@@ -1,75 +1,111 @@
 ---
+// A subject as an availability grid (DESIGN.md §3.1, IPUMS-style): what the data says about it (rows) × the datasets
+// that say it (columns, grouped by system). A cell is the dataset's column(s), coloured by the source of its meaning.
 import { withLangs, i18n } from "../../../lib/i18n";
 import Base from "../../../layouts/Base.astro";
-import Conn from "../../../components/Conn.astro";
 import Verdict from "../../../components/Verdict.astro";
-import { subjects, links, loadFresh, KIND_LABEL, kindLabel } from "../../../lib/data";
+import { subjects, links, loadFresh, optional, datasets, KIND_LABEL, kindLabel, linkTitle } from "../../../lib/data";
+import { LADDER, rungText } from "../../../lib/ladder";
 export function getStaticPaths() { return withLangs(subjects().map((s) => ({ params: { slug: s.slug } }))); }
-const { pt, tr, h, en, dsName } = i18n(Astro.url);
+const { pt, tr, h, en, fmt, dsName, n } = i18n(Astro.url);
 const s = loadFresh(`subjects/${Astro.params.slug}.json`);
 const ds = s.datasets_list as any[];
 const keys = [...new Set(ds.flatMap((d) => d.keys))];
-// linkages the map declares about this subject: the person both sides' records are about
 const rel = links().filter((l) => l.person_left === s.subject || l.person_right === s.subject);
 const personal = ds.reduce((a, d) => a + d.personal, 0);
-const PROP = (c: any) => c.relation === "names" ? tr(`names a ${s.subject}`, `nomeia um(a) ${s.subject}`) : c.property;
 const kindName = KIND_LABEL[s.kind] ? kindLabel(s.kind, pt) : tr("Not yet defined", "Ainda não definido");
+const sysOf = new Map(datasets().map((d) => [d.code, d.system as string]));
+
+// the source of each column's meaning, from the dataset entries
+const srcOf = new Map<string, string>();
+for (const d of ds) {
+  const e = optional<any>(`datasets/${d.dataset}.json`, null);
+  for (const c of e?.columns ?? []) srcOf.set(`${d.dataset}|${c.name}`, c.source ?? "undocumented");
+}
+const rank = (k: string) => { const i = LADDER.findIndex((r) => r.key === k); return i < 0 ? LADDER.length : i; };
+const propLabel = (c: any) => (c.relation === "names" ? tr(`(names a ${s.subject})`, `(nomeia um ${s.subject})`) : c.property ?? "—");
+// rows: each property, most widely observed first
+const props = new Map<string, { label: string; names: boolean; personal: boolean; cells: Map<string, any[]> }>();
+for (const d of ds) for (const c of d.columns) {
+  const k = c.relation === "names" ? "__names" : c.property ?? "—";
+  const p = props.get(k) ?? props.set(k, { label: propLabel(c), names: c.relation === "names", personal: false, cells: new Map() }).get(k)!;
+  if (c.personal_identifier) p.personal = true;
+  (p.cells.get(d.dataset) ?? p.cells.set(d.dataset, []).get(d.dataset)!).push(c);
+}
+const rows = [...props.entries()].sort((a, b) => (b[1].names ? 1 : 0) - (a[1].names ? 1 : 0) || b[1].cells.size - a[1].cells.size || a[0].localeCompare(b[0]));
+// columns: datasets grouped by system, systems with the most datasets first
+const bySys = new Map<string, any[]>();
+for (const d of ds) { const sy = sysOf.get(d.dataset) ?? "?"; (bySys.get(sy) ?? bySys.set(sy, []).get(sy)!).push(d); }
+const sysOrder = [...bySys.keys()].sort((a, b) => bySys.get(b)!.length - bySys.get(a)!.length || a.localeCompare(b));
+const cols = sysOrder.flatMap((sy) => bySys.get(sy)!.sort((a, b) => a.dataset.localeCompare(b.dataset)));
+const best = (d: string, cs: any[]) => cs.map((c) => srcOf.get(`${d}|${c.column_name}`) ?? "undocumented").sort((a, b) => rank(a) - rank(b))[0];
+const yrs = (cs: any[]) => { const y = cs.flatMap((c) => [c.first_year, c.last_year]).filter(Boolean); return y.length ? `${Math.min(...y)}–${Math.max(...y)}` : tr("years not stated", "anos não declarados"); };
 ---
 <Base title={s.subject} description={s.what ?? undefined} index kind={tr("Subject", "Sujeito")} nav="subjects">
-  <div class="crumbs sans" data-pagefind-ignore><a href={h("/subjects/")}>{tr("Subjects", "Sujeitos")}</a> / {kindName}</div>
-  <h1 data-pagefind-meta="title" data-pagefind-weight="8">{s.subject}</h1>
+  <div class="crumbs" data-pagefind-ignore><a href={h("/subjects/")}>{tr("Subjects", "Sujeitos")}</a> / {kindName}</div>
+  <div class="page-head"><h1 data-pagefind-meta="title" data-pagefind-weight="8">{s.subject}</h1><span class="faint">{kindName}</span></div>
   {s.what ? <p class="lede" {...en()}>{s.what}</p> : <p class="note">{tr("The map does not define this subject yet.", "O mapa ainda não define este sujeito.")}</p>}
   <dl class="facts" data-pagefind-ignore>
-    <div><dt>{tr("Datasets", "Bases")}</dt><dd>{s.datasets}</dd></div>
-    <div><dt>{tr("Columns describing it", "Colunas que o descrevem")}</dt><dd>{s.columns}</dd></div>
-    <div><dt>{tr("Columns naming one", "Colunas que o nomeiam")}</dt><dd>{s.named_by ?? 0}</dd></div>
-    {keys.length > 0 && <div><dt>{tr("Joined by", "Ligado por")}</dt><dd>{keys.join(", ")}</dd></div>}
-    {personal > 0 && <div><dt>{tr("Personal identifiers", "Identificadores pessoais")}</dt><dd>{personal} {tr("columns", "colunas")}</dd></div>}
+    <div><dt>{tr("Datasets", "Bases")}</dt><dd>{fmt(s.datasets)}</dd></div>
+    <div><dt>{tr("Columns describing it", "Colunas que o descrevem")}</dt><dd>{fmt(s.columns)}</dd></div>
+    <div><dt>{tr("Columns naming one", "Colunas que o nomeiam")}</dt><dd>{fmt(s.named_by ?? 0)}</dd></div>
+    <div><dt>{tr("Properties", "Propriedades")}</dt><dd>{rows.length}</dd></div>
+    {personal > 0 && <div><dt>{tr("Personal identifiers", "Identificadores pessoais")}</dt><dd>{n(personal, "column", "coluna")}</dd></div>}
   </dl>
-
   {keys.length > 0 && (
-    <>
-      <h2>{tr("Joining its records", "Ligando os seus registros")}</h2>
-      <p class="section-intro">{tr(`These identifiers carry the same ${s.subject} across datasets, so records can be joined. How many rows share one value decides what a joined count means.`, `Estes identificadores levam o mesmo ${s.subject} de uma base a outra, de modo que os registros podem ser ligados. Quantas linhas compartilham um mesmo valor define o que significa uma contagem ligada.`)}</p>
-      <ul class="plain entry-list">
-        {keys.map((k) => (
-          <li><Conn level="record" label={tr(`identifier ${k}`, `identificador ${k}`)} />
-            <span class="sub">{ds.filter((d) => d.keys.includes(k)).map((d, i) => {
-              const c = d.columns.find((c: any) => c.join_key === k);
-              return <>{i > 0 && "; "}<a class="mono" href={h(`/datasets/${d.dataset}/`)}>{d.dataset}</a> <span class="mono">{c?.column_name}</span> ({c?.grain === "one" ? tr("one row per value", "uma linha por valor") : c?.grain === "many" ? tr("many rows per value", "várias linhas por valor") : tr("rows per value not measured", "linhas por valor não medidas")}{c?.as_of ? tr(`, as of the record's ${c.as_of}`, `, conforme o ${c.as_of} do registro`) : ""})</>;
-            })}</span></li>
-        ))}
-      </ul>
-    </>
+    <div class="chips" style="margin-bottom:0.4rem"><span class="small muted">{tr("Records joined by", "Registros ligados por")}</span>
+      {keys.map((k) => <a class="chip rec" href={h(`/connect/#key-${k}`)}>{k} <span class="faint">{n(ds.filter((d) => d.keys.includes(k)).length, "dataset", "base")}</span></a>)}</div>
   )}
 
-  {rel.length > 0 && (
-    <>
-      <h2>{tr("Record linkages", "Vinculações de registros")}</h2>
-      <ul class="plain entry-list">
-        {rel.map((l) => <li><a href={h(`/links/${l.slug}/`)} class="mono">{l.name}</a> <Verdict v={l.best} /><span class="sub">{l.left} {tr("to", "para")} {l.right}{l.same_event ? tr(", the same event on both sides", ", o mesmo evento nos dois lados") : tr(", two events of one person", ", dois eventos de uma mesma pessoa")}</span></li>)}
-      </ul>
-    </>
-  )}
-
-  <h2>{tr("Datasets observing it", "Bases que o observam")}</h2>
-  <div class="table-wrap">
-    <table class="data">
-      <thead><tr><th>{tr("Dataset", "Base")}</th><th>{tr("What its columns say about it", "O que as suas colunas dizem sobre ele")}</th><th>{tr("Years", "Anos")}</th></tr></thead>
+  <div class="section-head"><h2>{tr("What each dataset records about it", "O que cada base registra sobre ele")}</h2>
+    <span class="aside">{tr("Rows: properties. Columns: datasets. A cell is the dataset's column, coloured by where its meaning comes from; click it to open the column.", "Linhas: propriedades. Colunas: bases. Uma célula é a coluna da base, colorida pela origem do seu significado; clique para abrir a coluna.")}</span></div>
+  <div class="filter-row">
+    <input type="search" id="sg-q" placeholder={tr("Filter properties", "Filtrar propriedades")} aria-label={tr("Filter properties", "Filtrar propriedades")} />
+    <select id="sg-s" aria-label={tr("System", "Sistema")}><option value="">{tr("Every system", "Todos os sistemas")}</option>{sysOrder.map((sy) => <option value={sy}>{sy} ({bySys.get(sy)!.length})</option>)}</select>
+    <span class="legend" style="margin:0">{LADDER.map((r) => <span><span class={`sw ${r.key === "undocumented" ? "sw-undoc" : ""}`} style={r.key === "undocumented" ? "" : `background:var(--ev-${r.key})`}></span>{rungText(r.key, pt).label}</span>)}</span>
+  </div>
+  <div class="matrix-wrap">
+    <table class="matrix" id="sg">
+      <thead>
+        <tr><th class="corner" rowspan="2">{tr("Property", "Propriedade")} <span class="faint tiny">({tr("datasets", "bases")})</span></th>
+          {sysOrder.map((sy) => <th class="sys" colspan={bySys.get(sy)!.length} data-sys={sy}><a href={h(`/systems/${sy}/`)} style="color:var(--ink)">{sy}</a></th>)}</tr>
+        <tr>{cols.map((d) => <th class="v mono" data-sys={sysOf.get(d.dataset)} style="top:1.65rem" title={`${dsName(d.dataset, d.dataset_name)} · ${d.years ? d.years.join("–") : ""}`}><a href={h(`/datasets/${d.dataset}/`)} style="color:inherit">{d.dataset}</a></th>)}</tr>
+      </thead>
       <tbody>
-        {ds.map((d) => (
-          <tr>
-            <td style="white-space:nowrap"><a class="mono" href={h(`/datasets/${d.dataset}/`)}>{d.dataset}</a><div class="faint small">{dsName(d.dataset, d.dataset_name)}</div></td>
-            <td class="desc">
-              {d.columns.map((c: any, i: number) => (
-                <>{i > 0 && ", "}<span title={`${c.role} (${c.kind ?? tr("kind not stated", "tipo não declarado")})`}><span class="mono">{c.column_name}</span> {c.relation === "names" ? PROP(c) : <span {...en()}>{PROP(c)}</span>}</span>{c.join_key && <span class="tag"> {c.join_key}</span>}{c.personal_identifier ? <span class="flag-personal"> {tr("personal identifier", "identificador pessoal")}</span> : ""}</>
-              ))}
-            </td>
-            <td style="white-space:nowrap">{d.years ? `${d.years[0]}–${d.years[1]}` : <span class="faint">—</span>}</td>
+        {rows.map(([k, p]) => (
+          <tr data-text={p.label.toLowerCase()}>
+            <th>{p.names ? <i>{p.label}</i> : <span {...en()}>{p.label}</span>}{p.personal && <> <span class="flag-personal">{tr("personal", "pessoal")}</span></>} <span class="faint tiny">{p.cells.size}</span></th>
+            {cols.map((d) => {
+              const cs = p.cells.get(d.dataset);
+              if (!cs) return <td class="c" data-sys={sysOf.get(d.dataset)}></td>;
+              const src = best(d.dataset, cs);
+              return <td class={`c av-${src}`} data-sys={sysOf.get(d.dataset)} data-tip={`${d.dataset} · ${cs.map((c) => c.column_name).join(", ")} · ${yrs(cs)} · ${rungText(src, pt).label}${cs.some((c) => c.join_key) ? ` · ${tr("record key", "chave de registro")} ${cs.find((c) => c.join_key).join_key}` : ""}`}>
+                <a href={h(`/datasets/${d.dataset}/#col-${cs[0].column_name}`)} aria-label={`${d.dataset} ${cs[0].column_name}`}>{cs.length > 1 ? cs.length : ""}</a></td>;
+            })}
           </tr>
         ))}
       </tbody>
     </table>
   </div>
   {s.uncovered?.length > 0 && <p class="figcap">{tr("Also described in templates that cover no single dataset: ", "Descrito também em modelos que não cobrem uma base específica: ")}{s.uncovered.map((x: any) => x.name).join(", ")}.</p>}
+
+  {rel.length > 0 && (
+    <>
+      <div class="section-head"><h2>{tr("Record linkages about it", "Vinculações de registros sobre ele")}</h2></div>
+      <table class="data table-wrap">
+        <thead><tr><th>{tr("Linkage", "Vinculação")}</th><th>{tr("From → to", "De → para")}</th><th>{tr("Best verdict", "Melhor veredito")}</th></tr></thead>
+        <tbody>{rel.map((l) => <tr><td><a href={h(`/links/${l.slug}/`)} {...en()}>{linkTitle(l.name)}</a> <span class="mono faint tiny">{l.name}</span></td><td class="code">{l.left} → {l.right}</td><td><Verdict v={l.best} /></td></tr>)}</tbody>
+      </table>
+    </>
+  )}
 </Base>
+<script>
+  const t = document.getElementById("sg") as HTMLTableElement;
+  const q = document.getElementById("sg-q") as HTMLInputElement, s = document.getElementById("sg-s") as HTMLSelectElement;
+  function run() {
+    const w = q.value.trim().toLowerCase(), sy = s.value;
+    for (const r of t.tBodies[0].rows) r.hidden = !!w && !(r.dataset.text || "").includes(w);
+    for (const el of t.querySelectorAll<HTMLElement>("[data-sys]")) el.hidden = !!sy && el.dataset.sys !== sy;
+  }
+  q.addEventListener("input", run); s.addEventListener("change", run);
+</script>

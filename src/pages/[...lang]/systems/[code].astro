@@ -1,4 +1,5 @@
 ---
+// One system: what it is, its datasets on a shared year axis, then the same datasets as a table.
 import { withLangs } from "../../../lib/i18n";
 import Base from "../../../layouts/Base.astro";
 import Timeline from "../../../components/Timeline.astro";
@@ -14,26 +15,43 @@ for (const d of ds) for (const [k, n] of Object.entries(d.sources as Record<stri
 const title = name(s);
 ---
 <Base title={`${title} (${s.code})`} description={s.what_it_is ?? undefined} index kind={tr("System", "Sistema")} nav="systems">
-  <div class="crumbs sans" data-pagefind-ignore><a href={h("/systems/")}>{tr("Systems", "Sistemas")}</a> / <span class="mono">{s.code}</span></div>
-  <h1 data-pagefind-meta="title" data-pagefind-weight="8">{title}</h1>
-  {altName(s) && <p class="pt-name" style="font-size:1.15rem;margin-top:-0.6rem" data-pagefind-weight="6" {...en()}>{altName(s)}</p>}
+  <div class="crumbs" data-pagefind-ignore><a href={h("/systems/")}>{tr("Systems", "Sistemas")}</a> / <span class="mono">{s.code}</span></div>
+  <div class="page-head">
+    <h1 data-pagefind-meta="title" data-pagefind-weight="8">{title}</h1>
+    <span class="code-id">{s.code}</span>
+    {altName(s) && <span class="alt-name" data-pagefind-weight="6" {...(pt ? en() : {})}>{altName(s)}</span>}
+  </div>
   {s.what_it_is && <p class="lede" {...en()}>{s.what_it_is}</p>}
   <dl class="facts" data-pagefind-ignore>
-    <div><dt>{tr("Code", "Código")}</dt><dd class="mono">{s.code}</dd></div>
     {s.authority && <div><dt>{tr("Published by", "Publicado por")}</dt><dd>{s.authority}</dd></div>}
     <div><dt>{tr("Years", "Anos")}</dt><dd>{years(s.year_min, s.year_max)}</dd></div>
     <div><dt>{tr("Datasets", "Bases")}</dt><dd>{fmt(ds.length)}</dd></div>
     <div><dt>{tr("Files", "Arquivos")}</dt><dd>{fmt(s.files)}</dd></div>
-    {s.status && <div><dt>Status</dt><dd {...en()}>{s.status}</dd></div>}
+    {s.status && <div><dt>{tr("Status", "Situação")}</dt><dd {...en()}>{s.status}</dd></div>}
   </dl>
-  <h2>{tr("Datasets over time", "Bases ao longo do tempo")}</h2>
-  <Timeline items={ds} />
-  {Object.keys(sources).length > 0 && (<><h2>{tr("Where the column meanings come from", "De onde vêm os significados das colunas")}</h2><Ladder sources={sources} /></>)}
-  <h2>{tr("Datasets", "Bases")}</h2>
-  <ul class="plain entry-list">
-    {ds.map((d) => (
-      <li><a class="code" href={h(`/datasets/${d.code}/`)}>{d.code}</a> {name(d)}
-        <span class="sub">{altName(d) && <><span {...(pt ? en() : {})}>{altName(d)}</span>. </>}{d.what_one_row_is && <>{tr("One row is", "Uma linha é")} <span {...en()}>{d.what_one_row_is.replace(/^one row is /i, "")}</span>. </>}{years(d.year_min, d.year_max)}, {fmt(d.columns_total ?? 0)} {tr("columns", "colunas")}</span></li>
-    ))}
-  </ul>
+  <div class="chips"><a class="chip" href={h(`/datasets/?system=${s.code}`)}>{tr("Filter the finder to this system", "Filtrar o buscador por este sistema")}</a>
+    <a class="chip" href={h(`/connect/systems/`)}>{tr("What it connects to", "Com o que se conecta")}</a></div>
+
+  {ds.length > 1 && <><div class="section-head"><h2>{tr("Datasets over time", "Bases ao longo do tempo")}</h2></div><Timeline items={ds} /></>}
+
+  <div class="section-head"><h2>{tr("Datasets", "Bases")}</h2>
+    <span class="tools"><button class="btn" type="button" data-csv="sysds" data-name={`${s.code}-datasets`}>{tr("Download CSV", "Baixar CSV")}</button></span></div>
+  <div class="table-wrap">
+    <table class="data" id="sysds">
+      <thead><tr><th data-sort>{tr("Dataset", "Base")}</th><th data-sort>{tr("Name", "Nome")}</th><th data-sort>{tr("One row is", "Uma linha é")}</th>
+        <th data-sort="num" class="num">{tr("From", "De")}</th><th data-sort="num" class="num">{tr("To", "Até")}</th><th data-sort="num" class="num">{tr("Columns", "Colunas")}</th></tr></thead>
+      <tbody>
+        {ds.map((d) => (
+          <tr>
+            <td class="code"><a href={h(`/datasets/${d.code}/`)}>{d.code}</a></td>
+            <td>{name(d)}</td>
+            <td class="desc" style="max-width:34rem" {...en()}>{d.what_one_row_is ?? <span class="faint">—</span>}</td>
+            <td class="num">{d.year_min ?? "—"}</td><td class="num">{d.year_max ?? "—"}</td>
+            <td class="num" data-v={d.columns_total ?? 0}>{d.columns_total != null ? <>{fmt(d.columns_described)}<span class="faint">/{fmt(d.columns_total)}</span></> : "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  {Object.keys(sources).length > 0 && (<><div class="section-head"><h2>{tr("Where the column meanings come from", "De onde vêm os significados das colunas")}</h2></div><Ladder sources={sources} /></>)}
 </Base>

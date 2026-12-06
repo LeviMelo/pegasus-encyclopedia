@@ -1,12 +1,42 @@
 ---
+// GitHub Pages serves this page for every unknown address. Before saying "not found" it tries the forgiving forms
+// (DESIGN.md §5): /columns/<NAME> or /variables/<NAME> in any case, a dataset or system code in any case, a subject
+// in any case, the same in Portuguese under /pt/.
 import Base from "../layouts/Base.astro";
-import { u } from "../lib/data";
-const doors = [["systems", "Systems"], ["datasets", "Datasets"], ["subjects", "Subjects"], ["variables", "Columns"], ["vocabularies", "Vocabularies"],
-  ["codes", "Find a code"], ["links", "Record linkages"], ["routes", "Connect two datasets"], ["guide", "Guide"], ["search", "Search"]];
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
-<Base title="Page not found">
-  <h1>No page at this address</h1>
-  <p class="lede">The address may be mistyped, or the page may belong to an earlier edition. Search for what you were looking for, or start from one of the sections.</p>
-  <form action={u("/search/")} method="get" class="filter-row"><input name="q" type="search" placeholder="A dataset, a column, a code" aria-label="Search" /><button type="submit">Search</button></form>
-  <ul class="plain entry-list">{doors.map(([p, t]) => <li><a href={u(`/${p}/`)}>{t}</a></li>)}</ul>
+<Base title="Page not found / Página não encontrada">
+  <div id="nf">
+    <h1>No page at this address <span class="faint" style="font-weight:400">· Nenhuma página neste endereço</span></h1>
+    <p class="lede">The address may be mistyped, or the page may belong to an earlier edition. Use the box above, or one of these:
+      <br /><span lang="pt-BR">O endereço pode estar errado, ou a página pode ser de uma edição anterior. Use a caixa acima, ou uma destas:</span></p>
+    <ul class="plain chips">
+      <li><a class="chip" href={`${BASE}/datasets/`}>Find datasets / Encontrar bases</a></li>
+      <li><a class="chip" href={`${BASE}/codes/`}>Look up a code / Consultar código</a></li>
+      <li><a class="chip" href={`${BASE}/connect/`}>Join matrix / Matriz de ligação</a></li>
+      <li><a class="chip" href={`${BASE}/variables/`}>Columns / Colunas</a></li>
+    </ul>
+  </div>
 </Base>
+<script is:inline define:vars={{ BASE }}>
+  (function () {
+    var p = location.pathname;
+    if (p.indexOf(BASE) !== 0) return;
+    var rest = p.slice(BASE.length), lang = "";
+    if (/^\/pt(\/|$)/.test(rest)) { lang = "/pt"; rest = rest.slice(3); }
+    var m = rest.match(/^\/([^/]+)\/([^/]+)\/?$/);
+    if (!m) return;
+    var sec = m[1].toLowerCase(), key = decodeURIComponent(m[2]);
+    var slug = function (s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9_.]+/g, "-").replace(/^-+|-+$/g, ""); };
+    var target = null;
+    if (/^(columns?|variables?)$/.test(sec)) target = "/variables/" + slug(key) + "/";
+    else if (/^(datasets?|systems?)$/.test(sec)) target = "/" + (sec[0] === "d" ? "datasets" : "systems") + "/" + key.toUpperCase() + "/";
+    else if (/^(subjects?|vocabularies|vocabulary|links?|linkages?)$/.test(sec)) target = "/" + ({ subject: "subjects", subjects: "subjects", vocabulary: "vocabularies", vocabularies: "vocabularies", link: "links", links: "links", linkage: "links", linkages: "links" })[sec] + "/" + slug(key) + "/";
+    else if (/^codes?$/.test(sec)) target = "/codes/?q=" + encodeURIComponent(key);
+    if (!target) return;
+    var url = BASE + lang + target;
+    if (url === p || url === p + "/") return;
+    // only move when the page exists, so a wrong guess still says "not found"
+    fetch(url, { method: "HEAD" }).then(function (r) { if (r.ok) location.replace(url + location.hash); }).catch(function () {});
+  })();
+</script>

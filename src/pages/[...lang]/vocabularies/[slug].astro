@@ -4,7 +4,7 @@ import Base from "../../../layouts/Base.astro";
 import Conn from "../../../components/Conn.astro";
 import { vocabularies, loadFresh } from "../../../lib/data";
 export function getStaticPaths() { return withLangs(vocabularies().map((v) => ({ params: { slug: v.slug } }))); }
-const { tr, h, fmt, en, dsName } = i18n(Astro.url);
+const { tr, h, fmt, en, dsName, n } = i18n(Astro.url);
 const v = loadFresh(`vocabularies/${Astro.params.slug}.json`);
 const ym = (s: string | null) => (s ? `${s.slice(0, 4)}${s.length > 4 ? "-" + s.slice(4) : ""}` : null);
 const SCOPE: Record<string, string> = {
@@ -23,7 +23,7 @@ const SCOPE: Record<string, string> = {
     {v.authority && <div><dt>{tr("Maintained by", "Mantido por")}</dt><dd>{v.authority}</dd></div>}
     <div><dt>{tr("Codes", "Códigos")}</dt><dd>{v.codes == null ? tr("not held in this edition", "não consta desta edição") : fmt(v.codes)}</dd></div>
     {v.vintages != null && <div><dt>{tr("Versions", "Versões")}</dt><dd>{v.vintages}{v.window_min || v.window_max ? ` (${ym(v.window_min) ?? "…"} ${tr("to", "a")} ${ym(v.window_max) ?? tr("now", "hoje")})` : ""}</dd></div>}
-    <div><dt>{tr("Columns using it", "Colunas que o usam")}</dt><dd>{v.members ?? 0} {tr("in", "em")} {v.datasets ?? 0} {tr("datasets", "bases")}</dd></div>
+    <div><dt>{tr("Columns using it", "Colunas que o usam")}</dt><dd>{v.members ?? 0} {tr("in", "em")} {n(v.datasets ?? 0, "dataset", "base")}</dd></div>
   </dl>
   {v.dated_codes ? <p class="note" style="margin-top:1rem">{tr("Each code carries its own validity window: label a record with the code's meaning in the record's own period, not today's.", "Cada código tem a sua própria janela de validade: rotule um registro com o significado do código no período do próprio registro, não no de hoje.")}</p>
     : v.vintages > 1 ? <p class="note" style="margin-top:1rem">{tr(`This table has ${v.vintages} versions. Decoding an old file with today's version can give a valid-looking but wrong label.`, `Esta tabela tem ${v.vintages} versões. Decodificar um arquivo antigo com a versão de hoje pode dar um rótulo com aparência válida, mas errado.`)}</p> : null}

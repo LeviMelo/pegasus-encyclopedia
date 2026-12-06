@@ -8,6 +8,7 @@ const { tr, fmt, en } = i18n(Astro.url);
 const ed = edition();
 const list = editions();
 const cur = ed.edition;
+const label = (t: string | null | undefined) => (t ?? "").replace(/^edition-/, "");
 const mb = (n: number) => `${tr((n / 1e6).toFixed(1), (n / 1e6).toFixed(1).replace(".", ","))} MB`;
 const d = optional<any>("edition_diff.json", { previous: null });
 const cnt = (o: any) => (Array.isArray(o) ? o.length : Object.values(o ?? {}).reduce((a: number, v: any) => a + v.length, 0));
@@ -23,26 +24,26 @@ const show = (v: any) => Array.isArray(v) ? v.map((x: any) => !Array.isArray(x) 
   : Object.entries(v).map(([k, xs]: any) => `${k}: ${xs.join(", ")}`);
 ---
 <Base title={tr("Editions", "Edições")} nav="editions">
-  <h1>{tr("Editions", "Edições")}</h1>
-  <p class="lede">{tr("Each edition is a dated, citable snapshot of the map it was built from, pinned to the commit of pegasus_data that produced the map. The map itself is attached to each edition as a SQLite file anyone can open.", "Cada edição é um retrato datado e citável do mapa de que foi gerada, fixado no commit do pegasus_data que produziu o mapa. O próprio mapa vai anexado a cada edição como um arquivo SQLite que qualquer pessoa pode abrir.")}</p>
+  <div class="page-head"><h1>{tr("Editions", "Edições")}</h1></div>
+  <p class="lede">{tr("Each edition is a dated, citable snapshot of the map it was built from, pinned to the version of the pegasus_data library that produced the map. The map itself is attached to each edition as a SQLite file anyone can open.", "Cada edição é um retrato datado e citável do mapa de que foi gerada, fixado na versão da biblioteca pegasus_data que produziu o mapa. O próprio mapa vai anexado a cada edição como um arquivo SQLite que qualquer pessoa pode abrir.")}</p>
   {cur ? (
     <>
-      <h2>{tr("This edition", "Esta edição")}: {cur.date}</h2>
+      <div class="section-head"><h2>{tr("This edition", "Esta edição")}: <span class="mono">{label(cur.edition) || cur.date}</span></h2><span class="aside">{tr("published", "publicada em")} {cur.date}</span></div>
       <dl class="facts">
-        <div><dt>{tr("pegasus_data commit", "Commit do pegasus_data")}</dt><dd><a class="mono" href={`${cur.pegasus_data.repository}/tree/${cur.pegasus_data.commit}`}>{cur.pegasus_data.commit.slice(0, 10)}</a></dd></div>
+        <div><dt>{tr("pegasus_data version (commit)", "Versão do pegasus_data (commit)")}</dt><dd><a class="mono" href={`${cur.pegasus_data.repository}/tree/${cur.pegasus_data.commit}`}>{cur.pegasus_data.commit.slice(0, 10)}</a></dd></div>
         <div><dt>{tr("Map built", "Mapa gerado")}</dt><dd>{cur.map.generated_at?.replace("T", " ").replace("+00:00", " UTC")}</dd></div>
         <div><dt>{tr("Server listing read", "Listagem do servidor lida")}</dt><dd>{cur.map.crawl_last_seen?.replace("T", " ").replace("+00:00", " UTC") ?? "—"}</dd></div>
         <div><dt>{tr("Map layout version", "Versão do layout do mapa")}</dt><dd class="mono">{cur.map.schema_version}</dd></div>
         <div><dt>{tr("Map size", "Tamanho do mapa")}</dt><dd>{mb(cur.map.bytes)} ({mb(cur.map.asset_bytes)} {tr("compressed", "compactado")})</dd></div>
       </dl>
       {cur.pegasus_data.uncommitted_changes && <p class="note" style="margin-top:1.2rem">{tr("The map was built from that commit with further changes not yet committed, so the commit alone does not reproduce it exactly; the attached map file does.", "O mapa foi gerado a partir desse commit com outras alterações ainda não registradas, então o commit sozinho não o reproduz exatamente; o arquivo do mapa anexado, sim.")}</p>}
-      <p class="small sans muted" style="margin-top:1rem">{tr("SHA-256 of the map", "SHA-256 do mapa")}: <span class="mono" style="word-break:break-all">{cur.map.sha256}</span></p>
+      <p class="small muted" style="margin-top:1rem">{tr("SHA-256 of the map", "SHA-256 do mapa")}: <span class="mono" style="word-break:break-all">{cur.map.sha256}</span></p>
     </>
   ) : <p class="note">{tr("This build was made from a local map and is not a published edition.", "Esta versão foi gerada de um mapa local e não é uma edição publicada.")}</p>}
-  <h2 id="changes">{tr("What changed", "O que mudou")}</h2>
+  <div class="section-head"><h2 id="changes">{tr("What changed", "O que mudou")}</h2></div>
   {!d.previous ? <p class="section-intro">{tr("This is the first edition, so there is nothing to compare it with.", "Esta é a primeira edição, então não há com o que compará-la.")}</p> : (
     <>
-      <p class="section-intro">{tr("Compared with", "Comparada com")} <span class="mono">{d.previous}</span>{tr(", map against map.", ", mapa contra mapa.")}</p>
+      <p class="section-intro">{tr("Compared with", "Comparada com")} {tr("the edition before,", "a edição anterior,")} <span class="mono">{label(d.previous)}</span>{tr(", map against map.", ", mapa contra mapa.")}</p>
       {lines.length === 0 && Object.keys(d.tables).length === 0 ? <p>{tr("Nothing that the encyclopedia shows has changed.", "Nada do que a enciclopédia mostra mudou.")}</p> : (
         <ul class="plain entry-list">{lines.map(([label, v]: any) => {
           const items = show(v);

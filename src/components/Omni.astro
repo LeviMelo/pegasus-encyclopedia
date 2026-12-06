@@ -1,0 +1,91 @@
+---
+// The omnibox: one box that recognises a code, a column name in any case, a dataset or system code, a subject, a
+// vocabulary, a linkage or a disease word (ICD-10 categories), and says what kind of thing each hit is.
+import { i18n } from "../lib/i18n";
+interface Props { size: "head" | "big"; autofocus?: boolean }
+const { size, autofocus = false } = Astro.props;
+const { tr, h, root } = i18n(Astro.url);
+const id = size === "head" ? "omni-h" : "omni-b";
+---
+<form class={size === "head" ? "omni-head" : "omni-big"} action={h("/search/")} method="get" role="search" data-omni>
+  <label class="visually-hidden" for={id}>{tr("Look up a code, column, dataset or subject", "Consultar um código, coluna, base ou sujeito")}</label>
+  <input id={id} name="q" type="search" autocomplete="off" spellcheck="false" autofocus={autofocus}
+    placeholder={size === "head" ? tr("Code, column, dataset, subject…", "Código, coluna, base, sujeito…")
+      : tr("I21.0, DIAG_PRINC, SIH.RD, dengue, facility…", "I21.0, DIAG_PRINC, SIH.RD, dengue, estabelecimento…")}
+    aria-autocomplete="list" aria-controls={`${id}-list`} data-root={root} data-base={h("/").replace(/\/$/, "")} />
+  <div class="omni-list" id={`${id}-list`} role="listbox"></div>
+</form>
+<script>
+  type Row = [string, string, string, string, string | number];
+  const PT = document.documentElement.lang === "pt-BR";
+  const KIND: Record<string, [string, string]> = {
+    code: ["Code", "Código"], d: ["Dataset", "Base"], s: ["System", "Sistema"], c: ["Column", "Coluna"], u: ["Subject", "Sujeito"],
+    v: ["Vocabulary", "Vocabulário"], l: ["Linkage", "Vinculação"], i: ["ICD-10", "CID-10"], text: ["Full text", "Texto"],
+  };
+  const ORDER: Record<string, number> = { d: 0, s: 1, c: 2, i: 3, u: 4, v: 5, l: 6 };
+  const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  let rows: (Row & { f?: string })[] | null = null;
+  let loading: Promise<void> | null = null;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+  function load(rootPath: string) {
+    loading ??= fetch(`${rootPath}/omni.json`).then((r) => r.json()).then((d: Row[]) => {
+      rows = d.map((r) => Object.assign(r, { f: fold(`${r[1]} ${r[2]} ${r[0] === "d" || r[0] === "s" ? r[4] : ""}`) }));
+    });
+    return loading;
+  }
+
+  function rank(q: string) {
+    const qf = fold(q.trim()), qk = qf.replace(/[.\s-]/g, "");
+    if (!qf || !rows) return [];
+    const words = qf.split(/\s+/).filter(Boolean);
+    const out: { r: Row; s: number }[] = [];
+    for (const r of rows) {
+      const key = fold(r[1]), keyk = key.replace(/[.\s-]/g, "");
+      let s = -1;
+      if (key === qf || keyk === qk) s = 100;
+      else if (key.startsWith(qf) || (qk.length > 1 && keyk.startsWith(qk))) s = 70 - Math.min(20, key.length - qf.length);
+      else if (words.every((w) => (r as any).f.includes(w))) s = 30 + (words.some((w) => new RegExp(`\\b${w.replace(/[^a-z0-9]/g, "")}`).test((r as any).f)) ? 10 : 0);
+      if (s < 0) continue;
+      if (r[0] === "c" || r[0] === "u" || r[0] === "v") s += Math.min(8, Math.log2(1 + Number(r[4] || 0)));
+      if (r[0] === "i" && r[4] === 1) s -= 2;
+      out.push({ r, s: s - ORDER[r[0]] * 0.5 });
+    }
+    return out.sort((a, b) => b.s - a.s).slice(0, 9).map((x) => x.r);
+  }
+
+  for (const form of document.querySelectorAll<HTMLFormElement>("form[data-omni]")) {
+    const input = form.querySelector("input")!, list = form.querySelector<HTMLDivElement>(".omni-list")!;
+    const rootPath = input.dataset.root!, base = input.dataset.base!;
+    let sel = -1;
+    const items = () => [...list.querySelectorAll<HTMLAnchorElement>("a")];
+    const render = () => {
+      const q = input.value.trim();
+      if (!q) { list.classList.remove("on"); list.innerHTML = ""; return; }
+      const hits = rank(q);
+      const looksCode = /\d/.test(q) && q.length >= 2 && !/\s/.test(q);
+      let html = "";
+      if (looksCode) html += `<a href="${base}/codes/?q=${encodeURIComponent(q)}"><span class="k">${KIND.code[PT ? 1 : 0]}</span><span class="t"><b>${esc(q)}</b><span>${PT ? "o que significa em cada vocabulário" : "what it means in every vocabulary"}</span></span></a>`;
+      for (const r of hits) {
+        const label = r[0] === "d" || r[0] === "s" ? (PT ? (r[4] as string) || r[2] : r[2] || (r[4] as string)) : r[2];
+        html += `<a href="${base}${r[3]}"><span class="k">${KIND[r[0]][PT ? 1 : 0]}</span><span class="t"><b>${esc(r[1])}</b><span>${esc(String(label).slice(0, 110))}</span></span></a>`;
+      }
+      html += `<a class="more-a" href="${base}/search/?q=${encodeURIComponent(q)}"><span class="k">${KIND.text[PT ? 1 : 0]}</span><span class="t">${PT ? "Buscar" : "Search all pages for"} “${esc(q)}”</span></a>`;
+      list.innerHTML = html; list.classList.add("on"); sel = -1;
+    };
+    input.addEventListener("focus", () => { load(rootPath).then(render); });
+    input.addEventListener("input", () => { if (rows) render(); else load(rootPath).then(render); });
+    input.addEventListener("keydown", (e) => {
+      const it = items();
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault(); if (!it.length) return;
+        sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + it.length) % it.length;
+        it.forEach((a, i) => a.classList.toggle("sel", i === sel));
+      } else if (e.key === "Enter") {
+        const target = it[sel >= 0 ? sel : 0];
+        if (target) { e.preventDefault(); location.href = target.href; }
+      } else if (e.key === "Escape") { list.classList.remove("on"); }
+    });
+    document.addEventListener("click", (e) => { if (!form.contains(e.target as Node)) list.classList.remove("on"); });
+  }
+</script>

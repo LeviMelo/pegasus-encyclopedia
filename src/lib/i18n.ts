@@ -46,6 +46,11 @@ export function i18n(url: URL) {
     },
     /** attributes for the map's English prose on a Portuguese page */
     en: (): Record<string, string> => (pt ? { lang: "en", "data-en": "" } : {}),
+    /** a count with its noun: n(1, "dataset", "base") → "1 dataset"; plurals by -s unless given */
+    n: (k: number | null | undefined, enS: string, ptS: string, enP?: string, ptP?: string) => {
+      const one = k === 1, w = pt ? (one ? ptS : ptP ?? ptS + "s") : one ? enS : enP ?? enS + "s";
+      return `${k == null ? "—" : k.toLocaleString(pt ? "pt-BR" : "en-US")} ${w}`;
+    },
     years: (a: number | null, b: number | null) => (a == null ? (pt ? "anos não declarados" : "years not stated") : a === b ? `${a}` : `${a}–${b}`),
   };
 }

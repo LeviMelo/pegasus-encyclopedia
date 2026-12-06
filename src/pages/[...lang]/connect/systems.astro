@@ -1,0 +1,13 @@
+---
+import { bothLangs } from "../../../lib/i18n";
+export const getStaticPaths = bothLangs;
+import Base from "../../../layouts/Base.astro";
+import SystemMatrix from "../../../components/SystemMatrix.astro";
+import { i18n } from "../../../lib/i18n";
+const { tr } = i18n(Astro.url);
+---
+<Base title={tr("Systems × systems", "Sistemas × sistemas")} nav="systems-matrix">
+  <div class="page-head"><h1>{tr("How the systems connect", "Como os sistemas se conectam")}</h1></div>
+  <p class="lede">{tr("Each cell is the strongest connection between any dataset of one system and any of the other. Click a cell for the dataset pairs behind it, each with its route.", "Cada célula é a conexão mais forte entre qualquer base de um sistema e qualquer base do outro. Clique numa célula para ver os pares de bases por trás dela, cada um com sua rota.")}</p>
+  <SystemMatrix />
+</Base>

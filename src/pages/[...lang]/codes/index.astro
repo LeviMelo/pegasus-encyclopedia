@@ -6,125 +6,258 @@ import { optional } from "../../../lib/data";
 const { pt, tr, fmt } = i18n(Astro.url);
 const c = optional<any>("codes.json", { present: false });
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+const CHUNK = c.chunk ?? 256;
 ---
 <Base title={tr("Find a code", "Buscar um código")} nav="codes">
   <h1>{tr("Find a code", "Buscar um código")}</h1>
-  <p class="lede">{!pt ? <>Type a code to see what it means in every vocabulary that holds it: its label in each period the label was valid, where it sits in its hierarchy, and the columns that carry it. A code means nothing without its vocabulary: <span class="mono">01</span> is a group of procedures in SIGTAP, a group of occupations in CBO 2002, and something else again in some two hundred other tables.</> : <>Digite um código para ver o que ele significa em cada vocabulário que o contém: o seu rótulo em cada período em que o rótulo valeu, onde ele fica na hierarquia e as colunas que o carregam. Um código não significa nada sem o seu vocabulário: <span class="mono">01</span> é um grupo de procedimentos na SIGTAP, um grupo de ocupações na CBO 2002 e outra coisa ainda em cerca de duzentas outras tabelas.</>}</p>
   {!c.present ? (
     <p class="note">{c.reason === "map" ? tr("This edition's map does not hold vocabularies (its vocabularies table is absent)", "O mapa desta edição não contém vocabulários (a sua tabela de vocabulários está ausente)") : tr("This edition was published without its code tables", "Esta edição foi publicada sem as suas tabelas de códigos")}{tr(", so codes cannot be looked up here. Every vocabulary's page still says which columns use it.", ", portanto os códigos não podem ser consultados aqui. A página de cada vocabulário ainda diz quais colunas o usam.")}</p>
   ) : (
     <>
-      <form class="filter-row code-form" id="code-form">
-        <label class="sans small" for="code-q">{tr("Code", "Código")}</label>
-        <input id="code-q" name="q" type="search" autocomplete="off" spellcheck="false" placeholder={tr("e.g. I21, 0303010010, 2211", "ex.: I21, 0303010010, 2211")} />
-        <label class="sans small" for="code-v">{tr("in", "em")}</label>
-        <select id="code-v" name="v"><option value="">{tr("any vocabulary", "qualquer vocabulário")}</option></select>
-        <label class="sans small" for="code-y">{tr("year", "ano")}</label>
-        <input id="code-y" name="y" type="number" min="1970" max="2100" placeholder={tr("any", "qualquer")} style="width:6.5rem" />
-        <button type="submit">{tr("Look up", "Consultar")}</button>
+      <p class="small muted">{tr("Type a code, with or without its dot (I21.0, I21, 0303010037, 225125), or words from its label (infarto, dengue, enfermeiro; accents optional). A code means nothing without its vocabulary: 01 is a group of procedures in SIGTAP, a group of occupations in CBO 2002 and something else in many other tables.", "Digite um código, com ou sem o ponto (I21.0, I21, 0303010037, 225125), ou palavras do seu rótulo (infarto, dengue, enfermeiro; acentos opcionais). Um código não significa nada sem o seu vocabulário: 01 é um grupo de procedimentos na SIGTAP, um grupo de ocupações na CBO 2002 e outra coisa em muitas outras tabelas.")}</p>
+      <form class="filter-row code-form" id="code-form" role="search">
+        <label class="small" for="code-q">{tr("Code or words", "Código ou palavras")}</label>
+        <input id="code-q" name="q" type="search" autocomplete="off" spellcheck="false" placeholder={tr("I21.0, 0303010037, infarto", "I21.0, 0303010037, infarto")} />
+        <label class="small" for="code-v">{tr("Vocabulary", "Vocabulário")}</label>
+        <select id="code-v" name="v"><option value="">{tr("all vocabularies", "todos os vocabulários")}</option></select>
+        <label class="small" for="code-y">{tr("Valid in", "Válido em")}</label>
+        <input id="code-y" name="y" type="number" min="1970" max="2100" placeholder={tr("any year", "qualquer ano")} />
+        <button type="submit" class="btn primary">{tr("Search", "Buscar")}</button>
       </form>
-      <p class="figcap">{tr(`${fmt(c.codes)} codes in ${fmt(c.vocabularies)} vocabularies, plus ${fmt(c.ranges)} code ranges; labels as pegasus_data reads them in this edition. ${c.unlabelled} code tables have no labels pegasus_data can use; choosing one of them here says why.`, `${fmt(c.codes)} códigos em ${fmt(c.vocabularies)} vocabulários, mais ${fmt(c.ranges)} faixas de códigos; rótulos como o pegasus_data os lê nesta edição. ${c.unlabelled} tabelas de códigos não têm rótulos que o pegasus_data possa usar; escolher uma delas aqui diz o motivo.`)}</p>
+      <p class="tiny muted">{tr(`${fmt(c.rows)} labelled codes in ${fmt(c.vocabularies)} vocabularies, read as pegasus_data reads them in this edition. ${c.unlabelled} code tables have no labels pegasus_data can use; choosing one of them says why.`, `${fmt(c.rows)} códigos rotulados em ${fmt(c.vocabularies)} vocabulários, lidos como o pegasus_data os lê nesta edição. ${c.unlabelled} tabelas de códigos não têm rótulos que o pegasus_data possa usar; escolher uma delas diz o motivo.`)}</p>
       <div id="code-out" aria-live="polite"></div>
-      <script is:inline define:vars={{ BASE }}>
+      <script is:inline define:vars={{ BASE, CHUNK }}>
         (function () {
           var PT = document.documentElement.lang === "pt-BR", P = PT ? "/pt" : "";
           function T(e, p) { return PT ? p : e; }
-          var D = BASE + "/codes-data/";
+          var D = BASE + "/codes-data/", PAGE = 50, FIRST = ["icd10", "sigtap", "cbo2002", "cnae20", "munic_br7", "uf_br"];
           var cache = {};
-          function get(p) { return cache[p] || (cache[p] = fetch(D + p).then(function (r) { return r.ok ? r.json() : null; })); }
+          function get(p) { return cache[p] || (cache[p] = fetch(D + p).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })); }
           var form = document.getElementById("code-form"), q = document.getElementById("code-q"), vs = document.getElementById("code-v"), y = document.getElementById("code-y"), out = document.getElementById("code-out");
-          var SCOPE = { canonical: T("classification", "classificação"), system: T("code table", "tabela de códigos"), column: T("list for one column", "lista de uma coluna") };
+          var SCOPE = { canonical: T("classification", "classificação"), system: T("code table", "tabela de códigos"), column: T("one column's list", "lista de uma coluna") };
           function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+          function fold(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
           function ym(s) { s = String(s || ""); return s.length >= 6 ? s.slice(0, 4) + "-" + s.slice(4, 6) : s; }
-          function win(f, t) { return !f && !t ? "" : (f ? T("from ", "de ") + ym(f) : T("until", "até")) + (t ? T(" to ", " a ") + ym(t) : f ? T(" on", " em diante") : ""); }
-          function inYear(r, yr) { if (!yr) return true; var f = r[3] ? +String(r[3]).slice(0, 4) : -1e9, t = r[4] ? +String(r[4]).slice(0, 4) : 1e9; return f <= yr && yr <= t; }
-          function key(code) { var k = code.toUpperCase().slice(0, 2).replace(/[^A-Z0-9]/g, "_"); while (k.length < 2) k += "_"; return k; }
-          function forms(s) { s = s.trim(); var u = s.toUpperCase(), bare = u.replace(/[.\-\s]/g, ""); return Array.from(new Set([s, u, bare])).filter(Boolean); }
-          function inRange(c, lo, hi) { return c.length === lo.length && c.length === hi.length && lo <= c && c <= hi; }
-          function dsLink(d, col, known) { return known === false ? '<span class="mono">' + esc(d) + "." + esc(col) + "</span>" : '<a class="mono" href="' + BASE + P + "/datasets/" + encodeURIComponent(d) + '/#columns">' + esc(d) + "." + esc(col) + "</a>"; }
-          var listing = null, openAt = new URLSearchParams(location.search).get("open");
+          function winText(ws) {
+            if (!ws) return "";
+            return ws.map(function (w) { return w[0] && w[1] ? ym(w[0]) + "–" + ym(w[1]) : w[0] ? T("from ", "de ") + ym(w[0]) : T("until ", "até ") + ym(w[1]); }).join("; ");
+          }
+          function inYear(r, yr) {
+            if (!yr || !r[3]) return true;
+            return r[3].some(function (w) { var f = w[0] ? +String(w[0]).slice(0, 4) : -1e9, t = w[1] ? +String(w[1]).slice(0, 4) : 1e9; return f <= yr && yr <= t; });
+          }
+          function key2(code) { var k = String(code).trim().toUpperCase().slice(0, 2).replace(/[^A-Z0-9]/g, "_"); while (k.length < 2) k += "_"; return k; }
+          function dec(s) { return parseInt(s, 36); }
+          var listing = null, prio = [], openAt = new URLSearchParams(location.search).get("open"), seq = 0, state = null;
+
+          function getRow(vi, ri) {
+            var sl = listing[vi][0], n = Math.floor(ri / CHUNK);
+            if (n === 0) return get("v/" + sl + ".json").then(function (s) { return s && s.rows[ri]; });
+            return get("r/" + sl + "/" + n + ".json").then(function (a) { return a && a[ri - n * CHUNK]; });
+          }
+
           get("vocabularies.json").then(function (l) {
-            listing = l;
-            var opts = l.map(function (v, i) { return [i, v]; }).filter(function (x) { return x[1][2] !== "column" && x[1][5] > 0; })
+            listing = l || [];
+            var order = listing.map(function (v, i) { return i; }).sort(function (a, b) {
+              var A = listing[a], B = listing[b], fa = FIRST.indexOf(A[0]), fb = FIRST.indexOf(B[0]);
+              return (fa < 0 ? 99 : fa) - (fb < 0 ? 99 : fb) || a - b;
+            });
+            order.forEach(function (vi, n) { prio[vi] = n; });
+            var opts = listing.map(function (v, i) { return [i, v]; }).filter(function (x) { return x[1][2] !== "column" && x[1][5] > 0; })
               .sort(function (a, b) { return (a[1][2] === "canonical" ? 0 : 1) - (b[1][2] === "canonical" ? 0 : 1) || String(a[1][3] || "").localeCompare(String(b[1][3] || "")) || a[1][1].localeCompare(b[1][1]); });
             vs.insertAdjacentHTML("beforeend", opts.map(function (x) { var v = x[1]; return '<option value="' + esc(v[0]) + '">' + esc((v[3] ? v[3] + ": " : "") + v[1]) + "</option>"; }).join(""));
             var p = new URLSearchParams(location.search);
             if (p.get("q")) q.value = p.get("q");
-            if (p.get("v")) vs.value = p.get("v");
             if (p.get("y")) y.value = p.get("y");
+            if (p.get("v")) { if (!vs.querySelector('option[value="' + p.get("v").replace(/"/g, "") + '"]')) { var v0 = listing.find(function (v) { return v[0] === p.get("v"); }); if (v0) vs.insertAdjacentHTML("beforeend", '<option value="' + esc(v0[0]) + '">' + esc((v0[3] ? v0[3] + ": " : "") + v0[1]) + "</option>"); } vs.value = p.get("v"); }
             run();
           });
+
+          // ---- searching -------------------------------------------------------------------------------------
+          function decodePostings(str, fn) {
+            str.split(";").forEach(function (part) {
+              var c = part.indexOf(":"), vi = dec(part.slice(0, c)), ri = 0;
+              part.slice(c + 1).split(",").forEach(function (d) { ri += dec(d); fn(vi, ri); });
+            });
+          }
+          async function codeHits(s, hits) {
+            var up = s.toUpperCase(), bare = up.replace(/[.\-\s\/]/g, "");
+            var forms = Array.from(new Set([up, bare])).filter(function (f) { return f.length >= 1; });
+            var keys = Array.from(new Set(forms.map(key2)));
+            var shards = await Promise.all(keys.map(function (k) { return get("c/" + k + ".json"); }).concat([get("c/wide.json")]));
+            var wide = shards.pop() || [];
+            function put(vi, ri, cls) { var k = vi * 4194304 + ri; var h = hits.get(k); if (!h) hits.set(k, { vi: vi, ri: ri, cls: cls, rank: 0 }); else if (cls < h.cls) h.cls = cls; }
+            shards.forEach(function (sh) {
+              if (!sh) return;
+              Object.keys(sh.c).forEach(function (code) {
+                var cu = code.toUpperCase();
+                var cls = -1;
+                for (var i = 0; i < forms.length; i++) { if (cu === forms[i]) { cls = 0; break; } if (cu.indexOf(forms[i]) === 0 && forms[i].length >= 2) cls = 2; }
+                if (cls < 0) return;
+                var a = sh.c[code]; for (var j = 0; j < a.length; j += 2) put(a[j], a[j + 1], cls);
+              });
+              (sh.r || []).forEach(function (r) { if (forms.some(function (f) { return f.length === r[2].length && r[2] <= f && f <= r[3]; })) put(r[0], r[1], 1); });
+            });
+            wide.forEach(function (r) { if (forms.some(function (f) { return f.length === r[2].length && r[2] <= f && f <= r[3]; })) put(r[0], r[1], 1); });
+          }
+          async function wordHits(s, hits) {
+            var toks = fold(s).match(/[a-z0-9]+/g) || [];
+            toks = toks.filter(function (t) { return t.length >= 3; });
+            if (!toks.length) return false;
+            var shards = await Promise.all(toks.map(function (t) { return get("t/" + t.slice(0, 3) + ".json"); }));
+            var sets = toks.map(function (t, i) {
+              var m = new Map(), sh = shards[i]; if (!sh) return m;
+              Object.keys(sh).forEach(function (w) {
+                if (w.indexOf(t) !== 0) return;
+                var ex = w === t ? 1 : 2;
+                decodePostings(sh[w], function (vi, ri) { var k = vi * 4194304 + ri, o = m.get(k); if (o === undefined || ex < o) m.set(k, ex); });
+              });
+              return m;
+            });
+            sets.sort(function (a, b) { return a.size - b.size; });
+            var first = sets[0];
+            first.forEach(function (ex, k) {
+              var rank = ex;
+              for (var i = 1; i < sets.length; i++) { var o = sets[i].get(k); if (o === undefined) return; rank += o; }
+              var h = hits.get(k);
+              if (!h) hits.set(k, { vi: Math.floor(k / 4194304), ri: k % 4194304, cls: 3, rank: rank });
+              else if (h.cls === 3) h.rank = Math.min(h.rank, rank);
+            });
+            return true;
+          }
+          function sortHits(list) {
+            list.forEach(function (h) {
+              var tier = { canonical: 0, system: 1 }[listing[h.vi][2]]; if (tier === undefined) tier = 2;
+              h.key = ((((tier * 4 + h.cls) * 4096 + Math.min(prio[h.vi], 4095)) * 16 + Math.min(h.rank, 15)) * 1048576) + Math.min(h.ri, 1048575);
+            });
+            list.sort(function (a, b) { return a.key - b.key; });
+          }
+
+          async function run(ev) {
+            if (ev) ev.preventDefault();
+            var my = ++seq, s = q.value.trim(), vf = vs.value, yr = +y.value || 0;
+            var params = new URLSearchParams(); if (s) params.set("q", s); if (vf) params.set("v", vf); if (yr) params.set("y", yr);
+            if (!s && vf && openAt) params.set("open", openAt);
+            history.replaceState(null, "", params.toString() ? "?" + params : location.pathname);
+            state = null;
+            if (!s) { if (vf) return browse(vf, my); out.innerHTML = ""; return; }
+            out.innerHTML = '<p class="small muted">' + T("Searching…", "Buscando…") + "</p>";
+            var hits = new Map(), ok = false;
+            var codeLike = /^[A-Za-z0-9][A-Za-z0-9.\-\/]*$/.test(s) && s.replace(/[.\-\/]/g, "").length >= 2;
+            var wordLike = /[A-Za-zÀ-ÿ]{3}/.test(s) && !/^[A-Za-z]\d[\dA-Za-z.\-]*$/.test(s);
+            var jobs = [];
+            if (codeLike) { jobs.push(codeHits(s, hits)); ok = true; }
+            if (wordLike) jobs.push(wordHits(s, hits).then(function (r) { ok = ok || r; }));
+            await Promise.all(jobs);
+            if (my !== seq) return;
+            if (!ok) { out.innerHTML = '<p class="note">' + T("Type at least two characters of a code, or a word of three letters or more.", "Digite ao menos dois caracteres de um código, ou uma palavra de três letras ou mais.") + "</p>"; return; }
+            var all = Array.from(hits.values()), counts = {};
+            all.forEach(function (h) { counts[h.vi] = (counts[h.vi] || 0) + 1; });
+            var list = vf ? all.filter(function (h) { return listing[h.vi][0] === vf; }) : all;
+            sortHits(list);
+            state = { my: my, list: list, counts: counts, total: all.length, cursor: 0, shown: [], yr: yr, vf: vf, q: s };
+            if (!list.length) {
+              out.innerHTML = '<p class="note">' + (all.length ? T("None of the matches is in that vocabulary.", "Nenhuma das correspondências está nesse vocabulário.") : T('Nothing in this edition matches "', 'Nada nesta edição corresponde a "') + esc(s) + T('". Codes are matched from their start, with or without dots; words are matched as the start of a word in a label.', '". Os códigos são comparados desde o início, com ou sem pontos; as palavras são comparadas com o começo de uma palavra do rótulo.')) + "</p>";
+              if (all.length) facets();
+              return;
+            }
+            render(true);
+          }
+
+          // ---- rendering ---------------------------------------------------------------------------------------
+          function facets() {
+            var st = state, vis = Object.keys(st.counts).map(Number).sort(function (a, b) {
+              var A = listing[a], B = listing[b], ta = A[2] === "canonical" ? 0 : A[2] === "system" ? 1 : 2, tb = B[2] === "canonical" ? 0 : B[2] === "system" ? 1 : 2;
+              return ta - tb || st.counts[b] - st.counts[a] || prio[a] - prio[b];
+            });
+            function chip(vi) { var v = listing[vi], on = st.vf === v[0]; return '<button type="button" class="btn' + (on ? " primary" : "") + '" data-v="' + esc(v[0]) + '">' + esc((v[3] ? v[3] + ": " : "") + v[1]) + ' <span class="num">' + st.counts[vi].toLocaleString(PT ? "pt-BR" : "en") + "</span></button>"; }
+            var head = vis.slice(0, 12).map(chip).join(" "), rest = vis.slice(12);
+            return '<div class="code-facets"><span class="small muted">' + T("In vocabulary:", "No vocabulário:") + "</span> " +
+              '<button type="button" class="btn' + (st.vf ? "" : " primary") + '" data-v="">' + T("all", "todos") + ' <span class="num">' + st.total.toLocaleString(PT ? "pt-BR" : "en") + "</span></button> " + head +
+              (rest.length ? ' <details class="code-more"><summary class="small">' + T(rest.length + " more vocabularies", "mais " + rest.length + " vocabulários") + "</summary>" + rest.map(chip).join(" ") + "</details>" : "") + "</div>";
+          }
           function ancestry(tree, code) {
             var chain = [], c = tree[code], guard = 0;
             while (c && c[2] && guard++ < 12) { var p = tree[c[2]]; if (!p) break; chain.unshift([c[2], p[0], p[1]]); c = p; }
             return chain;
           }
-          function vocabBlock(i, shard, codes, yr) {
-            var v = listing[i];
-            var hits = shard.rows.filter(function (r) { return codes.some(function (c) { return r[0] === r[1] ? r[0] === c : inRange(c, r[0], r[1]); }); });
-            var now = hits.filter(function (r) { return inYear(r, yr); });
-            var title = (v[2] === "column" ? "" : '<a href="' + BASE + P + "/vocabularies/" + v[0] + '/">') + esc((v[3] ? v[3] + ": " : "") + v[1]) + (v[2] === "column" ? "" : "</a>");
-            var h = '<li class="code-hit"><div class="code-head"><span class="sans">' + title + '</span> <span class="tag">' + esc(SCOPE[v[2]] || v[2]) + "</span></div>";
-            var shown = (yr ? now : hits);
-            shown.forEach(function (r) {
-              h += '<p class="code-label"><span class="mono">' + esc(r[0] === r[1] ? r[0] : r[0] + "–" + r[1]) + "</span> " + esc(r[2]) + (win(r[3], r[4]) ? ' <span class="sub-inline">' + esc(win(r[3], r[4])) + "</span>" : "") + "</p>";
-            });
-            if (yr && hits.length > now.length) h += '<p class="sub">' + (now.length ? T("Other labels in other years: ", "Outros rótulos em outros anos: ") : T("No label valid in " + yr + ". In other years: ", "Nenhum rótulo válido em " + yr + ". Em outros anos: ")) + hits.filter(function (r) { return !inYear(r, yr); }).map(function (r) { return esc(r[2]) + " (" + esc(win(r[3], r[4])) + ")"; }).join("; ") + "</p>";
-            return h;
+          function vocabCell(vi) {
+            var v = listing[vi], t = (v[3] ? v[3] + ": " : "") + v[1];
+            return (v[2] === "column" ? esc(t) : '<a href="' + BASE + P + "/vocabularies/" + v[0] + '/">' + esc(t) + "</a>") + ' <span class="tag">' + esc(SCOPE[v[2]] || v[2]) + "</span>";
           }
-          async function run(ev) {
-            if (ev) ev.preventDefault();
-            var s = q.value.trim(), vf = vs.value, yr = +y.value || 0;
-            var params = new URLSearchParams(); if (s) params.set("q", s); if (vf) params.set("v", vf); if (yr) params.set("y", yr);
-            history.replaceState(null, "", params.toString() ? "?" + params : location.pathname);
-            if (!s) { if (vf) { if (openAt) { params.set("open", openAt); history.replaceState(null, "", "?" + params); } return browse(vf); } out.innerHTML = ""; return; }
-            out.innerHTML = '<p class="sub">' + T("Looking up…", "Consultando…") + '</p>';
-            var codes = forms(s);
-            var idx = await Promise.all(Array.from(new Set(codes.map(key))).map(function (k) { return get("index/" + k + ".json"); }));
-            var found = new Set();
-            idx.forEach(function (ix) { if (ix) codes.forEach(function (c) { (ix[c] || []).forEach(function (i) { found.add(i); }); }); });
-            var ranges = await get("ranges.json");
-            (ranges || []).forEach(function (r) { if (codes.some(function (c) { return inRange(c, r[1], r[2]); })) found.add(r[0]); });
-            var hits = Array.from(found);
-            if (vf) hits = hits.filter(function (i) { return listing[i][0] === vf; });
-            if (!hits.length) {
-              out.innerHTML = '<p class="note">' + (PT ? "Nenhum vocabulário " + (vf ? "com esse nome " : "") + "desta edição contém o código <span class=\"mono\">" + esc(s) + "</span>" + (vf ? ". Tente qualquer vocabulário." : ". Os códigos são comparados exatamente, sem pontos: o CID-10 <span class=\"mono\">I21.0</span> é <span class=\"mono\">I210</span>.") : "No vocabulary " + (vf ? "of that name " : "") + "in this edition holds the code <span class=\"mono\">" + esc(s) + "</span>" + (vf ? ". Try any vocabulary." : ". Codes are matched exactly, without dots: ICD-10 <span class=\"mono\">I21.0</span> is <span class=\"mono\">I210</span>.")) + "</p>";
-              return;
+          function rowHtml(h, r) {
+            var v = listing[h.vi], code = r[0] === r[1] ? r[0] : r[0] + "–" + r[1];
+            var lab = esc(r[2] || "") + (r[4] ? ' <span class="tiny faint">' + esc(r[4]) + "</span>" : "");
+            if (v[6] && r[0] === r[1]) lab += ' <details class="code-hier" data-tree="' + esc(v[6]) + '" data-code="' + esc(r[0]) + '" data-v="' + esc(v[0]) + '"><summary class="tiny">' + T("hierarchy", "hierarquia") + "</summary></details>";
+            var w = winText(r[3]);
+            var carried = v[7] ? '<details class="code-cols" data-vi="' + h.vi + '"><summary class="small">' + v[7].toLocaleString(PT ? "pt-BR" : "en") + " " + (v[7] === 1 ? T("column", "coluna") : T("columns", "colunas")) + "</summary></details>" : '<span class="faint small" data-tip="' + T("No column in this edition is declared to carry this vocabulary", "Nenhuma coluna desta edição é declarada como portadora deste vocabulário") + '">' + T("none declared", "nenhuma declarada") + "</span>";
+            return '<tr><td class="code">' + esc(code) + "</td><td>" + lab + "</td><td>" + vocabCell(h.vi) + '</td><td class="small">' + (w ? esc(w) : '<span class="faint">' + T("all periods", "todos os períodos") + "</span>") + "</td><td>" + carried + "</td></tr>";
+          }
+          async function more() {
+            var st = state; if (!st) return;
+            var guard = 0;
+            while (st.shown.length < (st.page || PAGE) && st.cursor < st.list.length && guard++ < 40) {
+              var batch = st.list.slice(st.cursor, st.cursor + Math.max(PAGE, 60));
+              st.cursor += batch.length;
+              var rows = await Promise.all(batch.map(function (h) { return getRow(h.vi, h.ri); }));
+              if (st !== state) return;
+              batch.forEach(function (h, i) { if (rows[i] && inYear(rows[i], st.yr)) st.shown.push([h, rows[i]]); });
             }
-            hits.sort(function (a, b) { var A = listing[a], B = listing[b]; return (A[2] === "canonical" ? 0 : A[2] === "system" ? 1 : 2) - (B[2] === "canonical" ? 0 : B[2] === "system" ? 1 : 2) || B[7] - A[7]; });
-            var MAX = 30, shownIdx = hits.slice(0, MAX);
-            var shards = await Promise.all(shownIdx.map(function (i) { return get("v/" + listing[i][0] + ".json"); }));
-            var trees = {};
-            await Promise.all(shards.filter(function (sh) { return sh && sh.tree; }).map(function (sh) { return get("tree/" + sh.tree + ".json").then(function (t) { trees[sh.tree] = t; }); }));
-            var h = '<p class="section-intro">' + (PT ? hits.length + (hits.length > 1 ? " vocabulários contêm" : " vocabulário contém") : hits.length + " vocabular" + (hits.length > 1 ? "ies hold" : "y holds")) + ' <span class="mono">' + esc(s) + "</span>" + (hits.length > MAX ? T("; the first " + MAX + " are shown (classifications first, then the most used). Choose a vocabulary to narrow it.", "; os primeiros " + MAX + " são mostrados (classificações primeiro, depois as mais usadas). Escolha um vocabulário para restringir.") : ".") + '</p><ul class="plain entry-list codes-found">';
-            shownIdx.forEach(function (i, n) {
-              var sh = shards[n]; if (!sh) return;
-              h += vocabBlock(i, sh, codes, yr);
-              if (sh.tree && trees[sh.tree]) {
-                var t = trees[sh.tree], code = codes.find(function (c) { return t[c]; });
-                if (code) {
-                  var chain = ancestry(t, code);
-                  if (!sh.rows.some(function (r) { return r[0] === code; })) h += '<p class="code-label"><span class="mono">' + esc(code) + "</span> " + esc(t[code][0]) + ' <span class="sub-inline">' + esc(t[code][1] || "") + "</span></p>";
-                  if (chain.length) h += '<ol class="plain code-chain">' + chain.map(function (c) { return '<li><span class="mono">' + esc(c[0]) + "</span> " + esc(c[1]) + ' <span class="sub-inline">' + esc(c[2] || "") + "</span></li>"; }).join("") + "</ol>";
-                  h += '<p class="sub"><a href="?v=' + encodeURIComponent(listing[i][0]) + "&open=" + encodeURIComponent(code) + '">' + T("Browse this part of the hierarchy", "Explorar esta parte da hierarquia") + '</a></p>';
-                }
-              }
-              var cols = sh.columns || [];
-              if (cols.length) h += '<p class="sub">' + T("Carried by ", "Carregado por ") + cols.slice(0, 8).map(function (c) { return dsLink(c[0], c[1], c[4]) + (c[2] ? " (" + c[2] + (c[3] && c[3] !== c[2] ? "–" + c[3] : "") + ")" : ""); }).join(", ") + (cols.length > 8 ? T(" and " + (cols.length - 8) + " more columns", " e mais " + (cols.length - 8) + " colunas") : "") + ".</p>";
-              else h += '<p class="sub">' + T("No column in this edition is declared to carry it.", "Nenhuma coluna desta edição é declarada como portadora dele.") + "</p>";
-              h += "</li>";
-            });
-            out.innerHTML = h + "</ul>";
           }
-          async function browse(slug) {
+          async function render(first) {
+            var st = state; st.page = st.page || PAGE;
+            await more(); if (st !== state) return;
+            var shown = st.shown.slice(0, st.page), left = st.list.length - st.cursor + Math.max(0, st.shown.length - shown.length);
+            var h = '<div class="section-head"><h2>' + (PT ? st.list.length.toLocaleString("pt-BR") + (st.list.length === 1 ? " linha" : " linhas") : st.list.length.toLocaleString("en") + (st.list.length === 1 ? " row" : " rows")) + '</h2><span class="aside">' + T("canonical vocabularies first, then code tables; exact code, then code prefix, then label", "vocabulários canônicos primeiro, depois tabelas de códigos; código exato, depois prefixo do código, depois rótulo") + "</span></div>";
+            if (!st.vf) h += facets(); else h += facets();
+            if (st.yr) h += '<p class="tiny muted">' + T("Rows not valid in " + st.yr + " are left out; the counts above are before that filter.", "As linhas não válidas em " + st.yr + " ficam de fora; as contagens acima são anteriores a esse filtro.") + "</p>";
+            if (!shown.length) h += '<p class="note">' + T("No matching row is valid in that year.", "Nenhuma linha correspondente é válida nesse ano.") + "</p>";
+            else h += '<div class="table-wrap"><table class="data code-table"><thead><tr><th>' + T("Code", "Código") + "</th><th>" + T("Label", "Rótulo") + "</th><th>" + T("Vocabulary", "Vocabulário") + "</th><th>" + T("Valid", "Válido") + "</th><th>" + T("Carried by", "Carregado por") + "</th></tr></thead><tbody>" + shown.map(function (x) { return rowHtml(x[0], x[1]); }).join("") + "</tbody></table></div>";
+            if (st.shown.length > shown.length || st.cursor < st.list.length) h += '<p><button type="button" class="btn" id="code-more">' + T("Show more", "Mostrar mais") + "</button></p>";
+            out.innerHTML = h;
+          }
+          out.addEventListener("click", function (e) {
+            var b = e.target.closest && e.target.closest("button[data-v]");
+            if (b) { vs.value = b.getAttribute("data-v"); if (vs.value !== b.getAttribute("data-v")) { var v0 = listing.find(function (v) { return v[0] === b.getAttribute("data-v"); }); if (v0) { vs.insertAdjacentHTML("beforeend", '<option value="' + esc(v0[0]) + '">' + esc(v0[1]) + "</option>"); vs.value = v0[0]; } } run(); return; }
+            if (e.target.id === "code-more" && state) { state.page += PAGE; render(); }
+          });
+          out.addEventListener("toggle", async function (e) {
+            var d = e.target; if (!d.open || d.dataset.done) return; d.dataset.done = "1";
+            if (d.classList.contains("code-cols")) {
+              var sh = await get("v/" + listing[+d.dataset.vi][0] + ".json"), by = {};
+              (sh.columns || []).forEach(function (c) { (by[c[0]] = by[c[0]] || []).push(c); });
+              d.insertAdjacentHTML("beforeend", '<div class="code-cols-list">' + Object.keys(by).sort().map(function (ds) {
+                var known = by[ds][0][4] !== false, dl = BASE + P + "/datasets/" + encodeURIComponent(ds) + "/";
+                return '<div><span class="mono">' + (known ? '<a href="' + dl + '">' + esc(ds) + "</a>" : esc(ds)) + "</span>: " + by[ds].map(function (c) {
+                  var yrs = c[2] ? " <span class=\"faint\">" + c[2] + (c[3] && c[3] !== c[2] ? "–" + c[3] : "") + "</span>" : "";
+                  return (known ? '<a class="mono" href="' + dl + "#col-" + encodeURIComponent(c[1]) + '">' + esc(c[1]) + "</a>" : '<span class="mono">' + esc(c[1]) + "</span>") + yrs;
+                }).join(", ") + "</div>";
+              }).join("") + "</div>");
+            } else if (d.classList.contains("code-hier")) {
+              var t = await get("tree/" + d.dataset.tree + ".json"), code = d.dataset.code, node = t && t[code];
+              var html = "";
+              if (node) {
+                var chain = ancestry(t, code);
+                html = (chain.length ? '<ol class="plain code-chain">' + chain.map(function (c) { return '<li><span class="mono">' + esc(c[0]) + "</span> " + esc(c[1]) + ' <span class="faint">' + esc(c[2] || "") + "</span></li>"; }).join("") + "</ol>" : "") +
+                  '<span class="tiny">' + esc(node[1] || "") + ' · <a href="?v=' + encodeURIComponent(d.dataset.v) + "&open=" + encodeURIComponent(code) + '">' + T("browse this part of the hierarchy", "explorar esta parte da hierarquia") + "</a></span>";
+              } else html = '<span class="tiny faint">' + T("not in the hierarchy", "fora da hierarquia") + "</span>";
+              d.insertAdjacentHTML("beforeend", html);
+            }
+          }, true);
+
+          // ---- browsing a vocabulary --------------------------------------------------------------------------
+          async function browse(slug, my) {
             var sh = await get("v/" + slug + ".json");
+            if (my !== seq) return;
             if (!sh) { out.innerHTML = ""; return; }
-            var head = '<h2>' + esc((sh.system ? sh.system + ": " : "") + sh.label) + "</h2>";
+            var head = '<div class="section-head"><h2>' + esc((sh.system ? sh.system + ": " : "") + sh.label) + "</h2></div>";
             if (sh.unlabelled) { out.innerHTML = head + '<p class="note">' + T("No labels: ", "Sem rótulos: ") + esc(sh.unlabelled) + ".</p>"; return; }
             if (!sh.tree) {
-              var rows = sh.rows;
-              out.innerHTML = head + '<p class="section-intro">' + (PT ? rows.length + (rows.length === 1 ? " código rotulado" : " códigos rotulados") + (rows.length > 500 ? "; os primeiros 500 estão listados. Digite um código para encontrar qualquer outro." : ".") : rows.length + " labelled code" + (rows.length === 1 ? "" : "s") + (rows.length > 500 ? "; the first 500 are listed. Type a code to find any other." : ".")) + '</p><table class="data"><thead><tr><th>' + T("Code", "Código") + '</th><th>' + T("Label", "Rótulo") + '</th><th>' + T("Valid", "Validade") + '</th></tr></thead><tbody>' +
-                rows.slice(0, 500).map(function (r) { return '<tr><td class="mono">' + esc(r[0] === r[1] ? r[0] : r[0] + "–" + r[1]) + "</td><td>" + esc(r[2]) + "</td><td class=\"sub-inline\">" + esc(win(r[3], r[4]) || T("every year", "todos os anos")) + "</td></tr>"; }).join("") + "</tbody></table>";
+              var vi = listing.findIndex(function (v) { return v[0] === slug; }), list = [];
+              for (var i = 0; i < listing[vi][5]; i++) list.push({ vi: vi, ri: i });
+              state = { my: my, list: list, counts: {}, total: list.length, cursor: 0, shown: [], yr: +y.value || 0, vf: slug, q: "" };
+              state.counts[vi] = list.length;
+              await render();
               return;
             }
             var t = await get("tree/" + sh.tree + ".json");
@@ -134,33 +267,41 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
             var open = openAt; openAt = null;
             var path = open && t[open] ? ancestry(t, open).map(function (c) { return c[0]; }).concat([open]) : [];
             function node(c) {
-              var k = kids[c] || [], lab = '<span class="mono">' + esc(c) + "</span> " + esc(t[c][0]) + ' <span class="sub-inline">' + esc(t[c][1] || "") + (k.length ? ", " + k.length + T(" below", " abaixo") : "") + "</span>";
-              if (!k.length) return '<li class="leaf' + (c === open ? " here" : "") + '">' + lab + "</li>";
-              return '<li><details data-code="' + esc(c) + '"' + (path.indexOf(c) >= 0 ? " open" : "") + "><summary>" + lab + "</summary>" + (path.indexOf(c) >= 0 ? '<ul class="plain tree">' + k.map(node).join("") + "</ul>" : "") + "</details></li>";
+              var k = kids[c] || [], lab = '<span class="mono">' + esc(c) + "</span> " + esc(t[c][0]) + ' <span class="tiny faint">' + esc(t[c][1] || "") + (k.length ? ", " + k.length + T(" below", " abaixo") : "") + "</span>";
+              var link = ' <a class="tiny" href="?q=' + encodeURIComponent(c) + "&v=" + encodeURIComponent(slug) + '">' + T("look up", "consultar") + "</a>";
+              if (!k.length) return '<li class="leaf' + (c === open ? " here" : "") + '">' + lab + link + "</li>";
+              return '<li><details data-code="' + esc(c) + '"' + (path.indexOf(c) >= 0 ? " open" : "") + "><summary>" + lab + link + "</summary>" + (path.indexOf(c) >= 0 ? '<ul class="plain tree">' + k.map(node).join("") + "</ul>" : "") + "</details></li>";
             }
-            out.innerHTML = head + '<p class="section-intro">' + T("The hierarchy as pegasus_data ships it. Open a branch to see what lies below.", "A hierarquia como o pegasus_data a entrega. Abra um ramo para ver o que há abaixo.") + '</p><ul class="plain tree">' + (kids[""] || []).map(node).join("") + "</ul>";
+            out.innerHTML = head + '<p class="small muted">' + T("The hierarchy as pegasus_data ships it. Open a branch to see what lies below.", "A hierarquia como o pegasus_data a entrega. Abra um ramo para ver o que há abaixo.") + '</p><ul class="plain tree">' + (kids[""] || []).map(node).join("") + "</ul>";
             out.addEventListener("toggle", function (e) {
-              var d = e.target; if (d.tagName !== "DETAILS" || !d.open || d.querySelector("ul")) return;
+              var d = e.target; if (d.tagName !== "DETAILS" || !d.dataset.code || !d.open || d.querySelector("ul")) return;
               d.insertAdjacentHTML("beforeend", '<ul class="plain tree">' + (kids[d.dataset.code] || []).map(node).join("") + "</ul>");
             }, true);
             var here = out.querySelector(".here"); if (here) here.scrollIntoView({ block: "center" });
           }
+
+          var timer = null;
           form.addEventListener("submit", run);
+          q.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(function () { if (listing) run(); }, 300); });
           vs.addEventListener("change", function () { run(); });
+          y.addEventListener("change", function () { run(); });
         })();
       </script>
     </>
   )}
   <style is:global>
-    .code-form input[type="search"] { font: inherit; font-family: var(--mono); padding: 0.38rem 0.5rem; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--surface); color: var(--ink); width: 14rem; max-width: 100%; }
-    .code-form input[type="number"] { font: inherit; padding: 0.38rem 0.5rem; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--surface); color: var(--ink); }
-    .code-form select { max-width: 22rem; width: 100%; }
-    .code-form button { font: inherit; font-family: var(--sans); padding: 0.38rem 0.9rem; border-radius: 6px; border: 1px solid var(--rule-strong); background: var(--ink); color: var(--paper); cursor: pointer; }
-    .code-head { margin-bottom: 0.2rem; }
-    .code-label { margin: 0.15rem 0; }
-    .sub-inline { font-family: var(--sans); font-size: 0.8rem; color: var(--ink-3); }
-    .code-chain { margin: 0.2rem 0 0.3rem; padding-left: 0.8rem; border-left: 2px solid var(--rule); font-size: 0.92rem; }
-    .code-chain li { margin: 0.1rem 0; }
+    .code-form input[type="search"] { width: 18rem; max-width: 100%; font-family: var(--mono); }
+    .code-form input[type="number"] { width: 7rem; }
+    .code-form select { max-width: 20rem; }
+    .code-facets { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; margin: 0.4rem 0 0.6rem; }
+    .code-facets .btn { padding: 0.15rem 0.5rem; font-size: 12px; }
+    .code-more { display: contents; }
+    .code-more > summary { cursor: pointer; }
+    .code-table td { vertical-align: top; }
+    .code-table details > summary { cursor: pointer; }
+    .code-chain { margin: 0.2rem 0; padding-left: 0.8rem; border-left: 2px solid var(--rule); font-size: 12px; }
+    .code-cols-list { margin-top: 0.25rem; font-size: 12px; max-height: 18rem; overflow: auto; min-width: 16rem; }
+    .code-cols-list > div { margin: 0.15rem 0; }
     ul.tree { padding-left: 1.1rem; }
     ul.tree > li { margin: 0.15rem 0; }
     ul.tree summary { cursor: pointer; }

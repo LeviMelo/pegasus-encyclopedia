@@ -1,8 +1,10 @@
 ---
+// Column names across every system: a letter index and the columns most datasets carry, as a sortable table.
 import { bothLangs } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
 import Ladder from "../../../components/Ladder.astro";
+import Badge from "../../../components/Badge.astro";
 import { variables, edition } from "../../../lib/data";
 import { i18n } from "../../../lib/i18n";
 const { tr, h, fmt, en } = i18n(Astro.url);
@@ -10,20 +12,31 @@ const vs = variables();
 const letter = (n: string) => { const c = n.normalize("NFD")[0].toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; };
 const groups = new Map<string, number>();
 for (const v of vs) groups.set(letter(v.name), (groups.get(letter(v.name)) ?? 0) + 1);
-const common = [...vs].sort((a, b) => b.datasets - a.datasets).slice(0, 40);
+const common = [...vs].sort((a, b) => b.datasets - a.datasets || a.name.localeCompare(b.name)).slice(0, 150);
 const c = edition().counts;
 ---
 <Base title={tr("Columns", "Colunas")} nav="variables">
-  <h1>{tr("Columns", "Colunas")}</h1>
-  <p class="lede">{tr(`${fmt(c.variable_names)} column names, defined ${fmt(c.variables)} times across the systems. A column name can mean different things in different systems; each page shows every definition and where it occurs.`, `${fmt(c.variable_names)} nomes de colunas, definidos ${fmt(c.variables)} vezes nos sistemas. Um mesmo nome de coluna pode significar coisas diferentes em sistemas diferentes; cada página mostra todas as definições e onde ocorrem.`)}</p>
-  <h2 style="margin-top:1.6rem">{tr("Where the meanings come from", "De onde vêm os significados")}</h2>
+  <div class="page-head"><h1>{tr("Columns", "Colunas")}</h1>
+    <span class="faint small">{tr(`${fmt(c.variable_names)} column names, defined ${fmt(c.variables)} times across the systems. The same name can mean different things in different systems.`, `${fmt(c.variable_names)} nomes de colunas, definidos ${fmt(c.variables)} vezes nos sistemas. O mesmo nome pode significar coisas diferentes em sistemas diferentes.`)}</span></div>
+  <p class="small muted">{tr("Type any column name in the box at the top, in any case, to open it. Or browse by first letter:", "Digite qualquer nome de coluna na caixa do topo, em qualquer caixa, para abri-la. Ou navegue pela letra inicial:")}</p>
+  <nav class="letters" aria-label={tr("By first letter", "Por letra inicial")}>
+    {[...groups.keys()].sort().map((l) => <a href={h(`/variables/letter/${l === "#" ? "0" : l}/`)}>{l}<span class="faint tiny"> {fmt(groups.get(l))}</span></a>)}
+  </nav>
+  <div class="section-head"><h2>{tr("Carried by the most datasets", "Presentes em mais bases")}</h2>
+    <span class="tools"><button class="btn" type="button" data-csv="common" data-name="columns-most-carried">{tr("Download CSV", "Baixar CSV")}</button></span></div>
+  <div class="table-wrap">
+    <table class="data" id="common">
+      <thead><tr><th data-sort>{tr("Column", "Coluna")}</th><th data-sort>{tr("Meaning (best documented)", "Significado (o mais bem documentado)")}</th><th>{tr("Source", "Origem")}</th><th data-sort="num" class="num">{tr("Datasets", "Bases")}</th><th data-sort>{tr("Systems", "Sistemas")}</th></tr></thead>
+      <tbody>{common.map((v) => (
+        <tr><td class="col-name"><a href={h(`/variables/${v.slug}/`)}>{v.name}</a></td>
+          <td class="desc">{v.title ? <span {...en()}>{v.title}</span> : <em class="faint">{tr("undocumented", "não documentado")}</em>}</td><td><Badge source={v.source} /></td>
+          <td class="num">{fmt(v.datasets)}</td><td class="mono small">{v.systems.join(", ")}</td></tr>
+      ))}</tbody>
+    </table>
+  </div>
+  <div class="section-head"><h2>{tr("Where the meanings come from", "De onde vêm os significados")}</h2></div>
   <Ladder sources={c.sources} />
-  <h2>{tr("By first letter", "Por letra inicial")}</h2>
-  <p class="sans" style="display:flex;flex-wrap:wrap;gap:0.5rem 0.9rem;font-size:1.05rem">
-    {[...groups.keys()].sort().map((l) => <a href={h(`/variables/letter/${l === "#" ? "0" : l}/`)}>{l}<span class="faint small"> {fmt(groups.get(l))}</span></a>)}
-  </p>
-  <h2>{tr("Carried by the most datasets", "Presentes em mais bases")}</h2>
-  <ul class="plain cols-2 entry-list">
-    {common.map((v) => <li><a class="code" href={h(`/variables/${v.slug}/`)}>{v.name}</a> <span class="sub">{v.title ? <span {...en()}>{v.title}</span> : tr("undocumented", "não documentado")}; {fmt(v.datasets)} {tr("datasets", "bases")}</span></li>)}
-  </ul>
 </Base>
+<style>
+  .letters { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; font-size: 0.95rem; margin: 0.3rem 0 1rem; font-family: var(--mono); }
+</style>

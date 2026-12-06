@@ -3,18 +3,30 @@ import "../styles/global.css";
 import { edition } from "../lib/data";
 import { i18n, alternate } from "../lib/i18n";
 import Tip from "../components/Tip.astro";
-interface Props { title: string; description?: string; index?: boolean; kind?: string; nav?: string; }
+import Omni from "../components/Omni.astro";
+import TableTools from "../components/TableTools.astro";
+interface Props { title: string; description?: string; index?: boolean; kind?: string; nav?: string }
 const { title, description, index = false, kind, nav } = Astro.props;
-const { L, pt, tr, h, root } = i18n(Astro.url);
+const { pt, tr, h, root } = i18n(Astro.url);
 const alt = alternate(Astro.url);
 const site = Astro.site ? Astro.site.origin : "";
 const ed = edition();
 const tag = ed.edition?.edition ?? null;
-const links = [
-  ["systems", "Systems", "Sistemas"], ["datasets", "Datasets", "Bases"], ["subjects", "Subjects", "Sujeitos"], ["variables", "Columns", "Colunas"],
-  ["vocabularies", "Vocabularies", "Vocabulários"], ["codes", "Codes", "Códigos"], ["links", "Linkages", "Vinculações"], ["routes", "Routes", "Rotas"],
-  ["context", "Context", "Contexto"], ["guide", "Guide", "Guia"], ["about", "About", "Sobre"],
+
+// four doors, each with its own pages (DESIGN.md §3); `nav` names the page, the door follows from it
+const DOORS: { key: string; en: string; pt: string; href: string; pages: [string, string, string, string][] }[] = [
+  { key: "find", en: "Find data", pt: "Encontrar dados", href: "/datasets/", pages: [
+    ["datasets", "Datasets", "Bases", "/datasets/"], ["subjects", "Subjects", "Sujeitos", "/subjects/"], ["systems", "Systems", "Sistemas", "/systems/"]] },
+  { key: "lookup", en: "Look up", pt: "Consultar", href: "/codes/", pages: [
+    ["codes", "Codes", "Códigos", "/codes/"], ["variables", "Columns", "Colunas", "/variables/"], ["search", "Full-text search", "Busca no texto", "/search/"]] },
+  { key: "connect", en: "Connect", pt: "Conectar", href: "/connect/", pages: [
+    ["connect", "Join matrix", "Matriz de ligação", "/connect/"], ["systems-matrix", "Systems × systems", "Sistemas × sistemas", "/connect/systems/"],
+    ["routes", "Route between two datasets", "Rota entre duas bases", "/routes/"], ["links", "Record linkages", "Vinculações de registros", "/links/"]] },
+  { key: "reference", en: "Reference", pt: "Referência", href: "/vocabularies/", pages: [
+    ["vocabularies", "Vocabularies", "Vocabulários", "/vocabularies/"], ["crosswalks", "Crosswalks", "Equivalências", "/crosswalks/"],
+    ["context", "Context data", "Dados de contexto", "/context/"], ["guide", "Guide", "Guia", "/guide/"], ["questions", "Open questions", "Questões em aberto", "/questions/"]] },
 ];
+const door = DOORS.find((d) => d.pages.some((p) => p[0] === nav));
 const brand = tr("Pegasus Encyclopedia", "Enciclopédia Pegasus");
 ---
 <!doctype html>
@@ -40,17 +52,14 @@ const brand = tr("Pegasus Encyclopedia", "Enciclopédia Pegasus");
   <header class="site-head">
     <div class="wrap">
       <a class="mark" href={h("/")}>
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 L11.6 8.4 L20 10 L11.6 11.6 L10 20 L8.4 11.6 L0 10 L8.4 8.4 Z" fill="currentColor"/></svg>
+        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 L11.6 8.4 L20 10 L11.6 11.6 L10 20 L8.4 11.6 L0 10 L8.4 8.4 Z" fill="currentColor"/></svg>
         {brand}
       </a>
-      <nav class="site-nav" aria-label={tr("Sections", "Seções")}>
-        {links.map(([p, en, ptl]) => <a href={h(`/${p}/`)} aria-current={nav === p ? "page" : undefined}>{pt ? ptl : en}</a>)}
+      <Omni size="head" />
+      <nav class="doors" aria-label={tr("Sections", "Seções")}>
+        {DOORS.map((d) => <a href={h(d.href)} aria-current={door?.key === d.key ? "page" : undefined}>{pt ? d.pt : d.en}</a>)}
       </nav>
       <div class="head-tools">
-        <form action={h("/search/")} method="get" role="search">
-          <label class="visually-hidden" for="q">{tr("Search the encyclopedia", "Buscar na enciclopédia")}</label>
-          <input class="head-search" id="q" name="q" type="search" placeholder={tr("Search datasets, columns…", "Buscar bases, colunas…")} />
-        </form>
         <a class="lang-switch" id="lang-switch" href={pt ? alt.en : alt.pt} hreflang={pt ? "en" : "pt-BR"} lang={pt ? "en" : "pt-BR"}
           title={pt ? "Read this page in English" : "Ler esta página em português"}>{pt ? "EN" : "PT"}</a>
         <button class="theme-toggle" type="button" aria-label={tr("Switch between light and dark", "Alternar entre claro e escuro")} id="theme-toggle">◐</button>
@@ -59,30 +68,41 @@ const brand = tr("Pegasus Encyclopedia", "Enciclopédia Pegasus");
   </header>
   <main class="wrap" {...(index ? { "data-pagefind-body": "" } : {})}>
     {kind && <span data-pagefind-filter={pt ? "tipo" : "kind"} hidden>{kind}</span>}
-    {pt && <p class="en-note sans small" data-pagefind-ignore>As descrições vindas do mapa do pegasus_data estão em inglês, a língua em que o mapa as mantém; aparecem marcadas <span class="en-mark">EN</span> e não são traduzidas, porque um significado mal traduzido é pior que nenhum.</p>}
+    {door && (
+      <nav class="subnav" aria-label={pt ? door.pt : door.en} data-pagefind-ignore>
+        {door.pages.map(([k, en, ptl, href]) => <a href={h(href)} aria-current={nav === k ? "page" : undefined}>{pt ? ptl : en}</a>)}
+      </nav>
+    )}
+    {pt && <p class="en-note" data-pagefind-ignore>Descrições vindas do mapa aparecem em inglês, como o mapa as mantém, marcadas <span class="en-mark">EN</span>; não são traduzidas automaticamente.</p>}
     <slot />
   </main>
   <footer class="site-foot">
     <div class="wrap">
       <p>
-        {tag ? <>{tr("Edition", "Edição")} <a href={h("/editions/")}>{tag.replace("edition-", "")}</a>, {tr("generated from the map of", "gerada do mapa do")}{" "}
-          <a href={`https://github.com/LeviMelo/pegasus_data/tree/${ed.edition.pegasus_data.commit}`}>pegasus_data {ed.edition.pegasus_data.commit.slice(0, 8)}</a>.</>
+        {tag ? <>{tr("Edition", "Edição")} <a href={h("/editions/")}>{tag.replace("edition-", "")}</a> · {tr("map of", "mapa do")}{" "}
+          <a href={`https://github.com/LeviMelo/pegasus_data/tree/${ed.edition.pegasus_data.commit}`}>pegasus_data {ed.edition.pegasus_data.commit.slice(0, 8)}</a></>
           : <>{tr("Unpublished build from a local map.", "Versão não publicada, de um mapa local.")}</>}
-        {" "}<a href={h("/editions/")}>{tr("All editions", "Todas as edições")}</a>. <a href={h("/questions/")}>{tr("Open questions", "Questões em aberto")}</a>. <a href={h("/about/")}>{tr("How to cite", "Como citar")}</a>.
       </p>
-      <p>{tr("The data described are public data of the Brazilian Ministry of Health (DATASUS), IBGE and the other publishers named on each page.",
-        "Os dados descritos são dados públicos do Ministério da Saúde (DATASUS), do IBGE e dos demais publicadores citados em cada página.")}</p>
+      <nav aria-label={tr("About this site", "Sobre este site")}>
+        <a href={h("/about/")}>{tr("About and citation", "Sobre e citação")}</a>
+        <a href={h("/editions/")}>{tr("Editions", "Edições")}</a>
+        <a href={h("/guide/")}>{tr("Guide", "Guia")}</a>
+      </nav>
+      <p>{tr("Describes public data of the Ministry of Health (DATASUS), IBGE and the other publishers named on each page.",
+        "Descreve dados públicos do Ministério da Saúde (DATASUS), do IBGE e dos demais publicadores citados em cada página.")}</p>
     </div>
   </footer>
   <Tip />
+  <TableTools />
   <script is:inline>
     document.getElementById("theme-toggle").addEventListener("click", function () {
       var t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
       document.documentElement.dataset.theme = t;
       localStorage.setItem("theme", t);
     });
-    // the switch keeps the reader's place: the query (a code, a route) and the section
-    (function () { var a = document.getElementById("lang-switch"); a.href = a.getAttribute("href") + location.search + location.hash; })();
+    // the switch keeps the reader's place: the query (a code, a route, a filter) and the section
+    (function () { var a = document.getElementById("lang-switch"); var b = a.getAttribute("href");
+      a.addEventListener("click", function () { a.href = b + location.search + location.hash; }); })();
   </script>
 </body>
 </html>

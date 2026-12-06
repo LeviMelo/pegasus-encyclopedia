@@ -1,0 +1,44 @@
+---
+// Working-tool affordances for every table (DESIGN.md §5): a header with data-sort sorts its column (by each cell's
+// data-v, else its text); a button with data-csv="<table id>" exports the table's visible rows as CSV (each cell's
+// data-csv, else its text).
+---
+<script is:inline>
+  (function () {
+    if (window.__tt) return; window.__tt = 1;
+    function val(td) { if (!td) return ""; var v = td.getAttribute("data-v"); return v != null ? v : td.textContent.trim(); }
+    document.addEventListener("click", function (e) {
+      var th = e.target.closest && e.target.closest("th[data-sort]");
+      if (th) {
+        var table = th.closest("table"), i = Array.prototype.indexOf.call(th.parentNode.children, th);
+        var dir = th.getAttribute("aria-sort") === "ascending" ? -1 : 1;
+        th.parentNode.querySelectorAll("th").forEach(function (h) { h.removeAttribute("aria-sort"); });
+        th.setAttribute("aria-sort", dir > 0 ? "ascending" : "descending");
+        var num = th.getAttribute("data-sort") === "num";
+        var body = table.tBodies[0], rows = Array.prototype.slice.call(body.rows);
+        rows.sort(function (a, b) {
+          var x = val(a.cells[i]), y = val(b.cells[i]);
+          if (num) { x = parseFloat(x); y = parseFloat(y); if (isNaN(x)) x = -Infinity; if (isNaN(y)) y = -Infinity; return (x - y) * dir; }
+          return x.localeCompare(y, undefined, { numeric: true }) * dir;
+        });
+        rows.forEach(function (r) { body.appendChild(r); });
+        return;
+      }
+      var b = e.target.closest && e.target.closest("[data-csv]");
+      if (b && b.tagName !== "TD") {
+        var t = document.getElementById(b.getAttribute("data-csv"));
+        if (!t) return;
+        var q = function (s) { s = String(s).replace(/\s+/g, " ").trim(); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+        var lines = [Array.prototype.map.call(t.tHead.rows[0].cells, function (c) { return q(c.getAttribute("data-csv") || c.textContent); }).join(",")];
+        Array.prototype.forEach.call(t.tBodies[0].rows, function (r) {
+          if (r.hidden || r.style.display === "none") return;
+          lines.push(Array.prototype.map.call(r.cells, function (c) { var v = c.getAttribute("data-csv"); return q(v != null ? v : c.textContent); }).join(","));
+        });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" }));
+        a.download = (b.getAttribute("data-name") || t.id) + ".csv";
+        document.body.appendChild(a); a.click(); a.remove();
+      }
+    });
+  })();
+</script>

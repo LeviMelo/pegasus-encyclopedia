@@ -14,11 +14,16 @@ const { l } = Astro.params;
 const vs = variables().filter((v) => letter(v.name) === l).sort((a, b) => a.name.localeCompare(b.name));
 ---
 <Base title={`${tr("Columns", "Colunas")}: ${l === "0" ? tr("other", "outras") : l}`} nav="variables">
-  <div class="crumbs sans"><a href={h("/variables/")}>{tr("Columns", "Colunas")}</a> / {l === "0" ? tr("other", "outras") : l}</div>
-  <h1>{tr("Columns starting with", "Colunas que começam com")} {l === "0" ? tr("a digit or symbol", "um dígito ou símbolo") : l}</h1>
+  <div class="crumbs"><a href={h("/variables/")}>{tr("Columns", "Colunas")}</a> / {l === "0" ? tr("other", "outras") : l}</div>
+  <div class="page-head"><h1>{tr("Columns starting with", "Colunas que começam com")} {l === "0" ? tr("a digit or symbol", "um dígito ou símbolo") : l}</h1><span class="faint small">{fmt(vs.length)}</span></div>
+  <div class="filter-row">
+    <input type="search" id="lq" placeholder={tr("Filter by name or meaning", "Filtrar por nome ou significado")} aria-label={tr("Filter columns", "Filtrar colunas")} />
+    <span class="spacer"></span>
+    <button class="btn" type="button" data-csv="lt" data-name={`columns-${l}`}>{tr("Download CSV", "Baixar CSV")}</button>
+  </div>
   <div class="table-wrap">
-    <table class="data">
-      <thead><tr><th>{tr("Column", "Coluna")}</th><th>{tr("Meaning (best documented)", "Significado (o mais bem documentado)")}</th><th>{tr("Source", "Origem")}</th><th class="num">{tr("Datasets", "Bases")}</th><th>{tr("Systems", "Sistemas")}</th></tr></thead>
+    <table class="data" id="lt">
+      <thead><tr><th data-sort>{tr("Column", "Coluna")}</th><th data-sort>{tr("Meaning (best documented)", "Significado (o mais bem documentado)")}</th><th>{tr("Source", "Origem")}</th><th data-sort="num" class="num">{tr("Datasets", "Bases")}</th><th data-sort>{tr("Systems", "Sistemas")}</th></tr></thead>
       <tbody>{vs.map((v) => (
         <tr><td class="col-name"><a href={h(`/variables/${v.slug}/`)}>{v.name}</a></td>
           <td class="desc">{v.title ? <span {...en()}>{v.title}</span> : <em class="faint">{tr("undocumented", "não documentado")}</em>}</td><td><Badge source={v.source} /></td>
@@ -27,3 +32,8 @@ const vs = variables().filter((v) => letter(v.name) === l).sort((a, b) => a.name
     </table>
   </div>
 </Base>
+<script>
+  const q = document.getElementById("lq") as HTMLInputElement;
+  const rows = [...(document.getElementById("lt") as HTMLTableElement).tBodies[0].rows];
+  q.addEventListener("input", () => { const w = q.value.trim().toLowerCase(); for (const r of rows) r.hidden = !!w && !r.textContent!.toLowerCase().includes(w); });
+</script>

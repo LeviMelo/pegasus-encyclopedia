@@ -7,59 +7,117 @@ import { optional, md } from "../../../lib/data";
 const { pt, tr, h, root, fmt, en } = i18n(Astro.url);
 const c = optional<any>("context.json", null);
 const geo = optional<any[]>("geography.json", []);
-const groups = (rows: any[], k: string) => [...new Set(rows.map((r) => r[k] ?? "other"))].map((g) => [g, rows.filter((r) => (r[k] ?? "other") === g)] as const);
+
+// Groups by what a researcher wants. A field is placed by its source and its name; a derived table by its kind.
+// Anything that fits none goes to "other". The titles are the site's words; the rows are the map's.
+const GROUPS: { id: string; en: string; pt: string; what: string; whatPt: string }[] = [
+  { id: "population", en: "Population and denominators", pt: "População e denominadores", what: "Counts of people and households, and the modelled population accounts that rates are taken over.", whatPt: "Contagens de pessoas e domicílios, e as contas de população modeladas sobre as quais as taxas são calculadas." },
+  { id: "geography", en: "Geography and territorial units", pt: "Geografia e unidades territoriais", what: "Municipalities, meshes, census tracts, grids and the links between places.", whatPt: "Municípios, malhas, setores censitários, grades e as ligações entre lugares." },
+  { id: "socio", en: "Socioeconomic indicators and living conditions", pt: "Indicadores socioeconômicos e condições de vida", what: "Income, literacy, housing and sanitation, output, schooling, vehicles and prices.", whatPt: "Renda, alfabetização, moradia e saneamento, produto, escolaridade, veículos e preços." },
+  { id: "system", en: "Health system capacity and care flows", pt: "Capacidade do sistema de saúde e fluxos de cuidado", what: "Establishments, beds, equipment, professionals, and where patients travel to be treated.", whatPt: "Estabelecimentos, leitos, equipamentos, profissionais e para onde os pacientes se deslocam para tratamento." },
+  { id: "finance", en: "Health financing, insurance and medicines", pt: "Financiamento da saúde, planos e medicamentos", what: "Public health spending, private plans and their events, medicines sold and distributed.", whatPt: "Gasto público em saúde, planos privados e seus eventos, medicamentos vendidos e distribuídos." },
+  { id: "vital", en: "Vital events and surveillance", pt: "Eventos vitais e vigilância", what: "Deaths, respiratory syndrome, yellow fever, vaccination.", whatPt: "Óbitos, síndrome respiratória, febre amarela, vacinação." },
+  { id: "survey", en: "Health survey indicators (PNS)", pt: "Indicadores de inquérito de saúde (PNS)", what: "Prevalences from the National Health Survey.", whatPt: "Prevalências da Pesquisa Nacional de Saúde." },
+  { id: "environment", en: "Environment, climate and water", pt: "Ambiente, clima e água", what: "Temperature, rainfall, disasters and drinking-water surveillance.", whatPt: "Temperatura, chuva, desastres e vigilância da qualidade da água." },
+  { id: "quality", en: "Completeness and reliability of the records", pt: "Completude e confiabilidade dos registros", what: "How much of the events a system records, and how reliable a recorded attribute is.", whatPt: "Quanto dos eventos um sistema registra e quão confiável é um atributo registrado." },
+  { id: "codes", en: "Code systems, bridges and indexes", pt: "Sistemas de códigos, pontes e índices", what: "Code trees, conversions between code systems, lists and the indexes that tie a code to datasets.", whatPt: "Árvores de códigos, conversões entre sistemas de códigos, listas e os índices que ligam um código a bases." },
+  { id: "other", en: "Other", pt: "Outros", what: "Held beside DATASUS but fitting none of the groups above.", whatPt: "Guardados ao lado do DATASUS, mas sem encaixe nos grupos acima." },
+];
+const startsAny = (n: string, ps: string[]) => ps.some((p) => n.startsWith(p));
+function fieldGroup(f: any): string {
+  const n: string = f.name, s: string = f.source;
+  if (s === "cnes") return "system";
+  if (startsAny(n, ["siops_", "ans_", "sies_", "sngpc_"])) return "finance";
+  if (startsAny(n, ["ibge_death", "sim_deaths", "srag_", "yellow_fever", "vaccine_"])) return "vital";
+  if (n.startsWith("pns_")) return "survey";
+  if (s === "brdwgd" || s === "inmet" || startsAny(n, ["sisagua_", "disasters"])) return "environment";
+  if (startsAny(n, ["population_"]) || ["households", "persons_10_plus", "persons_15_plus"].includes(n)) return "population";
+  if (s === "series" || s === "sidra" || startsAny(n, ["inep_", "senatran_"])) return "socio";
+  return "other";
+}
+function productGroup(p: any): string {
+  switch (p.kind) {
+    case "population": return "population";
+    case "modelled": return p.id.startsWith("population_") ? "population" : "quality";
+    case "geography": case "places": case "mobility": return "geography";
+    case "care": case "register": return "system";
+    case "climate": return "environment";
+    case "prices": return "socio";
+    case "codes": case "index": return "codes";
+    default: return "other";
+  }
+}
+const firstSentence = (s: string) => { const m = s.split(/(?<=[.;])\s+(?=[A-Z(`])/); return [m[0], m.slice(1).join(" ")] as const; };
+const byJson = (b: any) => { try { return JSON.parse(b).join(", "); } catch { return b; } };
+type Row = { key: string; kind: "field" | "table"; id: string; label: string; what: string; years: string; grain: string; source: string; extra: any };
+const rows: Record<string, Row[]> = Object.fromEntries(GROUPS.map((g) => [g.id, []]));
+if (c) {
+  for (const f of c.fields) rows[fieldGroup(f)].push({ key: `field-${f.name}`, kind: "field", id: f.name, label: f.label, what: f.what ?? "", years: f.years || "", grain: tr("municipality × period", "município × período"), source: f.source, extra: f });
+  for (const p of c.products) rows[productGroup(p)].push({ key: `product-${p.id}`, kind: "table", id: p.id, label: p.label, what: p.what ?? "", years: p.period ?? "", grain: p.grain ?? "", source: p.source ?? "", extra: p });
+}
+const shown = GROUPS.filter((g) => rows[g.id].length > 0);
 ---
 <Base title={tr("Context: places, populations and other sources", "Contexto: lugares, populações e outras fontes")} nav="context" index kind={tr("Context", "Contexto")}>
   <h1>{tr("Context", "Contexto")}</h1>
-  <p class="lede">{tr("Health records are read against what surrounds them: how many people live in a municipality, which region it belongs to, its climate, its facilities, the IBGE tables that describe it. This page lists the context pegasus_data holds beside DATASUS, each with its source, its years and how to read it.", "Os registros de saúde são lidos em relação ao que os cerca: quantas pessoas vivem em um município, a que região ele pertence, o seu clima, os seus estabelecimentos, as tabelas do IBGE que o descrevem. Esta página lista o contexto que o pegasus_data guarda ao lado do DATASUS, cada um com a sua fonte, os seus anos e como lê-lo.")}</p>
-  <nav class="toc sans small" aria-label={tr("On this page", "Nesta página")}><a href="#fields">{tr("Municipal fields", "Campos municipais")}</a> <a href="#products">{tr("Populations and derived tables", "Populações e tabelas derivadas")}</a> <a href="#geography">{tr("Geographic levels", "Níveis geográficos")}</a> <a href="#editions">{tr("Editions of a source", "Edições de uma fonte")}</a> <a href="#sidra">{tr("IBGE SIDRA tables", "Tabelas SIDRA do IBGE")}</a></nav>
+  <p class="small muted">{tr("Health records are read against what surrounds them: the people who live in a place, where it is, how it lives, how well served it is, its climate. These are the context data held beside DATASUS, grouped by what you want to use them for. Every row says what it is, its years, its grain and its source. Calls for developers are folded under each row.", "Os registros de saúde são lidos em relação ao que os cerca: as pessoas que vivem em um lugar, onde ele fica, como se vive nele, o quanto é atendido, o seu clima. Estes são os dados de contexto guardados ao lado do DATASUS, agrupados pelo uso que se quer fazer deles. Cada linha diz o que é, seus anos, sua granularidade e sua fonte. As chamadas para desenvolvedores ficam recolhidas sob cada linha.")}</p>
   {!c ? <Missing what={tr("context fields", "os campos de contexto")} table="fields" /> : (
     <>
-      <h2 id="fields">{tr("Municipal fields", "Campos municipais")}</h2>
-      <p class="section-intro">{tr(`${c.fields.length} values held per municipality and period, grouped by where they come from. A field that is a rate names the denominator it is taken over.`, `${c.fields.length} valores guardados por município e período, agrupados pela origem. Um campo que é uma taxa indica o denominador sobre o qual é calculado.`)}</p>
-      {groups(c.fields, "source").map(([g, rows]) => (
-        <details class="ctx-group">
-          <summary><span class="mono">{g}</span> <span class="sub-inline">{rows.length} {tr("fields", "campos")}</span></summary>
-          <div class="table-wrap"><table class="data">
-            <thead><tr><th>{tr("Field", "Campo")}</th><th>{tr("What it is", "O que é")}</th><th>{tr("Unit", "Unidade")}</th><th>{tr("Years", "Anos")}</th></tr></thead>
-            <tbody>{rows.map((f) => (
-              <tr id={`field-${f.name}`}>
-                <td><span class="mono">{f.name}</span><br /><span class="small" {...en()}>{f.label}</span></td>
-                <td class="small"><span {...en()}><Fragment set:html={md(f.what)} /></span>{f.over && <> {tr("Taken over", "Calculado sobre")} <span class="mono">{f.over}</span>.</>}{f.by && <> {tr("Broken down by", "Detalhado por")} {(() => { try { return JSON.parse(f.by).join(", "); } catch { return f.by; } })()}.</>}</td>
-                <td class="small">{f.unit ?? "—"}</td>
-                <td class="small nowrap">{f.years ?? "—"}</td>
-              </tr>))}
-            </tbody>
-          </table></div>
-        </details>
-      ))}
+      <nav class="toc sans small" aria-label={tr("On this page", "Nesta página")}>
+        {shown.map((g) => <a href={`#g-${g.id}`}>{pt ? g.pt : g.en} <span class="faint">{rows[g.id].length}</span></a>)}
+        <a href="#geography">{tr("Geographic levels", "Níveis geográficos")}</a> <a href="#editions">{tr("Editions", "Edições")}</a> <a href="#sidra">{tr("SIDRA tables", "Tabelas SIDRA")}</a>
+      </nav>
+      <form class="filter-row" onsubmit="return false">
+        <input id="cx-q" type="search" placeholder={tr("Filter fields and tables by name, meaning, source or year", "Filtrar campos e tabelas por nome, significado, fonte ou ano")} aria-label={tr("Filter context", "Filtrar contexto")} />
+        <span class="count" id="cx-n"></span>
+      </form>
 
-      <h2 id="products">{tr("Populations and derived tables", "Populações e tabelas derivadas")}</h2>
-      <p class="section-intro">{tr(`${c.products.length} tables pegasus_data builds or serves: denominators, code structures, geography, mobility, modelled estimates. Each says what one row is and how to read it.`, `${c.products.length} tabelas que o pegasus_data constrói ou serve: denominadores, estruturas de códigos, geografia, mobilidade, estimativas modeladas. Cada uma diz o que é uma linha e como lê-la.`)}</p>
-      {groups(c.products, "kind").map(([g, rows]) => (
-        <section class="card-flat">
-          <h3 class="sans" {...en()}>{g}</h3>
-          <ul class="plain entry-list">{rows.map((p) => (
-            <li id={`product-${p.id}`}>
-              <p class="q-text"><strong {...en()}>{p.label}</strong> <span class="mono faint">{p.id}</span></p>
-              {p.what && <p class="small" {...en()}><Fragment set:html={md(p.what)} /></p>}
-              <p class="sub">{p.grain && <>{tr("One row: ", "Uma linha: ")}<span {...en()}>{p.grain}</span>. </>}{p.period && <>{tr("Period: ", "Período: ")}{p.period}. </>}{p.source && <>{tr("Source: ", "Fonte: ")}{p.source}.</>}</p>
-              {p.call && <p class="sub">{tr("Read with", "Leia com")} <code>{p.call}</code></p>}
-              {p.members.length > 0 && (
-                <details><summary class="sub">{p.members.length} {tr("series", "séries")}</summary>
-                  <ul class="plain">{p.members.map((x: any) => <li class="small"><span class="mono">{x.name}</span>: <span {...en()}><Fragment set:html={md(x.what)} /></span>{x.call && <> <code>{x.call}</code></>}</li>)}</ul>
-                </details>
-              )}
-            </li>))}
-          </ul>
+      {shown.map((g) => (
+        <section class="cx-group" id={`g-${g.id}`}>
+          <div class="section-head"><h2>{pt ? g.pt : g.en}</h2><span class="aside">{pt ? g.whatPt : g.what}</span></div>
+          <div class="table-wrap"><table class="data cx-table">
+            <thead><tr>
+              <th data-sort>{tr("Field or table", "Campo ou tabela")}</th>
+              <th>{tr("What it is", "O que é")}</th>
+              <th data-sort>{tr("Years", "Anos")}</th>
+              <th data-sort>{tr("Grain", "Granularidade")}</th>
+              <th data-sort>{tr("Source", "Fonte")}</th>
+            </tr></thead>
+            <tbody>{rows[g.id].map((r) => {
+              const [lead, rest] = firstSentence(r.what);
+              const x = r.extra;
+              const members: any[] = r.kind === "table" ? x.members ?? [] : [];
+              const hasDev = (r.kind === "table" && (x.call || members.length > 0)) || (r.kind === "field" && x.origin && x.origin !== x.name);
+              return (
+              <tr id={r.key} data-f={`${r.id} ${r.label} ${r.what} ${r.source} ${r.years}`.toLowerCase()}>
+                <td><span {...en()}>{r.label}</span>{r.kind === "table" && <span class="tag">{tr("table", "tabela")}</span>}<div class="mono tiny muted">{r.id}</div></td>
+                <td class="small">
+                  <span {...en()}><Fragment set:html={md(lead)} /></span>
+                  {r.kind === "field" && x.over && <> {tr("Taken over", "Calculado sobre")} <span class="mono">{x.over}</span>.</>}
+                  {r.kind === "field" && x.by && <> {tr("Broken down by", "Detalhado por")} {byJson(x.by)}.</>}
+                  {r.kind === "field" && x.unit && <div class="tiny muted">{tr("Unit: ", "Unidade: ")}<span {...en()}>{x.unit}</span></div>}
+                  {rest && <details class="more"><summary class="tiny">{tr("More", "Mais")}</summary><span {...en()}><Fragment set:html={md(rest)} /></span></details>}
+                  {hasDev && (
+                    <details class="more dev"><summary class="tiny">{tr("For developers", "Para desenvolvedores")}</summary>
+                      {r.kind === "table" && x.call && <div><code>{x.call}</code></div>}
+                      {r.kind === "field" && x.origin && <div class="tiny">{tr("Series: ", "Série: ")}<code>{x.origin}</code></div>}
+                      {members.length > 0 && <ul class="plain">{members.map((m: any) => <li class="tiny"><span class="mono">{m.name}</span>: <span {...en()}><Fragment set:html={md(m.what)} /></span>{m.call && <> <code>{m.call}</code></>}</li>)}</ul>}
+                    </details>
+                  )}
+                </td>
+                <td class="small nowrap" {...(r.kind === "table" ? en() : {})}>{r.years || "—"}</td>
+                <td class="small" {...(r.kind === "table" ? en() : {})}>{r.grain || "—"}</td>
+                <td class="small" {...(r.kind === "table" ? en() : {})}>{r.kind === "field" ? <span class="mono">{r.source}</span> : (r.source || "—")}</td>
+              </tr>);
+            })}</tbody>
+          </table></div>
         </section>
       ))}
 
-      <h2 id="geography">{tr("Geographic levels", "Níveis geográficos")}</h2>
-      <p class="section-intro">{tr("The groupings of municipalities a count can be summed into. A partial level leaves most municipalities in no group, and that absence is a fact, not a gap. An attribute (being a capital, say) is a property of a municipality, not a division of Brazil.", "Os agrupamentos de municípios em que uma contagem pode ser somada. Um nível parcial deixa a maioria dos municípios sem grupo, e essa ausência é um fato, não uma lacuna. Um atributo (ser capital, por exemplo) é uma propriedade de um município, não uma divisão do Brasil.")}</p>
+      <div class="section-head" id="geography"><h2>{tr("Geographic levels", "Níveis geográficos")}</h2></div>
+      <p class="small muted">{tr("The groupings of municipalities a count can be summed into. A partial level leaves most municipalities in no group, and that absence is a fact, not a gap. An attribute (being a capital, say) is a property of a municipality, not a division of Brazil.", "Os agrupamentos de municípios em que uma contagem pode ser somada. Um nível parcial deixa a maioria dos municípios sem grupo, e essa ausência é um fato, não uma lacuna. Um atributo (ser capital, por exemplo) é uma propriedade de um município, não uma divisão do Brasil.")}</p>
       {geo.length === 0 ? <Missing what={tr("geographic levels", "os níveis geográficos")} table="geography_levels" /> : (
         <div class="table-wrap"><table class="data">
-          <thead><tr><th>{tr("Level", "Nível")}</th><th>{tr("What it is", "O que é")}</th><th class="num">{tr("Municipalities", "Municípios")}</th><th class="num">{tr("Groups", "Grupos")}</th><th>{tr("Authority", "Autoridade")}</th></tr></thead>
+          <thead><tr><th data-sort>{tr("Level", "Nível")}</th><th>{tr("What it is", "O que é")}</th><th class="num" data-sort="num">{tr("Municipalities", "Municípios")}</th><th class="num" data-sort="num">{tr("Groups", "Grupos")}</th><th data-sort>{tr("Authority", "Autoridade")}</th></tr></thead>
           <tbody>{geo.map((g) => (
             <tr id={`level-${g.level}`}>
               <td class="mono">{g.level}{g.partial ? <span class="tag">{tr("partial", "parcial")}</span> : ""}{g.attribute ? <span class="tag">{tr("attribute", "atributo")}</span> : ""}</td>
@@ -71,29 +129,33 @@ const groups = (rows: any[], k: string) => [...new Set(rows.map((r) => r[k] ?? "
         </table></div>
       )}
 
-      <h2 id="editions">{tr("Editions of a source", "Edições de uma fonte")}</h2>
-      <p class="section-intro">{tr("The same data published twice, in different trees. Where an edition differs from the default, the difference is measured.", "Os mesmos dados publicados duas vezes, em árvores diferentes. Onde uma edição difere da padrão, a diferença é medida.")}</p>
-      <ul class="plain entry-list">{c.editions.map((e: any) => (
-        <li><p class="q-text"><span class="mono">{e.edition}</span>{e.is_default ? <span class="tag">{tr("default", "padrão")}</span> : ""}{e.system ? <> {tr("for", "para")} <a class="mono" href={h(`/systems/${e.system}/`)}>{e.system}</a></> : ""}</p>
-          <p class="small" {...en()}><Fragment set:html={md(e.what_it_is)} /></p>
-          {e.differs.length > 0 && <ul class="small" {...en()}>{e.differs.map((d: string) => <li><Fragment set:html={md(d)} /></li>)}</ul>}
-        </li>))}
-      </ul>
+      <div class="section-head" id="editions"><h2>{tr("Editions of a source", "Edições de uma fonte")}</h2><span class="aside">{tr("the same data published twice, in different trees; where an edition differs from the default, the difference is measured", "os mesmos dados publicados duas vezes, em árvores diferentes; onde uma edição difere da padrão, a diferença é medida")}</span></div>
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>{tr("Edition", "Edição")}</th><th>{tr("What it is", "O que é")}</th><th>{tr("System", "Sistema")}</th></tr></thead>
+        <tbody>{c.editions.map((e: any) => (
+          <tr>
+            <td class="mono">{e.edition}{e.is_default ? <span class="tag">{tr("default", "padrão")}</span> : ""}</td>
+            <td class="small"><span {...en()}><Fragment set:html={md(e.what_it_is)} /></span>
+              {e.differs.length > 0 && <details class="more"><summary class="tiny">{e.differs.length} {tr("measured differences", "diferenças medidas")}</summary><ul class="small" {...en()}>{e.differs.map((d: string) => <li><Fragment set:html={md(d)} /></li>)}</ul></details>}
+            </td>
+            <td>{e.system ? <a class="mono" href={h(`/systems/${e.system}/`)}>{e.system}</a> : "—"}</td>
+          </tr>))}
+        </tbody>
+      </table></div>
 
-      <h2 id="sidra">{tr("IBGE SIDRA tables", "Tabelas SIDRA do IBGE")}</h2>
-      <p class="section-intro">{tr("The index of IBGE's SIDRA tables, any of which pegasus_data can read by number. A table in a group is one of those pegasus_data's own compendium gathers, under that group's name.", "O índice das tabelas SIDRA do IBGE, qualquer uma das quais o pegasus_data pode ler pelo número. Uma tabela em um grupo é uma das que o compêndio do próprio pegasus_data reúne, sob o nome desse grupo.")}</p>
-      <form class="filter-row" onsubmit="return false"><input id="sidra-q" type="search" placeholder={tr("Filter by number, name, survey or subject", "Filtrar por número, nome, pesquisa ou assunto")} aria-label={tr("Filter SIDRA tables", "Filtrar tabelas SIDRA")} /><label class="sans small"><input id="sidra-c" type="checkbox" /> {tr("in a group only", "apenas em um grupo")}</label></form>
-      <p class="figcap" id="sidra-n"></p>
-      <div class="table-wrap"><table class="data"><thead><tr><th class="num">{tr("Table", "Tabela")}</th><th>{tr("Name", "Nome")}</th><th>{tr("Survey", "Pesquisa")}</th><th>{tr("Periods", "Períodos")}</th><th>{tr("Levels", "Níveis")}</th></tr></thead><tbody id="sidra-rows"></tbody></table></div>
+      <div class="section-head" id="sidra"><h2>{tr("IBGE SIDRA tables", "Tabelas SIDRA do IBGE")}</h2><span class="aside">{tr("readable by table number", "legíveis pelo número da tabela")}</span></div>
+      <p class="small muted">{tr("The index of IBGE's SIDRA tables, any of which pegasus_data can read by number. A table in a group is one of those pegasus_data's own compendium gathers, under that group's name.", "O índice das tabelas SIDRA do IBGE, qualquer uma das quais o pegasus_data pode ler pelo número. Uma tabela em um grupo é uma das que o compêndio do próprio pegasus_data reúne, sob o nome desse grupo.")}</p>
+      <form class="filter-row" onsubmit="return false"><input id="sidra-q" type="search" placeholder={tr("Filter by number, name, survey or subject", "Filtrar por número, nome, pesquisa ou assunto")} aria-label={tr("Filter SIDRA tables", "Filtrar tabelas SIDRA")} /><select id="sidra-s" aria-label={tr("Subject", "Assunto")}><option value="">{tr("Any subject", "Qualquer assunto")}</option></select><label class="sans small"><input id="sidra-c" type="checkbox" /> {tr("in a group only", "apenas em um grupo")}</label><span class="count" id="sidra-n"></span><span class="spacer"></span><button type="button" class="btn" data-csv="sidra-table" data-name="sidra-tables">{tr("Export CSV", "Exportar CSV")}</button></form>
+            <div class="table-wrap"><table class="data" id="sidra-table"><thead><tr><th class="num" data-sort="num">{tr("Table", "Tabela")}</th><th data-sort>{tr("Name", "Nome")}</th><th data-sort>{tr("Survey; subject", "Pesquisa; assunto")}</th><th data-sort>{tr("Periods", "Períodos")}</th><th>{tr("Levels", "Níveis")}</th></tr></thead><tbody id="sidra-rows"></tbody></table></div>
       <script is:inline define:vars={{ BASE: root }}>
         (function () {
           var PT = document.documentElement.lang === "pt-BR";
-          var rows = null, q = document.getElementById("sidra-q"), cur = document.getElementById("sidra-c"), body = document.getElementById("sidra-rows"), n = document.getElementById("sidra-n");
+          var rows = null, q = document.getElementById("sidra-q"), cur = document.getElementById("sidra-c"), sub = document.getElementById("sidra-s"), body = document.getElementById("sidra-rows"), n = document.getElementById("sidra-n");
           function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
           function fold(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
           function draw() {
-            var t = fold(q.value.trim()), only = cur.checked;
-            var hit = rows.filter(function (r) { return (!only || r[9]) && (!t || String(r[0]) === t || r._f.indexOf(t) >= 0); });
+            var t = fold(q.value.trim()), only = cur.checked, sj = sub.value;
+            var hit = rows.filter(function (r) { return (!only || r[9]) && (!sj || r[3] === sj) && (!t || String(r[0]) === t || r._f.indexOf(t) >= 0); });
             var L = PT ? "pt-BR" : "en";
             n.textContent = hit.length.toLocaleString(L) + (PT ? " de " : " of ") + rows.length.toLocaleString(L) + (PT ? " tabelas" : " tables") + (hit.length > 200 ? (PT ? "; as primeiras 200 estão listadas" : "; the first 200 are listed") : "");
             body.innerHTML = hit.slice(0, 200).map(function (r) {
@@ -103,19 +165,40 @@ const groups = (rows: any[], k: string) => [...new Set(rows.map((r) => r[k] ?? "
           fetch(BASE + "/context-data/sidra.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
             if (!d) { n.textContent = PT ? "O índice SIDRA não consta do mapa desta edição." : "The SIDRA index is not in this edition's map."; return; }
             rows = d; rows.forEach(function (r) { r._f = fold(r[1] + " " + r[2] + " " + r[3]); });
+            var subs = {}; rows.forEach(function (r) { if (r[3]) subs[r[3]] = 1; });
+            Object.keys(subs).sort().forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = k; sub.appendChild(o); });
+            sub.addEventListener("change", draw);
             q.addEventListener("input", draw); cur.addEventListener("change", draw); draw();
           });
         })();
       </script>
     </>
   )}
+  <script is:inline>
+    (function () {
+      var q = document.getElementById("cx-q"), n = document.getElementById("cx-n"); if (!q) return;
+      var PT = document.documentElement.lang === "pt-BR";
+      function fold(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+      function draw() {
+        var t = fold(q.value.trim()), k = 0, all = 0;
+        document.querySelectorAll(".cx-group").forEach(function (sec) {
+          var any = 0;
+          sec.querySelectorAll("tbody tr").forEach(function (r) {
+            all++; var ok = !t || fold(r.getAttribute("data-f")).indexOf(t) >= 0; r.hidden = !ok; if (ok) { any++; k++; }
+          });
+          sec.hidden = any === 0;
+        });
+        n.textContent = k + (PT ? " de " : " of ") + all + (PT ? " linhas" : " rows");
+      }
+      q.addEventListener("input", draw); draw();
+    })();
+  </script>
   <style>
-    .toc { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0 0 1rem; }
-    .ctx-group { border-top: 1px solid var(--rule); padding: 0.5rem 0; }
-    .ctx-group summary { cursor: pointer; }
-    .q-text { margin: 0 0 0.2rem; }
-    .faint { color: var(--ink-3); font-size: 0.8rem; }
+    .toc { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0.6rem 0 0.4rem; }
     .nowrap { white-space: nowrap; }
-    .sub-inline { font-family: var(--sans); font-size: 0.8rem; color: var(--ink-3); }
+    .cx-table td:first-child { min-width: 11rem; }
+    details.more { margin-top: 0.15rem; }
+    details.more summary { cursor: pointer; color: var(--ink-3); }
+    details.dev code { font-size: 0.78rem; overflow-wrap: anywhere; }
   </style>
 </Base>

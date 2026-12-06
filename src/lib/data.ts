@@ -60,3 +60,12 @@ export function md(s: string | null | undefined): string {
   const esc = String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   return esc.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, '<code>$1</code>');
 }
+
+/** A readable title for a linkage from its identifier (systems in capitals, words spaced): sih_admissions_to_sim →
+ *  "SIH admissions to SIM". The identifier itself is shown beside it in mono. */
+const SYS_TOKENS = new Set(["sih", "sim", "sia", "ciha", "sinasc", "sinan", "cnes", "toxc", "toxg", "apac", "aih", "sus"]);
+export function linkTitle(name: string): string {
+  const w = name.split("_").map((t) => (SYS_TOKENS.has(t) ? t.toUpperCase() : t));
+  const s = w.join(" ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

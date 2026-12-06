@@ -11,15 +11,15 @@ const vslug = new Map(vocabularies().map((v: any) => [v.vocabulary, v.slug]));
 const vlink = (id: string | null) => id && vslug.get(id) ? h(`/vocabularies/${vslug.get(id)}/`) : null;
 const ym = (s: string | null) => (s && s.length >= 6 ? `${s.slice(0, 4)}-${s.slice(4, 6)}` : s);
 ---
-<Base title={tr("Crosswalks and code bridges", "Tabelas de equivalência e pontes de códigos")} nav="vocabularies" index kind={tr("Crosswalk", "Equivalência")}>
-  <h1>{tr("Crosswalks and code bridges", "Tabelas de equivalência e pontes de códigos")}</h1>
+<Base title={tr("Crosswalks and code bridges", "Tabelas de equivalência e pontes de códigos")} nav="crosswalks" index kind={tr("Crosswalk", "Equivalência")}>
+  <div class="page-head"><h1>{tr("Crosswalks and code bridges", "Tabelas de equivalência e pontes de códigos")}</h1></div>
   <p class="lede">{tr("A crosswalk turns one identifier into another (a facility's CNES into its company's CNPJ); a code bridge turns a code of an old classification into the new one (CBO 1994 into CBO 2002). Both are tables of pairs with their own coverage and validity, and neither is a shared identifier: a join through one is only as good as the table.", "Uma tabela de equivalência converte um identificador em outro (o CNES de um estabelecimento no CNPJ da sua empresa); uma ponte de códigos converte um código de uma classificação antiga na nova (CBO 1994 em CBO 2002). Ambas são tabelas de pares, com cobertura e validade próprias, e nenhuma é um identificador compartilhado: uma ligação por meio de uma vale tanto quanto a tabela.")}</p>
   {!connected() ? <Missing what={tr("crosswalks", "as tabelas de equivalência")} table="crosswalks" /> : (
     <>
-      <h2 id="crosswalks">{tr("Crosswalks between identifiers", "Equivalências entre identificadores")}</h2>
+      <div class="section-head"><h2 id="crosswalks">{tr("Crosswalks between identifiers", "Equivalências entre identificadores")}</h2></div>
       {cw.length === 0 ? <p class="note">{tr("This edition's map lists no crosswalk.", "O mapa desta edição não lista nenhuma tabela de equivalência.")}</p> : cw.map((c) => (
-        <section class="card-flat">
-          <h3 class="mono">{c.from_namespace} {tr("to", "para")} {c.to_namespace}</h3>
+        <section class="xw">
+          <h3 class="mono" style="margin:0.6rem 0 0.2rem">{c.from_namespace} {tr("to", "para")} {c.to_namespace}</h3>
           <dl class="facts">
             <div><dt>{tr("Pairs", "Pares")}</dt><dd>{fmt(c.rows)}</dd></div>
             <div><dt>{tr(`${c.from_namespace} codes`, `Códigos ${c.from_namespace}`)}</dt><dd>{fmt(c.from_codes)}</dd></div>
@@ -31,7 +31,7 @@ const ym = (s: string | null) => (s && s.length >= 6 ? `${s.slice(0, 4)}-${s.sli
           {c.from_codes && c.to_codes && c.from_codes !== c.to_codes && <p class="sub">{tr("The two sides have different numbers of codes, so the crosswalk is not one-to-one: ", "Os dois lados têm números diferentes de códigos, então a equivalência não é um para um: ")}{c.from_codes > c.to_codes ? tr(`some ${c.to_namespace} codes stand for several ${c.from_namespace} codes`, `alguns códigos ${c.to_namespace} representam vários códigos ${c.from_namespace}`) : tr(`some ${c.from_namespace} codes map to several ${c.to_namespace} codes`, `alguns códigos ${c.from_namespace} correspondem a vários códigos ${c.to_namespace}`)}{tr(". Joining through it can multiply rows.", ". Ligar por meio dela pode multiplicar linhas.")}</p>}
         </section>
       ))}
-      <h2 id="bridges">{tr("Code bridges between classifications", "Pontes de códigos entre classificações")}</h2>
+      <div class="section-head"><h2 id="bridges">{tr("Code bridges between classifications", "Pontes de códigos entre classificações")}</h2></div>
       <p class="section-intro">{tr("A conversion is the publisher's own table from old codes to new. A comparability study measures, on records coded both ways, the share of each old code that lands in each new category: it is a set of proportions, not a one-to-one map.", "Uma conversão é a tabela do próprio órgão, dos códigos antigos para os novos. Um estudo de comparabilidade mede, em registros codificados das duas formas, a parcela de cada código antigo que cai em cada categoria nova: é um conjunto de proporções, não um mapa um para um.")}</p>
       {br.length === 0 ? <p class="note">{tr("This edition's map lists no code bridge.", "O mapa desta edição não lista nenhuma ponte de códigos.")}</p> : (
         <div class="table-wrap"><table class="data">

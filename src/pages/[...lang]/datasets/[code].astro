@@ -6,103 +6,181 @@ import Lifetimes from "../../../components/Lifetimes.astro";
 import ColumnsTable from "../../../components/ColumnsTable.astro";
 import Ladder from "../../../components/Ladder.astro";
 import Missing from "../../../components/Missing.astro";
-import Ego from "../../../components/Ego.astro";
 import Verdict from "../../../components/Verdict.astro";
-import Conn from "../../../components/Conn.astro";
-import { datasets, systems, loadFresh, missing } from "../../../lib/data";
+import { datasets, systems, loadFresh, missing, edition, linkTitle } from "../../../lib/data";
 import { i18n } from "../../../lib/i18n";
 
 export function getStaticPaths() { return withLangs(datasets().map((d) => ({ params: { code: d.code } }))); }
-const { pt, tr, h, fmt, name, altName, en, years } = i18n(Astro.url);
+const { pt, tr, h, fmt, name, altName, en, years, n } = i18n(Astro.url);
 const { code } = Astro.params;
 const d = loadFresh(`datasets/${code}.json`);
 const sys = systems().find((s) => s.code === d.system);
+const siblings = datasets().filter((x) => x.system === d.system).sort((a, b) => a.code.localeCompare(b.code));
 const title = name(d);
 const SPLIT: Record<string, string> = { uf: tr("state", "estado"), year: tr("year", "ano"), month: tr("month", "mês") };
-const undocumented = d.sources?.undocumented ?? 0;
-const allDescribed = d.columns_total != null && d.columns_described === d.columns_total;
+
+// coverage in one line when complete: every state (or the national file) in every year of the span
+const STATES = ["RO","AC","AM","RR","PA","AP","TO","MA","PI","CE","RN","PB","PE","AL","SE","BA","MG","ES","RJ","SP","PR","SC","RS","MS","MT","GO","DF"];
+const cov = (d.coverage ?? []).filter((c: any) => c[0] != null && c[0] > 1900);
+const covYears = [...new Set(cov.map((c: any) => c[0] as number))].sort((a, b) => a - b);
+const span = covYears.length ? Array.from({ length: covYears[covYears.length - 1] - covYears[0] + 1 }, (_, i) => covYears[0] + i) : [];
+const byState = cov.some((c: any) => STATES.includes(c[1]));
+const have = new Set(cov.map((c: any) => `${c[0]}|${c[1]}`));
+const gaps = byState ? span.flatMap((y) => STATES.filter((s) => !have.has(`${y}|${s}`)).map((s) => `${s} ${y}`)) : span.filter((y) => !cov.some((c: any) => c[0] === y)).map(String);
+const complete = span.length > 0 && gaps.length === 0;
+
+// connections, grouped by kind
+const canon = new Map<string, { v: any; cols: string[] }>();
+for (const c of d.columns) for (const v of c.vocab ?? []) if (v.scope === "canonical") {
+  const e = canon.get(v.vocabulary) ?? canon.set(v.vocabulary, { v, cols: [] }).get(v.vocabulary)!; e.cols.push(c.name);
+}
+const classifications = [...canon.values()].filter((e) => e.v.kind !== "geography");
+const places = [...canon.values()].filter((e) => e.v.kind === "geography");
+const personal = d.columns.filter((c: any) => (c.subjects ?? []).some((s: any) => s.personal));
+const links = d.connections?.links ?? [];
+const ed = edition();
+const tag = ed.edition?.edition?.replace("edition-", "");
+const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${tr("Pegasus Encyclopedia", "Enciclopédia Pegasus")}${tag ? `, ${tr("edition", "edição")} ${tag}` : ""}. ${(Astro.site?.origin ?? "") + h(`/datasets/${d.code}/`)}`;
 ---
 <Base title={`${title} (${d.code})`} description={d.what_it_is ?? undefined} index kind={tr("Dataset", "Base")} nav="datasets">
-  <div class="crumbs sans" data-pagefind-ignore><a href={h("/systems/")}>{tr("Systems", "Sistemas")}</a> / <a href={h(`/systems/${d.system}/`)}>{d.system}</a> / <span class="mono">{d.code}</span></div>
-  <h1 data-pagefind-meta="title" data-pagefind-weight="8">{title}</h1>
-  {altName(d) && <p class="pt-name" style="font-size:1.15rem;margin-top:-0.6rem" data-pagefind-weight="6" {...(pt ? en() : {})}>{altName(d)}</p>}
-  {d.what_it_is && <p class="lede" {...en()}>{d.what_it_is}</p>}
-
-  <dl class="facts" data-pagefind-ignore>
-    <div><dt>{tr("Dataset", "Base")}</dt><dd class="mono">{d.code}</dd></div>
-    <div><dt>{tr("Published by", "Publicada por")}</dt><dd>{sys?.authority ?? d.system}</dd></div>
-    <div><dt>{tr("Years", "Anos")}</dt><dd>{years(d.year_min, d.year_max)}</dd></div>
-    <div><dt>{tr("States", "Estados")}</dt><dd>{d.ufs ?? "—"}</dd></div>
-    <div><dt>{tr("Files", "Arquivos")}</dt><dd>{fmt(d.files)}</dd></div>
-    <div><dt>{tr("Column layouts", "Layouts de colunas")}</dt><dd>{d.generations ?? "—"}</dd></div>
-    <div><dt>{tr("Columns described", "Colunas descritas")}</dt><dd>{d.columns_described != null ? fmt(d.columns_described) : "—"} {tr("of", "de")} {d.columns_total != null ? fmt(d.columns_total) : "—"}</dd></div>
-    {d.split_by?.length > 0 && <div><dt>{tr("Files split by", "Arquivos divididos por")}</dt><dd>{d.split_by.map((s: string) => SPLIT[s] ?? s).join(", ")}</dd></div>}
-    {d.status && <div><dt>Status</dt><dd {...en()}>{d.status}</dd></div>}
-    {d.confidence && <div><dt>{tr("Confidence in this entry", "Confiança nesta entrada")}</dt><dd {...en()}>{d.confidence}</dd></div>}
-  </dl>
-
-  {d.what_one_row_is && <p class="onerow"><b>{tr("One row is", "Uma linha é")}</b><span {...en()}>{d.what_one_row_is}</span></p>}
-
-  <h2 id="coverage">{tr("Coverage", "Cobertura")}</h2>
-  <p class="section-intro">{tr("Which years and states have a published file. A gap is a file the publisher did not release, not a count of zero.", "Quais anos e estados têm um arquivo publicado. Uma lacuna é um arquivo que o publicador não liberou, não uma contagem zero.")}</p>
-  {missing("coverage") ? <Missing what={tr("coverage by year and state", "a cobertura por ano e estado")} table="coverage" /> : <Coverage coverage={d.coverage} generations={d.layouts} />}
-
-  <h2 id="lifetimes">{tr("Column lifetimes", "Vida útil das colunas")}</h2>
-  <p class="section-intro">{tr("When each column existed in the files. A column absent from a year is structurally absent: there is nothing to be missing. Bars are coloured by where the column's meaning comes from.", "Quando cada coluna existiu nos arquivos. Uma coluna ausente em um ano está ausente por construção: não há nada que possa estar faltando. As barras são coloridas pela origem do significado da coluna.")}</p>
-  {missing("field_validity") ? <Missing what={tr("the year-by-year column layout", "o layout de colunas ano a ano")} table="field_validity" /> : <Lifetimes validity={d.validity} columns={d.columns} />}
-
-  <h2 id="columns">{tr("Columns", "Colunas")}</h2>
-  <p class="section-intro">
-    {tr("Every column, its meaning and the source of that meaning.", "Cada coluna, seu significado e a origem desse significado.")}
-    {allDescribed ? " " + tr("Every column is described.", "Todas as colunas estão descritas.") : undocumented ? " " + tr(`${undocumented} column${undocumented > 1 ? "s are" : " is"} undocumented: no document defines ${undocumented > 1 ? "them" : "it"}, and none is guessed.`, `${undocumented} ${undocumented > 1 ? "colunas não são documentadas" : "coluna não é documentada"}: nenhum documento ${undocumented > 1 ? "as define" : "a define"}, e nenhuma é adivinhada.`) : ""}
-  </p>
-  {d.columns.length > 0 && <Ladder sources={d.sources} />}
-  {d.columns.length ? <ColumnsTable columns={d.columns} validity={d.validity} codes={d.codes ?? {}} /> : <p class="note">{tr("This edition's map lists no columns for this dataset.", "O mapa desta edição não lista colunas para esta base.")}</p>}
-
-  <h2 id="connections">{tr("Connections", "Conexões")}</h2>
-  {!d.connections?.present && d.join_keys.length === 0 && (
-    <p class="section-intro">{tr("This edition's map records no shared identifier for this dataset, and has no connections layer yet.", "O mapa desta edição não registra identificador compartilhado para esta base e ainda não tem camada de conexões.")}</p>
-  )}
-  {d.connections?.present && <Ego code={d.code} />}
-  {d.connections?.subjects?.length > 0 && (
-    <p class="sans small" style="margin-top:1rem">{tr("Observes", "Observa")}: {d.connections.subjects.map((s: string, i: number) => <>{i > 0 && ", "}<a href={h(`/subjects/${s.toLowerCase().replace(/[^a-z0-9_.]+/g, "-")}/`)}>{s}</a></>)}.</p>
-  )}
-  {d.join_keys.length > 0 && <h3>{tr("Shared identifiers", "Identificadores compartilhados")} <Conn level="record" /></h3>}
-  {d.join_keys.map((k: any) => (
-    <section style="margin-bottom:1.4rem">
-      <p style="margin-bottom:0.3rem"><b class="mono">{k.name}</b> <span class="small sans muted">{tr("through column", "pela coluna")} <code>{k.column}</code>, {k.rows_per_key === "one" ? tr("one row per key", "uma linha por chave") : k.rows_per_key === "many" ? tr("many rows per key", "várias linhas por chave") : tr("rows per key not measured", "linhas por chave não medidas")}</span></p>
-      {k.what && <p class="small" {...en()}>{k.what}</p>}
-      {k.note && <p class="small muted">{tr("Here", "Aqui")}: <span {...en()}>{k.note}</span></p>}
-      {k.as_of && <p class="note">{tr("Versioned in time: join as of the record's", "Versionado no tempo: una pela data do registro:")} {k.as_of}. {tr("Joining to today's version answers what it is now, not what it was then.", "Unir à versão de hoje responde o que é agora, não o que era na época.")}</p>}
-      {k.caveats?.length > 0 && <ul class="gotchas small">{k.caveats.map((c: string) => <li {...en()}>{c}</li>)}</ul>}
-      {k.others.length > 0 && (
-        <p class="sans small">{tr("Also carried by", "Também presente em")}: {k.others.map((o: any, i: number) => (
-          <>{i > 0 && ", "}<a class="mono" href={h(`/datasets/${o.dataset}/`)}>{o.dataset}</a> <span class="faint">({o.column})</span></>
-        ))}</p>
-      )}
-    </section>
-  ))}
-  {d.connections?.links?.length > 0 && (
-    <>
-      <h3>{tr("Record linkages", "Vinculações de registros")} <Conn level="record" label={tr("record level when viable", "nível de registro quando viável")} /></h3>
-      <ul class="plain entry-list">
-        {d.connections.links.map((l: any) => (
-          <li><a class="mono" href={h(`/links/${l.slug}/`)}>{l.name}</a> <Verdict v={l.best} />
-            <span class="sub">{l.left === d.code ? tr(`to ${l.right}`, `para ${l.right}`) : tr(`from ${l.left}`, `de ${l.left}`)}{l.same_event ? tr(", the same event on both sides", ", o mesmo evento nos dois lados") : tr(", two events of one person", ", dois eventos de uma mesma pessoa")}; {l.runs} {tr("runs", "execuções")}</span></li>
-        ))}
+  <div class="with-rail">
+    <aside class="rail" data-pagefind-ignore aria-label={tr("Datasets of this system", "Bases deste sistema")}>
+      <div class="rail-h"><a href={h(`/systems/${d.system}/`)}>{d.system}</a> · {n(siblings.length, "dataset", "base")}</div>
+      <ul>{siblings.map((x) => <li><a href={h(`/datasets/${x.code}/`)} aria-current={x.code === d.code ? "page" : undefined}><span class="mono">{x.short_code ?? x.code}</span><span class="n">{x.year_min ? `${x.year_min}–${String(x.year_max).slice(2)}` : ""}</span></a></li>)}</ul>
+      <div class="rail-h">{tr("On this page", "Nesta página")}</div>
+      <ul>
+        <li><a href="#pitfalls">{tr("Biases and pitfalls", "Vieses e armadilhas")}</a></li>
+        <li><a href="#columns">{tr("Columns", "Colunas")} <span class="n">{d.columns.length}</span></a></li>
+        <li><a href="#coverage">{tr("Coverage", "Cobertura")}</a></li>
+        <li><a href="#lifetimes">{tr("Column lifetimes", "Vida das colunas")}</a></li>
+        <li><a href="#connections">{tr("Connections", "Conexões")}</a></li>
+        <li><a href="#read">{tr("How to read it", "Como ler")}</a></li>
       </ul>
-    </>
-  )}
+    </aside>
+    <div>
+      <div class="crumbs" data-pagefind-ignore><a href={h("/datasets/")}>{tr("Datasets", "Bases")}</a> / <a href={h(`/systems/${d.system}/`)}>{d.system}</a> / <span class="mono">{d.code}</span></div>
+      <div class="page-head">
+        <h1 data-pagefind-meta="title" data-pagefind-weight="8">{title}</h1>
+        <span class="code-id">{d.code}</span>
+        {altName(d) && <span class="alt-name" data-pagefind-weight="6" {...(pt ? en() : {})}>{altName(d)}</span>}
+      </div>
+      {d.what_one_row_is ? <p class="lede"><b style="color:var(--ink);font-weight:600">{tr("One row is", "Uma linha é")}</b> <span {...en()}>{d.what_one_row_is}</span></p>
+        : d.what_it_is && <p class="lede" {...en()}>{d.what_it_is}</p>}
+      <dl class="facts" data-pagefind-ignore>
+        <div><dt>{tr("System", "Sistema")}</dt><dd><a href={h(`/systems/${d.system}/`)}>{d.system}</a> <span class="faint" style="font-weight:400">{sys?.authority}</span></dd></div>
+        <div><dt>{tr("Years", "Anos")}</dt><dd>{years(d.year_min, d.year_max)}</dd></div>
+        <div><dt>{tr("States", "Estados")}</dt><dd>{d.ufs ?? "—"}</dd></div>
+        {d.unit_of_analysis && <div><dt>{tr("Unit", "Unidade")}</dt><dd {...en()}>{d.unit_of_analysis}</dd></div>}
+        <div><dt>{tr("Files", "Arquivos")}</dt><dd>{fmt(d.files)}{d.split_by?.length > 0 && <span class="faint" style="font-weight:400"> {tr("by", "por")} {d.split_by.map((s: string) => SPLIT[s] ?? s).join(", ")}</span>}</dd></div>
+        <div><dt>{tr("Columns described", "Colunas descritas")}</dt><dd>{d.columns_described != null ? fmt(d.columns_described) : "—"} / {d.columns_total != null ? fmt(d.columns_total) : "—"}</dd></div>
+        {d.rows_held != null && <div><dt data-tip={tr("Rows held in the pegasus_data lake when the map was built", "Linhas guardadas no lago do pegasus_data quando o mapa foi gerado")}>{tr("Rows held", "Linhas guardadas")}</dt><dd>{fmt(d.rows_held)}</dd></div>}
+        {d.confidence && <div><dt data-tip={tr("How sure the map's authors are of this entry's description: high means checked against the publisher's documents; low means partly inferred.", "Quão seguros os autores do mapa estão da descrição desta entrada: alta significa conferida com os documentos do publicador; baixa significa parcialmente inferida.")}>{tr("Confidence in this entry", "Confiança nesta entrada")} ⓘ</dt><dd {...en()}>{d.confidence}</dd></div>}
+        {d.status && d.status !== "active" && <div><dt>{tr("Status", "Situação")}</dt><dd {...en()}>{d.status}</dd></div>}
+      </dl>
+      {(d.join_keys.length > 0 || personal.length > 0) && (
+        <div class="chips" style="margin:0.2rem 0 0.4rem">
+          {d.join_keys.map((k: any) => <a class="chip rec" href={h(`/connect/#key-${k.name}`)} data-tip={`${tr("Record key", "Chave de registro")} ${k.name}: ${tr("column", "coluna")} ${k.column}`}>{k.name} <span class="mono faint">{k.column}</span></a>)}
+          {personal.length > 0 && <a class="chip" href="#columns" data-tip={personal.map((c: any) => c.name).join(", ")}><span class="flag-personal" style="border:0;padding:0">{personal.length} {tr("personal identifiers", "identificadores pessoais")}</span></a>}
+        </div>
+      )}
 
-  <h2 id="pitfalls">{tr("Biases and pitfalls", "Vieses e armadilhas")}</h2>
-  {!d.known_biases && !d.gotchas?.length && <p class="section-intro">{tr("None recorded in this edition's map.", "Nenhum registrado no mapa desta edição.")}</p>}
-  {d.known_biases && <p {...en()}>{d.known_biases}</p>}
-  {d.gotchas?.length > 0 && <ul class="gotchas">{d.gotchas.map((g: string) => <li {...en()}>{g}</li>)}</ul>}
+      <div class="section-head" id="pitfalls"><h2>{tr("Biases and pitfalls", "Vieses e armadilhas")}</h2></div>
+      {!d.known_biases && !d.gotchas?.length ? <p class="small muted">{tr("None recorded in this edition's map. That is an absence of notes, not a guarantee.", "Nenhum registrado no mapa desta edição. É ausência de notas, não uma garantia.")}</p> : (
+        <div class="warn-box">
+          {d.known_biases && <p style="margin:0 0 0.3rem" {...en()}>{d.known_biases}</p>}
+          {d.gotchas?.length > 0 && <ul>{d.gotchas.map((g: string) => <li {...en()}>{g}</li>)}</ul>}
+        </div>
+      )}
 
-  <h2 id="read">{tr("How to read it", "Como ler")}</h2>
-  <p class="section-intro">{tr("With", "Com o")} <a href="https://github.com/LeviMelo/pegasus_data">pegasus_data</a>{tr(", in Python or on the command line:", ", em Python ou na linha de comando:")}</p>
-  <pre class="howto">from pegasus_data import query
+      <div class="section-head" id="columns"><h2>{tr("Columns", "Colunas")}</h2>
+        <span class="aside">{d.columns_described === d.columns_total ? tr("every column described", "todas as colunas descritas")
+          : tr(`${(d.columns_total ?? 0) - (d.columns_described ?? 0)} undocumented: no document defines them, none is guessed`, `${(d.columns_total ?? 0) - (d.columns_described ?? 0)} não documentadas: nenhum documento as define, nenhuma é adivinhada`)}</span>
+        <span class="tools">{d.columns.length > 0 && <Ladder sources={d.sources} />}</span></div>
+      {d.columns.length ? <ColumnsTable columns={d.columns} validity={d.validity} codes={d.codes ?? {}} csvName={`${d.code}-columns`} />
+        : <p class="note">{tr("This edition's map lists no columns for this dataset: its files have not been read into the map, so no column is described or guessed.", "O mapa desta edição não lista colunas para esta base: seus arquivos não foram lidos para o mapa, então nenhuma coluna é descrita ou adivinhada.")}</p>}
+
+      <div class="section-head" id="coverage"><h2>{tr("Coverage", "Cobertura")}</h2></div>
+      {missing("coverage") ? <Missing what={tr("coverage by year and state", "a cobertura por ano e estado")} table="coverage" /> : (
+        <>
+          <p class="small">{span.length === 0 ? tr("No file is dated by year.", "Nenhum arquivo tem data por ano.")
+            : complete ? <><b>{tr("Complete", "Completa")}:</b> {byState ? tr(`all 27 states in every year, ${span[0]}–${span[span.length - 1]}, no gaps`, `os 27 estados em todos os anos, ${span[0]}–${span[span.length - 1]}, sem lacunas`) : tr(`a file for every year, ${span[0]}–${span[span.length - 1]}`, `um arquivo para cada ano, ${span[0]}–${span[span.length - 1]}`)}; {d.generations ?? "?"} {tr("column layouts", "layouts de colunas")}.</>
+            : <><b>{tr(`${gaps.length} gaps`, `${gaps.length} lacunas`)}</b> {tr(`in ${span[0]}–${span[span.length - 1]}`, `em ${span[0]}–${span[span.length - 1]}`)}: {gaps.slice(0, 12).join(", ")}{gaps.length > 12 && tr(` and ${gaps.length - 12} more`, ` e mais ${gaps.length - 12}`)}. {tr("A gap is a file the publisher did not release, not a count of zero.", "Uma lacuna é um arquivo que o publicador não liberou, não uma contagem zero.")}</>}</p>
+          {span.length > 0 && <details open={!complete}><summary class="small">{tr("Year × state grid and layout generations", "Grade ano × estado e gerações de layout")}</summary><Coverage coverage={d.coverage} generations={d.layouts} /></details>}
+        </>
+      )}
+
+      <div class="section-head" id="lifetimes"><h2>{tr("Column lifetimes", "Vida das colunas")}</h2>
+        <span class="aside">{tr("A column absent from a year is structurally absent, not missing.", "Uma coluna ausente num ano está ausente por construção, não faltando.")}</span></div>
+      {missing("field_validity") ? <Missing what={tr("the year-by-year column layout", "o layout de colunas ano a ano")} table="field_validity" /> : <Lifetimes validity={d.validity} columns={d.columns} />}
+
+      <div class="section-head" id="connections"><h2>{tr("Connections", "Conexões")}</h2>
+        <span class="tools"><a class="btn" href={h(`/routes/?from=${d.code}`)}>{tr("Route to another dataset", "Rota para outra base")}</a></span></div>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>{tr("Kind", "Tipo")}</th><th>{tr("Through", "Por")}</th><th>{tr("Detail", "Detalhe")}</th><th>{tr("Reaches", "Alcança")}</th></tr></thead>
+          <tbody>
+            {d.join_keys.map((k: any) => (
+              <tr>
+                <td><span class="conn conn-record"><i></i>{tr("record key", "chave de registro")}</span></td>
+                <td><a class="mono" href={h(`/connect/#key-${k.name}`)}>{k.name}</a> <span class="faint">{tr("column", "coluna")}</span> <code>{k.column}</code></td>
+                <td class="small">{k.rows_per_key === "one" ? tr("one row per key", "uma linha por chave") : k.rows_per_key === "many" ? tr("many rows per key: a join multiplies rows", "várias linhas por chave: a união multiplica linhas") : tr("rows per key not measured", "linhas por chave não medidas")}
+                  {k.as_of && <div>{tr("Join as of the record's", "Unir conforme o")} <b>{k.as_of}</b>{tr("; today's version answers what it is now, not what it was then", " do registro; a versão de hoje responde o que é agora, não o que era")}</div>}
+                  {k.caveats?.length > 0 && <details><summary class="tiny">{k.caveats.length} {tr("caveats", "ressalvas")}</summary><ul class="gotchas">{k.caveats.map((c: string) => <li {...en()}>{c}</li>)}</ul></details>}</td>
+                <td class="small">{k.others.map((o: any, i: number) => <>{i > 0 && ", "}<a class="mono" href={h(`/datasets/${o.dataset}/`)}>{o.dataset}</a></>)}</td>
+              </tr>
+            ))}
+            {links.map((l: any) => (
+              <tr>
+                <td><span class="conn conn-record"><i style="background:repeating-linear-gradient(90deg,var(--conn-record) 0 3px,transparent 3px 5px)"></i>{tr("record linkage", "vinculação")}</span></td>
+                <td><a href={h(`/links/${l.slug}/`)} {...en()}>{linkTitle(l.name)}</a></td>
+                <td class="small"><Verdict v={l.best} /> {l.same_event ? tr("the same event on both sides", "o mesmo evento nos dois lados") : tr("two events of one person", "dois eventos de uma pessoa")}; {fmt(l.runs)} {tr("runs", "execuções")}</td>
+                <td class="small"><a class="mono" href={h(`/datasets/${l.left === d.code ? l.right : l.left}/`)}>{l.left === d.code ? l.right : l.left}</a></td>
+              </tr>
+            ))}
+            {classifications.map((e) => (
+              <tr>
+                <td><span class="conn conn-aggregate"><i></i>{tr("shared classification", "classificação compartilhada")}</span></td>
+                <td><a href={h(`/vocabularies/${e.v.slug}/`)}>{e.v.label}</a></td>
+                <td class="small mono">{e.cols.join(", ")}</td>
+                <td class="small">{tr("counts comparable with every dataset that uses it", "contagens comparáveis com toda base que o usa")}</td>
+              </tr>
+            ))}
+            {places.map((e) => (
+              <tr>
+                <td><span class="conn conn-aggregate"><i></i>{tr("place", "lugar")}</span></td>
+                <td><a href={h(`/vocabularies/${e.v.slug}/`)}>{e.v.label}</a></td>
+                <td class="small mono">{e.cols.join(", ")}</td>
+                <td class="small">{tr("aggregates by place; not a record join", "agregados por lugar; não une registros")}</td>
+              </tr>
+            ))}
+            {d.join_keys.length + links.length + canon.size === 0 && <tr><td colspan="4" class="faint">{tr("This edition's map records no connection for this dataset.", "O mapa desta edição não registra conexão para esta base.")}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {d.connections?.subjects?.length > 0 && <p class="small" style="margin-top:0.5rem">{tr("Observes", "Observa")}: {d.connections.subjects.map((s: string, i: number) => <>{i > 0 && ", "}<a href={h(`/subjects/${s.toLowerCase().replace(/[^a-z0-9_.]+/g, "-")}/`)}>{s}</a></>)}</p>}
+
+      <div class="section-head" id="read"><h2>{tr("How to read it", "Como ler")}</h2></div>
+      <div class="grid-3">
+        <div>
+          <p class="small muted" style="margin-bottom:0.3rem">{tr("With", "Com o")} <a href="https://github.com/LeviMelo/pegasus_data">pegasus_data</a>{tr(", in Python or on the command line", ", em Python ou na linha de comando")}</p>
+          <pre class="howto">from pegasus_data import query
 {d.how ?? `query("${d.query_as ?? d.code}")`}
 
 pegasus-data info {d.code}</pre>
+        </div>
+        <div>
+          <p class="small muted" style="margin-bottom:0.3rem">{tr("Cite this entry", "Citar esta entrada")}</p>
+          <pre class="howto" style="white-space:pre-wrap">{cite}</pre>
+          <button class="btn" type="button" data-copy={cite}>{tr("Copy citation", "Copiar citação")}</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </Base>
+<script>
+  document.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-copy]");
+    if (!b) return;
+    navigator.clipboard?.writeText(b.dataset.copy!).then(() => { const t = b.textContent; b.textContent = "✓"; setTimeout(() => (b.textContent = t), 1200); });
+  });
+</script>

@@ -1,74 +1,97 @@
 ---
+// One column name across every dataset that carries it (DESIGN.md §3.1): its definitions by system, then an
+// availability grid, datasets × years, each cell coloured by where that system's meaning comes from.
 import { withLangs } from "../../../lib/i18n";
 import Base from "../../../layouts/Base.astro";
 import Badge from "../../../components/Badge.astro";
 import Codes from "../../../components/Codes.astro";
-import { rung } from "../../../lib/ladder";
+import { rung, rungText, LADDER } from "../../../lib/ladder";
 import { variables, loadFresh } from "../../../lib/data";
 import { i18n } from "../../../lib/i18n";
 
 export function getStaticPaths() { return withLangs(variables().map((v) => ({ params: { slug: v.slug } }))); }
-const { tr, h, en, fmt, dsName } = i18n(Astro.url);
+const { pt, tr, h, en, fmt, dsName } = i18n(Astro.url);
 const { slug } = Astro.params;
 const v = loadFresh(`variables/${slug}.json`);
 const head = v.definitions.find((d: any) => d.translated_name || d.official_name);
 const span = (runs: any[]) => runs.map((r) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`)).join(", ");
-const allYears = v.occurrences.flatMap((o: any) => o.years.flatMap((r: any) => [r[0], r[1]]));
+const allYears = v.occurrences.flatMap((o: any) => o.years.flatMap((r: any) => [r[0], r[1]])).filter((y: number) => y > 1900);
+const y0 = allYears.length ? Math.min(...allYears) : 0, y1 = allYears.length ? Math.max(...allYears) : 0;
+const yearList = y0 ? Array.from({ length: y1 - y0 + 1 }, (_, i) => y0 + i) : [];
+const srcBySys = new Map(v.definitions.map((d: any) => [d.system, rung(d.source).key]));
+const occ = [...v.occurrences].sort((a: any, b: any) => a.system.localeCompare(b.system) || a.dataset.localeCompare(b.dataset));
+const TYPE = (t: string) => (t === "C" ? tr("text", "texto") : t === "N" ? tr("number", "número") : t === "D" ? tr("date", "data") : t);
 ---
 <Base title={v.name} description={head?.translated_name ?? undefined} index kind={tr("Column", "Coluna")} nav="variables">
-  <div class="crumbs sans" data-pagefind-ignore><a href={h("/variables/")}>{tr("Columns", "Colunas")}</a> / <span class="mono">{v.name}</span></div>
-  <h1 style="font-family:var(--mono);font-weight:500;letter-spacing:-0.02em" data-pagefind-weight="8" data-pagefind-meta={`title:${v.name}${head?.translated_name ? " — " + head.translated_name : ""}`}>{v.name}</h1>
-  {head && <p class="lede"><span {...(head.translated_name ? en() : {})}>{head.translated_name ?? head.official_name}</span>{head.official_name && head.translated_name && <span class="pt-name"> ({head.official_name})</span>}</p>}
+  <div class="crumbs" data-pagefind-ignore><a href={h("/variables/")}>{tr("Columns", "Colunas")}</a> / <span class="mono">{v.name}</span></div>
+  <div class="page-head">
+    <h1 class="mono" style="font-weight:500" data-pagefind-weight="8" data-pagefind-meta={`title:${v.name}${head?.translated_name ? " — " + head.translated_name : ""}`}>{v.name}</h1>
+    {head && <span class="muted"><span {...(head.translated_name ? en() : {})}>{pt ? head.official_name ?? head.translated_name : head.translated_name ?? head.official_name}</span></span>}
+  </div>
   <dl class="facts" data-pagefind-ignore>
     <div><dt>{tr("Datasets carrying it", "Bases que a contêm")}</dt><dd>{fmt(v.occurrences.length)}</dd></div>
-    <div><dt>{tr("Systems", "Sistemas")}</dt><dd>{v.definitions.map((d: any) => d.system).join(", ")}</dd></div>
-    {allYears.length > 0 && <div><dt>{tr("Years present", "Anos presentes")}</dt><dd>{Math.min(...allYears)}–{Math.max(...allYears)}</dd></div>}
+    <div><dt>{tr("Defined by", "Definida por")}</dt><dd>{v.definitions.map((d: any) => d.system).join(", ")}</dd></div>
+    {y0 > 0 && <div><dt>{tr("Years present", "Anos presentes")}</dt><dd>{y0}–{y1}</dd></div>}
   </dl>
-  {v.definitions.length > 1 && (
-    <p class="note" style="margin-top:1.4rem">{v.definitions.length} {tr("systems each define a column of this name in their own documents. Read the definition of the system you use.", "sistemas definem, cada um em seus próprios documentos, uma coluna com este nome. Leia a definição do sistema que você usa.")}</p>
-  )}
 
-  <h2>{v.definitions.length > 1 ? tr("Definitions", "Definições") : tr("Definition", "Definição")}</h2>
-  {v.definitions.map((d: any) => (
-    <section style="border-top:1px solid var(--rule);padding:1rem 0 0.4rem;margin-bottom:0.6rem">
-      <div class="sans small" style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;margin-bottom:0.4rem">
-        <a href={h(`/systems/${d.system}/`)} class="mono">{d.system}</a>
-        <Badge source={d.source} />
-        {d.physical_type && <span class="faint">{d.physical_type === "C" ? tr("text", "texto") : d.physical_type === "N" ? tr("number", "número") : d.physical_type === "D" ? tr("date", "data") : d.physical_type}{d.width ? tr(`, ${d.width} wide`, `, ${d.width} de largura`) : ""}</span>}
-        {d.codelist && <span class="faint">{tr("codes", "códigos")}: <Codes ids={d.codelist.split(",")} codes={v.codes ?? {}} /></span>}
-      </div>
-      {rung(d.source).key === "undocumented" ? (
-        <>
-          <p><em>{tr("No document defines this column. No meaning is given.", "Nenhum documento define esta coluna. Nenhum significado é dado.")}</em></p>
-          {d.reasoning && <p class="small muted">{tr("What was searched", "O que foi pesquisado")}: <span {...en()}>{d.reasoning}</span></p>}
-        </>
-      ) : (
-        <>
-          {d.translated_name && <h3 style="margin-top:0.2rem" {...en()}>{d.translated_name}</h3>}
-          {d.description && <p {...en()}>{d.description}</p>}
-          {d.source_ref && <p class="small muted">{tr("Source", "Fonte")}: <span class="mono" style="white-space:pre-wrap;word-break:break-word">{d.source_ref}</span></p>}
-          {d.reasoning && <p class="small muted" {...en()}>{d.reasoning}</p>}
-        </>
-      )}
-    </section>
-  ))}
-
-  <h2>{tr("Where it occurs", "Onde ocorre")}</h2>
+  <div class="section-head"><h2>{v.definitions.length > 1 ? tr(`${v.definitions.length} definitions, one per system`, `${v.definitions.length} definições, uma por sistema`) : tr("Definition", "Definição")}</h2>
+    {v.definitions.length > 1 && <span class="aside">{tr("The same name can mean different things in different systems: read the one you use.", "O mesmo nome pode significar coisas diferentes em sistemas diferentes: leia a do sistema que você usa.")}</span>}</div>
   <div class="table-wrap">
     <table class="data">
-      <thead><tr><th>{tr("Dataset", "Base")}</th><th>{tr("System", "Sistema")}</th><th>{tr("Years present", "Anos presentes")}</th><th>{tr("Codes", "Códigos")}</th></tr></thead>
+      <thead><tr><th>{tr("System", "Sistema")}</th><th>{tr("Meaning", "Significado")}</th><th>{tr("Source", "Origem")}</th><th>{tr("Type", "Tipo")}</th><th>{tr("Codes", "Códigos")}</th></tr></thead>
       <tbody>
-        {v.occurrences.map((o: any) => (
+        {v.definitions.map((d: any) => (
           <tr>
-            <td><a class="mono" href={h(`/datasets/${o.dataset}/#columns`)}>{o.dataset}</a> <span class="faint">{dsName(o.dataset, o.dataset_name)}</span></td>
-            <td class="mono">{o.system}</td>
-            <td>{o.years.length ? span(o.years) : <span class="faint">{tr("not recorded", "não registrado")}</span>}</td>
-            <td class="small"><Codes ids={o.codelists} codes={v.codes ?? {}} /></td>
+            <td class="code"><a href={h(`/systems/${d.system}/`)}>{d.system}</a></td>
+            <td class="desc" style="max-width:52rem">
+              {rung(d.source).key === "undocumented" ? <>
+                <em>{tr("No document defines this column. No meaning is given.", "Nenhum documento define esta coluna. Nenhum significado é dado.")}</em>
+                {d.reasoning && <div class="small">{tr("What was searched", "O que foi pesquisado")}: <span {...en()}>{d.reasoning}</span></div>}
+              </> : <>
+                {(d.translated_name || d.official_name) && <strong style="color:var(--ink);font-weight:500" {...(pt && !d.official_name ? en() : {})}>{pt ? d.official_name ?? d.translated_name : d.translated_name ?? d.official_name}</strong>}
+                {d.official_name && d.translated_name && <span class="faint" {...(pt ? en() : {})}> · {pt ? d.translated_name : d.official_name}</span>}
+                {d.description && <div {...en()}>{d.description}</div>}
+                {(d.source_ref || d.reasoning) && <details><summary class="tiny">{tr("Source", "Fonte")}</summary>
+                  {d.source_ref && <p class="tiny mono" style="white-space:pre-wrap;word-break:break-word;margin:0.2rem 0">{d.source_ref}</p>}
+                  {d.reasoning && <p class="small" {...en()}>{d.reasoning}</p>}</details>}
+              </>}
+            </td>
+            <td><Badge source={d.source} /></td>
+            <td class="small" style="white-space:nowrap">{d.physical_type ? TYPE(d.physical_type) : "—"}{d.width ? ` (${d.width})` : ""}</td>
+            <td class="small">{d.codelist ? <Codes ids={d.codelist.split(",")} codes={v.codes ?? {}} /> : <span class="faint">—</span>}</td>
           </tr>
         ))}
       </tbody>
     </table>
   </div>
-  {v.how && (<><h2>{tr("How to read it", "Como ler")}</h2><pre class="howto">from pegasus_data import query
+
+  <div class="section-head"><h2>{tr("Where and when it occurs", "Onde e quando ocorre")}</h2>
+    <span class="aside">{tr("Each row a dataset, each column a year; a filled cell means the column is in that year's files.", "Cada linha uma base, cada coluna um ano; uma célula preenchida significa que a coluna está nos arquivos daquele ano.")}</span></div>
+  {yearList.length > 0 ? (
+    <div class="matrix-wrap">
+      <table class="matrix">
+        <thead><tr><th class="corner">{tr("Dataset", "Base")}</th>{yearList.map((y) => <th class="v" style="height:3.2rem">{y}</th>)}<th class="corner" style="position:sticky;left:auto">{tr("Years", "Anos")}</th></tr></thead>
+        <tbody>
+          {occ.map((o: any) => {
+            const src = srcBySys.get(o.system) ?? "undocumented";
+            const has = (y: number) => o.years.some((r: any) => y >= r[0] && y <= r[1]);
+            return (
+              <tr>
+                <th><a class="mono" href={h(`/datasets/${o.dataset}/#col-${v.name}`)}>{o.dataset}</a> <span class="faint tiny">{dsName(o.dataset, o.dataset_name).slice(0, 38)}</span></th>
+                {yearList.map((y) => has(y) ? <td class={`c av-${src}`} data-tip={`${o.dataset} ${y} · ${rungText(src, pt).label}`}></td> : <td class="c"></td>)}
+                <td class="sum">{o.years.length ? span(o.years) : tr("not recorded", "não registrado")}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  ) : (
+    <div class="table-wrap"><table class="data"><thead><tr><th>{tr("Dataset", "Base")}</th><th>{tr("Years", "Anos")}</th></tr></thead>
+      <tbody>{occ.map((o: any) => <tr><td class="code"><a href={h(`/datasets/${o.dataset}/#col-${v.name}`)}>{o.dataset}</a></td><td class="faint">{tr("not recorded", "não registrado")}</td></tr>)}</tbody></table></div>
+  )}
+  <p class="legend">{LADDER.filter((r) => [...srcBySys.values()].includes(r.key)).map((r) => <span><span class={`sw ${r.key === "undocumented" ? "sw-undoc" : ""}`} style={r.key === "undocumented" ? "" : `background:var(--ev-${r.key})`}></span>{rungText(r.key, pt).label}</span>)}</p>
+
+  {v.how && (<><div class="section-head"><h2>{tr("How to read it", "Como ler")}</h2></div><pre class="howto">from pegasus_data import query
 {v.how}</pre></>)}
 </Base>

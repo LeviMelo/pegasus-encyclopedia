@@ -1,28 +1,39 @@
 ---
+// Every publisher of the datasets, as one sortable table: what it is, how many datasets, which years.
 import { bothLangs } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
 import { systems } from "../../../lib/data";
 import { i18n } from "../../../lib/i18n";
-const { pt, tr, h, en, name, altName, years } = i18n(Astro.url);
-const KIND: Record<string, string> = { data: tr("Information systems and data publishers", "Sistemas de informação e publicadores de dados"), reference: tr("Reference tables", "Tabelas de referência"), tooling: tr("Tools and tabulators", "Ferramentas e tabuladores") };
-const ss = systems();
-const kinds = [...new Set(ss.map((s) => s.kind ?? "other"))].sort((a, b) => Object.keys(KIND).indexOf(a) - Object.keys(KIND).indexOf(b));
+const { pt, tr, h, en, name, altName, years, fmt } = i18n(Astro.url);
+const KIND: Record<string, string> = { data: tr("Information system or publisher", "Sistema de informação ou publicador"), reference: tr("Reference tables", "Tabelas de referência"), tooling: tr("Tool or tabulator", "Ferramenta ou tabulador") };
+const ORDER = Object.keys(KIND);
+const ss = [...systems()].sort((a, b) => ORDER.indexOf(a.kind ?? "") - ORDER.indexOf(b.kind ?? "") || b.dataset_codes.length - a.dataset_codes.length || a.code.localeCompare(b.code));
 ---
 <Base title={tr("Systems", "Sistemas")} nav="systems">
-  <h1>{tr("Systems", "Sistemas")}</h1>
-  <p class="lede">{ss.length} {tr("systems publish the datasets described here: the information systems of Brazil's public health service, IBGE and the other publishers whose data are read beside them.", "sistemas publicam as bases descritas aqui: os sistemas de informação do SUS, o IBGE e os demais publicadores cujos dados são lidos ao lado deles.")}</p>
-  {kinds.map((k) => (
-    <>
-      <h2>{KIND[k] ?? k}</h2>
-      <ul class="plain cols-2 entry-list">
-        {ss.filter((s) => (s.kind ?? "other") === k).map((s) => (
-          <li>
-            <a class="code" href={h(`/systems/${s.code}/`)}>{s.code}</a> <span>{name(s)}</span>
-            <span class="sub">{altName(s) && <><span {...(pt ? en() : {})}>{altName(s)}</span>. </>}{s.dataset_codes.length} {s.dataset_codes.length === 1 ? tr("dataset", "base") : tr("datasets", "bases")}, {years(s.year_min, s.year_max)}</span>
-          </li>
+  <div class="page-head"><h1>{tr("Systems", "Sistemas")}</h1>
+    <span class="faint small">{tr(`${ss.length} publishers: the information systems of Brazil's public health service, IBGE and the others read beside them.`, `${ss.length} publicadores: os sistemas de informação do SUS, o IBGE e os demais lidos ao lado deles.`)}</span></div>
+  <div class="filter-row">
+    <a class="btn" href={h("/connect/systems/")}>{tr("How the systems connect", "Como os sistemas se conectam")}</a>
+    <span class="spacer"></span>
+    <button class="btn" type="button" data-csv="sys" data-name="systems">{tr("Download CSV", "Baixar CSV")}</button>
+  </div>
+  <div class="table-wrap">
+    <table class="data" id="sys">
+      <thead><tr><th data-sort>{tr("Code", "Código")}</th><th data-sort>{tr("Name", "Nome")}</th><th data-sort>{tr("Kind", "Tipo")}</th>
+        <th data-sort="num" class="num">{tr("Datasets", "Bases")}</th><th data-sort="num" class="num">{tr("From", "De")}</th><th data-sort="num" class="num">{tr("To", "Até")}</th><th data-sort="num" class="num">{tr("Files", "Arquivos")}</th></tr></thead>
+      <tbody>
+        {ss.map((s) => (
+          <tr>
+            <td class="code"><a href={h(`/systems/${s.code}/`)}>{s.code}</a></td>
+            <td>{name(s)}{altName(s) && <span class="faint small" {...(pt ? en() : {})}> · {altName(s)}</span>}</td>
+            <td class="small">{KIND[s.kind] ?? s.kind ?? "—"}</td>
+            <td class="num">{s.dataset_codes.length}</td>
+            <td class="num">{s.year_min ?? "—"}</td><td class="num">{s.year_max ?? "—"}</td>
+            <td class="num" data-v={s.files ?? 0}>{fmt(s.files)}</td>
+          </tr>
         ))}
-      </ul>
-    </>
-  ))}
+      </tbody>
+    </table>
+  </div>
 </Base>

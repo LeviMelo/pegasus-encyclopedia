@@ -4,29 +4,76 @@ export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
 import Missing from "../../../components/Missing.astro";
 import Verdict from "../../../components/Verdict.astro";
-import { links, connected } from "../../../lib/data";
-const { tr, h, fmt, en } = i18n(Astro.url);
+import { links, connected, linkTitle, verdictOf } from "../../../lib/data";
+const { pt, tr, h, fmt, en, dsName } = i18n(Astro.url);
 const ls = links();
+// a rank for sorting by verdict: best first
+const RANK: Record<string, number> = { viable: 4, "use with caution": 3, stratified: 2, "not viable": 1 };
+const rank = (v: string | null) => (v ? RANK[v] ?? (v.startsWith("stratified") ? 2 : 0) : 0);
+const dsList = [...new Set(ls.flatMap((l: any) => [l.left, l.right]).filter(Boolean))].sort() as string[];
+const verdicts = [...new Set(ls.map((l: any) => l.best).filter(Boolean))].sort((a: any, b: any) => rank(b) - rank(a)) as string[];
 ---
 <Base title={tr("Record linkages", "Vinculações de registros")} nav="links">
   <h1>{tr("Record linkages", "Vinculações de registros")}</h1>
-  <p class="lede">{tr("Where no identifier is shared, records of two datasets can still be linked on what both state about the same person or event: birth date, sex, residence, a date. Each linkage here is judged by how often it matches by chance and how well the matches agree on facts held out of the matching.", "Onde não há identificador em comum, os registros de duas bases ainda podem ser vinculados pelo que ambas declaram sobre a mesma pessoa ou o mesmo evento: data de nascimento, sexo, residência, uma data. Cada vinculação aqui é julgada por quão frequentemente acerta por acaso e por quanto os pares concordam em fatos deixados de fora do pareamento.")}</p>
+  <p class="small muted">{tr("Where no identifier is shared, records of two datasets can be linked on what both state about the same person or event. Each linkage is judged by how often it matches by chance and how well its matches agree on facts held out of the matching. Open one to see the keys and every stored run.", "Onde não há identificador em comum, os registros de duas bases podem ser vinculados pelo que ambas declaram sobre a mesma pessoa ou o mesmo evento. Cada vinculação é julgada por quão frequentemente acerta por acaso e por quanto seus pares concordam em fatos deixados de fora do pareamento. Abra uma para ver as chaves e todas as execuções guardadas.")}</p>
   {!connected() ? <Missing what={tr("record linkages", "as vinculações de registros")} table="links" /> : (
-    <div class="table-wrap">
-      <table class="data">
-        <thead><tr><th>{tr("Linkage", "Vinculação")}</th><th>{tr("From", "De")}</th><th>{tr("To", "Para")}</th><th>{tr("Joins", "Liga")}</th><th>{tr("Best verdict", "Melhor veredito")}</th><th class="num">{tr("Runs", "Execuções")}</th></tr></thead>
-        <tbody>{ls.map((l) => (
-          <tr>
-            <td><a href={h(`/links/${l.slug}/`)} class="mono">{l.name}</a><div class="desc small" {...en()}>{l.description?.split(/(?<=\.)\s/)[0]}</div></td>
-            <td>{l.left ? <a class="mono" href={h(`/datasets/${l.left}/`)}>{l.left}</a> : "—"}</td>
-            <td>{l.right ? <a class="mono" href={h(`/datasets/${l.right}/`)}>{l.right}</a> : "—"}</td>
-            <td class="small">{l.same_event ? tr("the same event", "o mesmo evento") : tr("two events of one person", "dois eventos de uma pessoa")}</td>
-            <td><Verdict v={l.best} /></td>
-            <td class="num">{l.runs}</td>
-          </tr>
-        ))}</tbody>
-      </table>
-    </div>
+    <>
+      <form class="filter-row" onsubmit="return false">
+        <input id="lk-q" type="search" placeholder={tr("Filter by name or dataset", "Filtrar por nome ou base")} aria-label={tr("Filter linkages", "Filtrar vinculações")} />
+        <select id="lk-ds" aria-label={tr("Dataset on either side", "Base em qualquer dos lados")}>
+          <option value="">{tr("Any dataset", "Qualquer base")}</option>
+          {dsList.map((d) => <option value={d}>{d}</option>)}
+        </select>
+        <select id="lk-v" aria-label={tr("Best verdict", "Melhor veredito")}>
+          <option value="">{tr("Any best verdict", "Qualquer melhor veredito")}</option>
+          {verdicts.map((v) => <option value={v}>{verdictOf(v, pt)?.label}</option>)}
+        </select>
+        <span class="count" id="lk-n"></span>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-csv="lk-table" data-name="record-linkages">{tr("Export CSV", "Exportar CSV")}</button>
+      </form>
+      <div class="table-wrap">
+        <table class="data" id="lk-table">
+          <thead><tr>
+            <th data-sort>{tr("Linkage", "Vinculação")}</th>
+            <th data-sort>{tr("From", "De")}</th>
+            <th data-sort>{tr("To", "Para")}</th>
+            <th data-sort>{tr("Joins", "Liga")}</th>
+            <th data-sort="num">{tr("Best verdict", "Melhor veredito")}</th>
+            <th class="num" data-sort="num">{tr("Runs", "Execuções")}</th>
+            <th class="num" data-sort="num">{tr("Current runs", "Execuções atuais")}</th>
+          </tr></thead>
+          <tbody>{ls.map((l: any) => (
+            <tr data-ds={`${l.left ?? ""} ${l.right ?? ""}`} data-v={l.best ?? ""} data-f={`${l.name} ${linkTitle(l.name)} ${l.left ?? ""} ${l.right ?? ""} ${l.left_name ?? ""} ${l.right_name ?? ""}`.toLowerCase()}>
+              <td data-csv={l.name}><a href={h(`/links/${l.slug}/`)} {...en()}>{linkTitle(l.name)}</a><div class="mono tiny faint">{l.name}</div></td>
+              <td data-csv={l.left ?? ""}>{l.left ? <><a class="mono" href={h(`/datasets/${l.left}/`)}>{l.left}</a><div class="tiny muted">{dsName(l.left, l.left_name)}</div></> : "—"}</td>
+              <td data-csv={l.right ?? ""}>{l.right ? <><a class="mono" href={h(`/datasets/${l.right}/`)}>{l.right}</a><div class="tiny muted">{dsName(l.right, l.right_name)}</div></> : "—"}</td>
+              <td class="small" data-v={l.same_event ? "a" : "b"}>{l.same_event ? tr("same event", "mesmo evento") : tr("same person", "mesma pessoa")}</td>
+              <td data-v={rank(l.best)} data-csv={l.best ?? ""}><Verdict v={l.best} /></td>
+              <td class="num">{l.runs}</td>
+              <td class="num">{l.current_runs ?? 0}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p class="small muted" style="margin-top:0.8rem">{tr("The best verdict is the best among a linkage's stored runs. A linkage is usually viable in some years and states and not in others, so open it and check the runs for your own states and years. A run that is not current was made under earlier inputs.", "O melhor veredito é o melhor entre as execuções guardadas da vinculação. Uma vinculação costuma ser viável em alguns anos e estados e inviável em outros; abra-a e confira as execuções dos seus estados e anos. Uma execução que não é atual foi feita com entradas anteriores.")}</p>
+      <script is:inline>
+        (function () {
+          var q = document.getElementById("lk-q"), ds = document.getElementById("lk-ds"), v = document.getElementById("lk-v"), n = document.getElementById("lk-n");
+          var rows = Array.prototype.slice.call(document.querySelectorAll("#lk-table tbody tr"));
+          var PT = document.documentElement.lang === "pt-BR";
+          function draw() {
+            var t = q.value.trim().toLowerCase(), d = ds.value, b = v.value, c = 0;
+            rows.forEach(function (r) {
+              var ok = (!t || r.getAttribute("data-f").indexOf(t) >= 0) && (!d || r.getAttribute("data-ds").split(" ").indexOf(d) >= 0) && (!b || r.getAttribute("data-v") === b);
+              r.hidden = !ok; if (ok) c++;
+            });
+            n.textContent = c + (PT ? " de " : " of ") + rows.length + (PT ? " vinculações" : " linkages");
+          }
+          [q, ds, v].forEach(function (e) { e.addEventListener("input", draw); e.addEventListener("change", draw); });
+          draw();
+        })();
+      </script>
+    </>
   )}
-  <p class="small muted sans" style="margin-top:1rem">{tr("The best verdict is the best among a linkage's stored runs; a linkage is usually viable in some years and states and not in others. Open a linkage for every run.", "O melhor veredito é o melhor entre as execuções guardadas da vinculação; uma vinculação costuma ser viável em alguns anos e estados e inviável em outros. Abra uma vinculação para ver todas as execuções.")}</p>
 </Base>

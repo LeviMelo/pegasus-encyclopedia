@@ -1,59 +1,93 @@
 ---
+// The data dictionary (DESIGN.md §4.3): full height with a fixed header, one row per column. Name, meaning, source of
+// the meaning, vocabulary, subject, the personal-identifier flag and the years present drawn as a mini timeline.
+// Filters by text, source and vocabulary; sortable; CSV export.
 import Badge from "./Badge.astro";
 import Codes from "./Codes.astro";
 import { LADDER, rung, rungText } from "../lib/ladder";
 import { i18n } from "../lib/i18n";
-interface Props { columns: any[]; validity: Record<string, [number, number, number, number[]][]>; id?: string; codes?: Record<string, any[]> }
-const { columns, validity, id = "cols", codes = {} } = Astro.props;
-const { pt, tr, h, en, name, altName } = i18n(Astro.url);
-const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const yearsOf = (name: string) => (validity[name] ?? []).map((r) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`)).join(", ");
-const hasSubjects = columns.some((c) => c.subjects);
+interface Props { columns: any[]; validity: Record<string, [number, number, number, number[]][]>; id?: string; codes?: Record<string, any[]>; span?: [number, number]; csvName?: string }
+const { columns, validity, id = "cols", codes = {}, csvName = "columns" } = Astro.props;
+const { pt, tr, h, en, name, altName, years } = i18n(Astro.url);
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const runsOf = (n: string) => (validity[n] ?? []).filter((r) => r[0] > 1900);
+const all = columns.flatMap((c) => runsOf(c.name).flatMap((r) => [r[0], r[1]]));
+const [y0, y1] = Astro.props.span ?? (all.length ? [Math.min(...all), Math.max(...all)] : [0, 0]);
+const pos = (y: number) => (y1 > y0 ? ((y - y0) / (y1 - y0 + 1)) * 100 : 0);
+const wid = (a: number, b: number) => (y1 > y0 ? ((b - a + 1) / (y1 - y0 + 1)) * 100 : 100);
+const yearsText = (n: string) => runsOf(n).map((r) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`)).join(", ");
 const present = LADDER.filter((r) => columns.some((c) => rung(c.source).key === r.key));
+const vocabOf = (c: any) => (c.vocab ?? []).map((v: any) => v.label as string);
+const vocabs = [...new Set(columns.flatMap(vocabOf))].sort();
+const personal = (c: any) => (c.subjects ?? []).some((s: any) => s.personal);
+const nPersonal = columns.filter(personal).length;
 ---
 <div class="filter-row" data-filter={id}>
   <label class="visually-hidden" for={`${id}-q`}>{tr("Filter columns", "Filtrar colunas")}</label>
   <input type="search" id={`${id}-q`} placeholder={tr("Filter by name or meaning", "Filtrar por nome ou significado")} />
-  <label class="visually-hidden" for={`${id}-s`}>{tr("Source of meaning", "Origem do significado")}</label>
-  <select id={`${id}-s`}>
-    <option value="">{tr("Every source of meaning", "Todas as origens do significado")}</option>
+  <select id={`${id}-s`} aria-label={tr("Source of meaning", "Origem do significado")}>
+    <option value="">{tr("Any source of meaning", "Qualquer origem do significado")}</option>
     {present.map((r) => <option value={r.key}>{rungText(r.key, pt).label}</option>)}
   </select>
-  <span class="count" aria-live="polite"><span data-n>{columns.length}</span> {tr("of", "de")} {columns.length} {tr("columns", "colunas")}</span>
+  {vocabs.length > 0 && <select id={`${id}-v`} aria-label={tr("Vocabulary", "Vocabulário")}>
+    <option value="">{tr("Any vocabulary", "Qualquer vocabulário")}</option>
+    <option value="__none">{tr("No vocabulary (free values)", "Sem vocabulário (valores livres)")}</option>
+    {vocabs.map((v) => <option value={v}>{v}</option>)}
+  </select>}
+  {nPersonal > 0 && <label class="small"><input type="checkbox" id={`${id}-p`} /> {tr("Personal identifiers only", "Só identificadores pessoais")} ({nPersonal})</label>}
+  <span class="count" aria-live="polite"><span data-n>{columns.length}</span> {tr("of", "de")} {columns.length}</span>
+  <span class="spacer"></span>
+  <button class="btn" type="button" data-csv={id} data-name={csvName}>{tr("Download CSV", "Baixar CSV")}</button>
 </div>
-<div class="table-wrap" style="max-height:44rem">
+<div class="table-wrap">
   <table class="data" id={id}>
-    <thead><tr><th>{tr("Column", "Coluna")}</th><th>{tr("Meaning", "Significado")}</th><th>{tr("Source of meaning", "Origem do significado")}</th><th>{tr("Codes", "Códigos")}</th>{hasSubjects && <th>{tr("About", "Sobre")}</th>}<th>{tr("Years present", "Anos presentes")}</th></tr></thead>
+    <thead><tr>
+      <th data-sort>{tr("Column", "Coluna")}</th>
+      <th data-sort data-csv={tr("Meaning", "Significado")}>{tr("Meaning", "Significado")}</th>
+      <th data-sort>{tr("Source", "Origem")}</th>
+      <th>{tr("Vocabulary / codes", "Vocabulário / códigos")}</th>
+      <th>{tr("Subject", "Sujeito")}</th>
+      <th data-sort data-csv={tr("Years present", "Anos presentes")}>{tr("Years present", "Anos presentes")} {y0 ? <span class="faint" style="font-weight:400">({y0}–{y1})</span> : ""}</th>
+    </tr></thead>
     <tbody>
       {columns.map((c) => {
         const k = rung(c.source).key;
+        const runs = runsOf(c.name);
+        const label = (c.translated_name || c.official_name) ? name(c) : "";
         return (
-          <tr data-source={k} data-text={fold(`${c.name} ${c.translated_name ?? ""} ${c.official_name ?? ""} ${c.description ?? ""}`)}>
-            <td class="col-name"><a href={h(`/variables/${c.slug}/`)}>{c.name}</a></td>
-            <td class="desc">
+          <tr id={`col-${c.name}`} data-source={k} data-vocab={vocabOf(c).join("|") || "__none"} data-personal={personal(c) ? "1" : ""}
+            data-text={fold(`${c.name} ${c.translated_name ?? ""} ${c.official_name ?? ""} ${c.description ?? ""}`)}>
+            <td class="col-name"><a href={h(`/variables/${c.slug}/`)}>{c.name}</a>
+              {personal(c) && <div><span class="flag-personal" data-tip={tr("Identifies a person; values are never published here.", "Identifica uma pessoa; valores nunca são publicados aqui.")}>{tr("personal ID", "ID pessoal")}</span></div>}</td>
+            <td class="desc" data-csv={k === "undocumented" ? tr("undocumented", "não documentada") : `${label}${c.description ? ": " + c.description : ""}`}>
               {k === "undocumented" ? (
                 <><em>{tr("No document defines this column; no meaning is given.", "Nenhum documento define esta coluna; nenhum significado é dado.")}</em>
-                  {c.reasoning && <details><summary class="small">{tr("What was searched", "O que foi pesquisado")}</summary><p class="small" {...en()}>{c.reasoning}</p></details>}</>
+                  {c.reasoning && <details><summary class="tiny">{tr("What was searched", "O que foi pesquisado")}</summary><p class="small" {...en()}>{c.reasoning}</p></details>}</>
               ) : (
                 <>
-                  {(c.translated_name || c.official_name) && <strong {...(pt && !c.official_name ? en() : {})}>{name(c)}</strong>}
-                  {altName(c) && <span class="pt-name" {...(pt ? en() : {})}> ({altName(c)})</span>}
+                  {label && <strong style="color:var(--ink);font-weight:500" {...(pt && !c.official_name ? en() : {})}>{label}</strong>}
+                  {altName(c) && <span class="faint" {...(pt ? en() : {})}> · {altName(c)}</span>}
                   {c.description && <div {...en()}>{c.description}</div>}
                   {(c.source_ref || c.reasoning) && (
-                    <details><summary class="small">{tr("Where this comes from", "De onde isto vem")}</summary>
-                      {c.source_ref && <p class="small mono" style="white-space:pre-wrap;word-break:break-word">{c.source_ref}</p>}
+                    <details><summary class="tiny">{tr("Source", "Fonte")}</summary>
+                      {c.source_ref && <p class="tiny mono" style="white-space:pre-wrap;word-break:break-word;margin:0.2rem 0">{c.source_ref}</p>}
                       {c.reasoning && <p class="small" {...en()}>{c.reasoning}</p>}
                     </details>
                   )}
                 </>
               )}
             </td>
-            <td><Badge source={c.source} /></td>
-            <td class="small codes"><Codes ids={c.codelists?.length ? c.codelists : c.codelist ? c.codelist.split(",") : []} vocab={c.vocab} codes={codes} /></td>
-            {hasSubjects && <td class="small">{(c.subjects ?? []).length === 0 ? <span class="faint">—</span> : (c.subjects as any[]).map((x, i) => (
-              <div><a href={h(`/subjects/${x.slug}/`)}>{x.subject}</a> <span class="faint">{x.relation === "names" ? tr("named", "nomeado") : x.property}</span>{x.join_key && <span class="tag"> {x.join_key}</span>}{x.personal && <> <span class="flag-personal">{tr("personal identifier", "identificador pessoal")}</span></>}</div>
-            ))}</td>}
-            <td class="small" style="white-space:nowrap">{yearsOf(c.name) || <span class="faint">—</span>}</td>
+            <td data-v={LADDER.findIndex((r) => r.key === k)} data-csv={rungText(c.source, pt).label}><Badge source={c.source} /></td>
+            <td class="small codes" data-csv={vocabOf(c).join("; ")}><Codes ids={c.codelists?.length ? c.codelists : c.codelist ? c.codelist.split(",") : []} vocab={c.vocab} codes={codes} /></td>
+            <td class="small" data-csv={(c.subjects ?? []).map((x: any) => `${x.subject} ${x.property ?? ""}`).join("; ")}>{(c.subjects ?? []).length === 0 ? <span class="faint">—</span> : (c.subjects as any[]).map((x) => (
+              <div><a href={h(`/subjects/${x.slug}/`)}>{x.subject}</a> <span class="faint">{x.relation === "names" ? tr("names one", "nomeia") : x.property}</span>{x.join_key && <> <a class="chip rec" href={h(`/connect/#key-${x.join_key}`)}>{x.join_key}</a></>}</div>
+            ))}</td>
+            <td data-v={runs[0]?.[0] ?? 9999} data-csv={yearsText(c.name)}>
+              {runs.length ? <>
+                <span class="mt-label">{yearsText(c.name)}</span>
+                <span class="mt" aria-hidden="true">{runs.map((r) => <i style={`left:${pos(r[0])}%;width:${wid(r[0], r[1])}%`}></i>)}</span>
+              </> : <span class="faint">{tr("not in the files' layouts", "não está nos layouts dos arquivos")}</span>}
+            </td>
           </tr>
         );
       })}
@@ -63,17 +97,21 @@ const present = LADDER.filter((r) => columns.some((c) => rung(c.source).key === 
 <script is:inline define:vars={{ id }}>
   (function () {
     var box = document.querySelector('[data-filter="' + id + '"]');
-    var q = box.querySelector("input"), s = box.querySelector("select"), n = box.querySelector("[data-n]");
+    var q = box.querySelector("input[type=search]"), s = document.getElementById(id + "-s"), v = document.getElementById(id + "-v"), p = document.getElementById(id + "-p"), n = box.querySelector("[data-n]");
     var rows = Array.prototype.slice.call(document.getElementById(id).tBodies[0].rows);
-    function fold(t) { return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+    function fold(t) { return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
     function run() {
-      var words = fold(q.value).split(/\s+/).filter(Boolean), src = s.value, shown = 0;
+      var words = fold(q.value).split(/\s+/).filter(Boolean), src = s.value, voc = v ? v.value : "", per = p && p.checked, shown = 0;
       rows.forEach(function (r) {
-        var ok = (!src || r.dataset.source === src) && words.every(function (w) { return r.dataset.text.indexOf(w) >= 0; });
+        var ok = (!src || r.dataset.source === src) && (!voc || r.dataset.vocab.split("|").indexOf(voc) >= 0) && (!per || r.dataset.personal)
+          && words.every(function (w) { return r.dataset.text.indexOf(w) >= 0; });
         r.hidden = !ok; if (ok) shown++;
       });
       n.textContent = shown;
     }
-    q.addEventListener("input", run); s.addEventListener("change", run);
+    [q, s, v, p].forEach(function (el) { if (el) el.addEventListener(el === q ? "input" : "change", run); });
+    // a link to #col-NAME (from the lifetimes chart or elsewhere) highlights that row
+    function hl() { rows.forEach(function (r) { r.classList.toggle("hl", "#" + r.id === decodeURIComponent(location.hash)); }); }
+    addEventListener("hashchange", hl); hl();
   })();
 </script>

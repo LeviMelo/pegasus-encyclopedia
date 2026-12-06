@@ -4,28 +4,32 @@ export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
 import Missing from "../../../components/Missing.astro";
 import Conn from "../../../components/Conn.astro";
-import { connected, datasets, optional, md } from "../../../lib/data";
+import { connected, datasets, systems, optional, md, linkTitle } from "../../../lib/data";
 const { pt, tr, h, name, en } = i18n(Astro.url);
 const ne = optional<any>("context.json", { not_established: [] }).not_established ?? [];
 const g = optional<any>("graph.json", null);
 const ds = datasets();
+if (g) for (const l of g.links) l.title = linkTitle(l.name);
+// a missing join is shown only beside a route between the systems it names
+const sysCodes = systems().map((s: any) => s.code as string);
+const neSys = (n: any) => { const w = new Set(String(n.want ?? "").split(/[^A-Za-z0-9]+/)); return sysCodes.filter((c) => w.has(c)).join(" "); };
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 <Base title={tr("Routes between datasets", "Rotas entre bases")} nav="routes">
-  <h1>{tr("Connect two datasets", "Conectar duas bases")}</h1>
+  <div class="page-head"><h1>{tr("Connect two datasets", "Conectar duas bases")}</h1></div>
   <p class="lede">{tr("How to get from one dataset to another, hop by hop. A route through shared identifiers or a judged linkage joins records; a route through a shared classification or a place only lets you compare aggregates. Treating the second as the first is an ecological inference passed off as an individual one.", "Como ir de uma base a outra, passo a passo. Uma rota por identificadores compartilhados ou por uma vinculação avaliada liga registros; uma rota por uma classificação compartilhada ou por um lugar só permite comparar agregados. Tratar a segunda como se fosse a primeira é fazer passar uma inferência ecológica por uma individual.")}</p>
   <p class="legend" style="margin:0.4rem 0 1.4rem"><Conn level="record" label={tr("record level", "nível de registro")} /> <Conn level="aggregate" label={tr("aggregates only", "somente agregados")} /></p>
   {!connected() || !g ? <Missing what={tr("the connections between datasets", "as conexões entre bases")} table="subjects" /> : (
     <>
       <form class="filter-row" id="route-form" onsubmit="return false">
-        <label class="sans small" for="from">{tr("From", "De")}</label>
+        <label class="small" for="from">{tr("From", "De")}</label>
         <select id="from">{ds.map((d) => <option value={d.code}>{d.code}: {name(d)}</option>)}</select>
-        <label class="sans small" for="to">{tr("to", "para")}</label>
+        <label class="small" for="to">{tr("to", "para")}</label>
         <select id="to">{ds.map((d) => <option value={d.code}>{d.code}: {name(d)}</option>)}</select>
       </form>
       <div id="route-out" aria-live="polite"></div>
       <script is:inline type="application/json" id="graph-data" set:html={JSON.stringify(g)}></script>
-      <script is:inline define:vars={{ BASE, PT: pt }}>
+      <script is:inline define:vars={{ BASE, PT: pt, SYS: Object.fromEntries(ds.map((d) => [d.code, d.system])) }}>
         (function () {
           var P = PT ? "/pt" : "";
           function T(e, p) { return PT ? p : e; }
@@ -46,7 +50,7 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
           });
           g.links.forEach(function (l) {
             if (!l.verdict || l.verdict === "not viable" || l.a === l.b) return;
-            var e = { level: "record", kind: "linkage", label: T("record linkage ", "vinculação ") + l.name, verdict: l.verdict, href: BASE + P + "/links/" + l.slug + "/",
+            var e = { level: "record", kind: "linkage", label: T("record linkage: ", "vinculação: ") + l.title, verdict: l.verdict, href: BASE + P + "/links/" + l.slug + "/",
               detail: (l.same_event ? T("the same event on both sides", "o mesmo evento nos dois lados") : T("two events of one person", "dois eventos de uma pessoa")) + T("; best verdict: ", "; melhor veredito: ") + vt(l.verdict) };
             add(l.a, l.b, e); add(l.b, l.a, e);
           });
@@ -96,6 +100,9 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
               h += any ? '<p class="section-intro">' + T("No classification or place is shared directly. The shortest route mixes the two levels: it compares aggregates wherever a hop is not at record level.", "Nenhuma classificação ou lugar é compartilhado diretamente. A rota mais curta mistura os dois níveis: compara agregados onde um passo não é em nível de registro.") + '</p><ol class="plain entry-list route">' + any.map(hop).join("") + "</ol>"
                 : '<p class="section-intro">' + T("No route of any kind connects them in this edition's map.", "Nenhuma rota de qualquer tipo as conecta no mapa desta edição.") + "</p>"; }
             out.innerHTML = h;
+            var sa = SYS[a], sb = SYS[b], shown = 0;
+            document.querySelectorAll("[data-ne-sys]").forEach(function (li) { var ss = li.getAttribute("data-ne-sys").split(" "); var on = ss.indexOf(sa) >= 0 || ss.indexOf(sb) >= 0; li.hidden = !on; if (on) shown++; });
+            var nb = document.getElementById("not-joins-box"); if (nb) nb.hidden = !shown;
           }
           var p = new URLSearchParams(location.search);
           if (p.get("from")) from.value = p.get("from");
@@ -107,14 +114,14 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
     </>
   )}
   {ne.length > 0 && (
-    <>
-      <h2 id="not-joins">{tr("Joins that do not exist", "Ligações que não existem")}</h2>
-      <p class="section-intro">{tr("Connections a study often wants and the data do not provide, with what was found.", "Conexões que um estudo costuma querer e que os dados não oferecem, com o que foi encontrado.")}</p>
+    <div id="not-joins-box" hidden>
+      <div class="section-head"><h2 id="not-joins">{tr("Joins between these systems that do not exist", "Ligações entre estes sistemas que não existem")}</h2></div>
+      <p class="section-intro">{tr("Connections a study often wants here and the data do not provide, with what was found.", "Conexões que um estudo costuma querer aqui e que os dados não oferecem, com o que foi encontrado.")}</p>
       <ul class="plain entry-list">{ne.map((n: any) => (
-        <li><p style="margin:0 0 0.2rem"><strong {...en()}>{n.want}</strong>{n.proposed_key && <span class="sub-inline"> {tr("proposed key:", "chave proposta:")} <span class="mono">{n.proposed_key}</span></span>}</p>
+        <li data-ne-sys={neSys(n)} hidden><p style="margin:0 0 0.2rem"><strong {...en()}>{n.want}</strong>{n.proposed_key && <span class="sub-inline"> {tr("proposed key:", "chave proposta:")} <span class="mono">{n.proposed_key}</span></span>}</p>
           <p class="sub" {...en()}><Fragment set:html={md(n.finding)} /></p></li>))}
       </ul>
-    </>
+    </div>
   )}
   <style is:global>
     .sub-inline { font-family: var(--sans); font-size: 0.8rem; color: var(--ink-3); }

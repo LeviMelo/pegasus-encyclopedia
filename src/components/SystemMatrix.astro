@@ -1,0 +1,90 @@
+---
+// Systems × systems: each cell takes the colour of the strongest connection between the two systems' datasets
+// (shared record key, judged linkage that is viable or usable with caution, aggregate only through a shared
+// classification or place, none). The number is how many dataset pairs join at record level. Clicking a cell lists
+// those pairs, each opening its route.
+import { connections, routeHref } from "../lib/connect";
+import { systems } from "../lib/data";
+import { i18n } from "../lib/i18n";
+interface Props { compact?: boolean }
+const { compact = false } = Astro.props;
+const { pt, tr, h } = i18n(Astro.url);
+const { sysList, sysPairs, sysOf } = connections();
+const sysName = new Map(systems().map((s: any) => [s.code, pt ? s.official_name ?? s.translated_name : s.translated_name ?? s.official_name]));
+const cell = (a: string, b: string) => sysPairs.get(a < b ? `${a}|${b}` : `${b}|${a}`);
+// order systems by how connected they are at record level, most first
+const degree = (s: string) => sysList.reduce((t: number, o: string) => t + (o !== s && ["key", "link"].includes(cell(s, o)?.level ?? "") ? 1 : 0), 0);
+const order = [...sysList].sort((a, b) => degree(b) - degree(a) || a.localeCompare(b));
+const recCount = (c: any) => c.pairs.filter((p: any) => p.how.some((x: any) => x.kind === "key" || (x.kind === "link" && x.verdict && !x.verdict.startsWith("not")))).length;
+const firstDs = (s: string) => [...sysOf].find(([, x]: any) => x === s)?.[0] ?? "";
+const detail: Record<string, any> = {};
+for (const a of order) for (const b of order) {
+  if (a > b) continue;
+  const c = cell(a, b);
+  if (!c || c.level === "none") continue;
+  detail[`${a}|${b}`] = {
+    a, b, level: c.level, vocab: c.vocab,
+    pairs: c.pairs.slice(0, 60).map((p: any) => ({ a: p.a, b: p.b, href: h(routeHref(p.a, p.b)),
+      how: p.how.map((x: any) => x.kind === "key" ? `${tr("shared key", "chave compartilhada")} ${x.name}` : `${tr("linkage", "vinculação")} ${x.name} (${x.verdict ?? tr("no verdict", "sem veredito")})`).join("; ") })),
+    more: Math.max(0, c.pairs.length - 60),
+    anyPair: h(routeHref(c.pairs[0]?.a ?? firstDs(a), c.pairs[0]?.b ?? firstDs(b))),
+  };
+}
+const cls = (c: any, self: boolean) => (self && (!c || c.level === "none") ? "self " : "") + (c?.level === "key" ? "rec" : c?.level === "link" ? "link" : c?.level === "aggregate" ? "agg" : "");
+const L = {
+  key: tr("shared record key", "chave de registro compartilhada"), link: tr("judged record linkage (viable or with caution)", "vinculação de registros avaliada (viável ou com cautela)"),
+  agg: tr("aggregate only: a shared classification or place", "só agregados: classificação ou lugar compartilhado"),
+};
+---
+<div class="sysmatrix" data-sysmatrix>
+  <div class="matrix-legend">
+    <span><i class="rec"></i>{L.key}</span><span><i class="link"></i>{L.link}</span><span><i class="agg"></i>{L.agg}</span>
+    <span class="faint">{tr("The number is the dataset pairs that join at record level. Click a cell for the pairs and their routes.", "O número é o de pares de bases que se ligam no nível de registro. Clique numa célula para ver os pares e suas rotas.")}</span>
+  </div>
+  <div class="matrix-wrap" style={compact ? "max-height:none" : undefined}>
+    <table class="matrix">
+      <thead><tr><th class="corner">{tr("System", "Sistema")}</th>{order.map((s) => <th class="v mono" title={sysName.get(s)}><a href={h(`/systems/${s}/`)} style="color:inherit">{s}</a></th>)}</tr></thead>
+      <tbody>
+        {order.map((a) => (
+          <tr>
+            <th><a href={h(`/systems/${a}/`)} class="mono" style="color:inherit">{a}</a> <span class="faint tiny">{(sysName.get(a) ?? "").slice(0, compact ? 0 : 34)}</span></th>
+            {order.map((b) => {
+              const c = cell(a, b);
+              const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+              const n = c ? recCount(c) : 0;
+              const lvl = c?.level ?? "none";
+              const tip = lvl === "none" ? `${a} × ${b}: ${tr("no declared connection", "nenhuma conexão declarada")}`
+                : `${a} × ${b}: ${lvl === "key" ? L.key : lvl === "link" ? L.link : L.agg}${n ? `; ${n} ${tr("record-level dataset pairs", "pares de bases no nível de registro")}` : ""}${c?.vocab.length ? `; ${tr("shared", "compartilham")}: ${c.vocab.join(", ")}` : ""}`;
+              return <td class={`c ${cls(c, a === b)}`} data-tip={tip}>{lvl !== "none" && <button type="button" data-cell={key} style="all:unset;display:block;width:100%;height:100%;line-height:1.6rem;cursor:pointer">{n || ""}</button>}</td>;
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <div class="sm-detail card" hidden style="margin-top:0.6rem"></div>
+  <script type="application/json" class="sm-data" set:html={JSON.stringify(detail)} />
+</div>
+<script>
+  const PT = document.documentElement.lang === "pt-BR";
+  for (const root of document.querySelectorAll<HTMLElement>("[data-sysmatrix]")) {
+    const data = JSON.parse(root.querySelector(".sm-data")!.textContent || "{}");
+    const panel = root.querySelector<HTMLElement>(".sm-detail")!;
+    const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    root.addEventListener("click", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>("[data-cell]");
+      if (!b) return;
+      const d = data[b.dataset.cell!];
+      if (!d) return;
+      let html = `<h3 style="margin:0 0 0.4rem">${esc(d.a)} × ${esc(d.b)}</h3>`;
+      if (d.pairs.length) {
+        html += `<table class="data"><thead><tr><th>${PT ? "De" : "From"}</th><th>${PT ? "Para" : "To"}</th><th>${PT ? "Por" : "Through"}</th><th></th></tr></thead><tbody>`;
+        for (const p of d.pairs) html += `<tr><td class="code">${esc(p.a)}</td><td class="code">${esc(p.b)}</td><td>${esc(p.how)}</td><td><a href="${p.href}">${PT ? "rota" : "route"}</a></td></tr>`;
+        html += "</tbody></table>";
+        if (d.more) html += `<p class="faint small">${PT ? `e mais ${d.more} pares` : `and ${d.more} more pairs`}</p>`;
+      }
+      if (d.vocab.length) html += `<p class="small" style="margin-top:0.5rem">${PT ? "Comparáveis em agregado por" : "Comparable as aggregates through"}: ${d.vocab.map(esc).join(", ")}. <a href="${d.anyPair}">${PT ? "Ver uma rota" : "See a route"}</a></p>`;
+      panel.innerHTML = html; panel.hidden = false; panel.scrollIntoView({ block: "nearest" });
+    });
+  }
+</script>

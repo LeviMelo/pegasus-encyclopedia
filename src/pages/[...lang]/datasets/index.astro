@@ -1,47 +1,167 @@
 ---
+// The faceted dataset finder (DESIGN.md §3, door "Find data"): facets for system, subject, unit, years, states and
+// record or aggregate, each with live counts; a sortable table with a fixed header; filter state in the URL; CSV.
 import { bothLangs } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
-import Ladder from "../../../components/Ladder.astro";
-import { datasets } from "../../../lib/data";
+import { datasets, systems, subjects, optional } from "../../../lib/data";
 import { i18n } from "../../../lib/i18n";
-const { tr, h, fmt, name, altName, years } = i18n(Astro.url);
+const { pt, tr, h, fmt, name, en } = i18n(Astro.url);
 const ds = datasets();
-const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const aggregateSubjects = new Set(subjects().filter((s) => s.kind === "aggregate").map((s) => s.subject));
+const rows = ds.map((d) => {
+  const e = optional<any>(`datasets/${d.code}.json`, null);
+  const subs: string[] = e?.connections?.subjects ?? [];
+  const ufs = d.ufs ?? 0;
+  return {
+    d, subs, unit: (e?.unit_of_analysis as string) || "",
+    states: ufs >= 27 ? "all" : ufs >= 2 ? "some" : ufs === 1 ? "one" : "none",
+    grain: subs.length === 0 ? "unknown" : subs.some((s) => aggregateSubjects.has(s)) && !subs.some((s) => !aggregateSubjects.has(s)) ? "aggregate" : "record",
+  };
+});
+const count = (f: (r: (typeof rows)[number]) => string[]) => { const m = new Map<string, number>(); for (const r of rows) for (const k of f(r)) m.set(k, (m.get(k) ?? 0) + 1); return m; };
+const sysCount = count((r) => [r.d.system]);
+const subCount = count((r) => r.subs);
+const unitCount = count((r) => (r.unit ? [r.unit] : []));
+const sysName = new Map(systems().map((s: any) => [s.code, name(s)]));
+const STATES: [string, string, string][] = [["all", "All 27 states", "Os 27 estados"], ["some", "Some states", "Alguns estados"], ["one", "One national file", "Um arquivo nacional"], ["none", "Not split by state", "Sem divisão por estado"]];
+const GRAIN: [string, string, string][] = [["record", "Individual records", "Registros individuais"], ["aggregate", "Aggregate tables", "Tabelas agregadas"], ["unknown", "Not stated", "Não declarado"]];
+const stCount = count((r) => [r.states]);
+const grCount = count((r) => [r.grain]);
+const yMin = Math.min(...ds.map((d) => d.year_min ?? 9999)), yMax = Math.max(...ds.map((d) => d.year_max ?? 0));
+const facet = (key: string, items: [string, string, number][], search = false) => ({ key, items, search });
+const facets = [
+  { id: "system", label: tr("System", "Sistema"), search: false, items: [...sysCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, `${k}`, n, sysName.get(k) ?? ""]) },
+  { id: "subject", label: tr("Observes (subject)", "Observa (sujeito)"), search: true, items: [...subCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, k, n, ""]) },
+  { id: "grain", label: tr("Record or aggregate", "Registro ou agregado"), search: false, items: GRAIN.filter(([k]) => grCount.get(k)).map(([k, en, p]) => [k, pt ? p : en, grCount.get(k)!, ""]) },
+  { id: "states", label: tr("States", "Estados"), search: false, items: STATES.filter(([k]) => stCount.get(k)).map(([k, en, p]) => [k, pt ? p : en, stCount.get(k)!, ""]) },
+  { id: "unit", label: tr("One row is about (unit)", "Uma linha é sobre (unidade)"), search: true, items: [...unitCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, k, n, ""]) },
+] as { id: string; label: string; search: boolean; items: [string, string, number, string][] }[];
 ---
-<Base title={tr("Datasets", "Bases")} nav="datasets">
-  <h1>{tr("Datasets", "Bases")}</h1>
-  <p class="lede">{ds.length} {tr("datasets. Each entry says what one row is, which years and states are covered, how the columns changed, what each column means and where that meaning comes from.", "bases. Cada entrada diz o que é uma linha, quais anos e estados são cobertos, como as colunas mudaram, o que cada coluna significa e de onde vem esse significado.")}</p>
-  <div class="filter-row" data-filter="ds">
-    <label class="visually-hidden" for="ds-q">{tr("Filter datasets", "Filtrar bases")}</label>
-    <input type="search" id="ds-q" placeholder={tr("Filter by code, name or what a row is", "Filtrar por código, nome ou o que é uma linha")} />
-    <span class="count"><span data-n>{ds.length}</span> {tr("of", "de")} {ds.length}</span>
+<Base title={tr("Find datasets", "Encontrar bases")} nav="datasets">
+  <div class="with-rail">
+    <aside class="rail facets" aria-label={tr("Filters", "Filtros")} data-pagefind-ignore>
+      <div class="facet">
+        <h3>{tr("Years", "Anos")}</h3>
+        <div class="range">
+          <input type="number" id="f-from" min={yMin} max={yMax} placeholder={String(yMin)} aria-label={tr("From year", "Do ano")} />–
+          <input type="number" id="f-to" min={yMin} max={yMax} placeholder={String(yMax)} aria-label={tr("To year", "Até o ano")} />
+        </div>
+        <p class="tiny faint" style="margin:0.25rem 0 0">{tr("Datasets with files in any year of the range", "Bases com arquivos em algum ano do intervalo")}</p>
+      </div>
+      {facets.map((f) => (
+        <details class="facet" open={f.id !== "unit"} data-facet={f.id}>
+          <summary>{f.label}</summary>
+          {f.search && <input type="search" placeholder={tr("Filter this list", "Filtrar esta lista")} data-facet-q aria-label={f.label} />}
+          <div class="opts">
+            {f.items.map(([v, label, n, sub]) => (
+              <label data-tip={sub || undefined}><input type="checkbox" value={v} /> <span class={f.id === "system" ? "mono" : ""} {...(f.id === "unit" ? en() : {})}>{label}</span><span class="n" data-count={v}>{n}</span></label>
+            ))}
+          </div>
+        </details>
+      ))}
+    </aside>
+    <div>
+      <div class="page-head"><h1>{tr("Find datasets", "Encontrar bases")}</h1>
+        <span class="faint small">{tr("Which datasets observe what, for which years, states and grain.", "Quais bases observam o quê, em quais anos, estados e granularidade.")}</span></div>
+      <div class="filter-row">
+        <input type="search" id="f-q" placeholder={tr("Filter by code, name or what one row is", "Filtrar por código, nome ou o que é uma linha")} aria-label={tr("Filter datasets", "Filtrar bases")} />
+        <span class="count" aria-live="polite"><b data-n>{ds.length}</b> {tr("of", "de")} {ds.length} {tr("datasets", "bases")}</span>
+        <button class="btn" type="button" id="f-clear">{tr("Clear filters", "Limpar filtros")}</button>
+        <span class="spacer"></span>
+        <button class="btn" type="button" data-csv="finder" data-name="datasets">{tr("Download CSV", "Baixar CSV")}</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data" id="finder">
+          <thead><tr>
+            <th data-sort>{tr("Dataset", "Base")}</th><th data-sort>{tr("Name", "Nome")}</th><th data-sort>{tr("One row is", "Uma linha é")}</th>
+            <th data-sort="num" class="num">{tr("From", "De")}</th><th data-sort="num" class="num">{tr("To", "Até")}</th><th data-sort="num" class="num">{tr("States", "Estados")}</th>
+            <th data-sort="num" class="num" data-tip={tr("Columns described of all columns", "Colunas descritas do total")}>{tr("Columns", "Colunas")}</th><th>{tr("Observes", "Observa")}</th>
+          </tr></thead>
+          <tbody>
+            {rows.sort((a, b) => a.d.code.localeCompare(b.d.code)).map((r) => (
+              <tr data-system={r.d.system} data-subject={r.subs.join("|")} data-unit={r.unit} data-states={r.states} data-grain={r.grain}
+                data-y0={r.d.year_min ?? ""} data-y1={r.d.year_max ?? ""}
+                data-text={fold(`${r.d.code} ${r.d.translated_name ?? ""} ${r.d.official_name ?? ""} ${r.d.what_one_row_is ?? ""}`)}>
+                <td class="code"><a href={h(`/datasets/${r.d.code}/`)}>{r.d.code}</a></td>
+                <td>{name(r.d)}</td>
+                <td class="desc" style="max-width:34rem" {...en()}>{r.d.what_one_row_is ?? <span class="faint">—</span>}</td>
+                <td class="num">{r.d.year_min ?? "—"}</td><td class="num">{r.d.year_max ?? "—"}</td>
+                <td class="num">{r.d.ufs || "—"}</td>
+                <td class="num" data-v={r.d.columns_total ?? 0}>{r.d.columns_total != null ? <>{fmt(r.d.columns_described)}<span class="faint">/{fmt(r.d.columns_total)}</span></> : "—"}</td>
+                <td class="small">{r.subs.slice(0, 4).join(", ")}{r.subs.length > 4 && <span class="faint"> +{r.subs.length - 4}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="note" id="f-empty" hidden style="margin:0.8rem">{tr("No dataset matches every filter. Remove one to widen the search.", "Nenhuma base atende a todos os filtros. Remova um para ampliar a busca.")}</p>
+      </div>
+    </div>
   </div>
-  <div class="table-wrap">
-    <table class="data" id="ds">
-      <thead><tr><th>{tr("Dataset", "Base")}</th><th>{tr("Name", "Nome")}</th><th>{tr("Years", "Anos")}</th><th class="num">{tr("Columns", "Colunas")}</th><th style="min-width:9rem">{tr("Sources of meaning", "Origens do significado")}</th></tr></thead>
-      <tbody>
-        {ds.map((d) => (
-          <tr data-text={fold(`${d.code} ${d.official_name ?? ""} ${d.translated_name ?? ""} ${d.what_one_row_is ?? ""}`)}>
-            <td class="col-name"><a href={h(`/datasets/${d.code}/`)}>{d.code}</a></td>
-            <td class="desc"><strong>{name(d)}</strong>{altName(d) && <span class="pt-name"> ({altName(d)})</span>}</td>
-            <td style="white-space:nowrap">{years(d.year_min, d.year_max)}</td>
-            <td class="num">{fmt(d.columns_total ?? 0)}</td>
-            <td>{Object.keys(d.sources).length ? <Ladder sources={d.sources} legend={false} /> : <span class="faint">—</span>}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-  <script is:inline>
-    (function () {
-      var q = document.getElementById("ds-q"), n = document.querySelector('[data-filter="ds"] [data-n]');
-      var rows = Array.prototype.slice.call(document.getElementById("ds").tBodies[0].rows);
-      q.addEventListener("input", function () {
-        var w = q.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/\s+/).filter(Boolean), k = 0;
-        rows.forEach(function (r) { var ok = w.every(function (x) { return r.dataset.text.indexOf(x) >= 0; }); r.hidden = !ok; if (ok) k++; });
-        n.textContent = k;
-      });
-    })();
-  </script>
 </Base>
+<script>
+  const table = document.getElementById("finder") as HTMLTableElement;
+  const rows = [...table.tBodies[0].rows];
+  const q = document.getElementById("f-q") as HTMLInputElement, from = document.getElementById("f-from") as HTMLInputElement, to = document.getElementById("f-to") as HTMLInputElement;
+  const facets = [...document.querySelectorAll<HTMLElement>("[data-facet]")];
+  const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const multi = new Set(["subject"]);
+  const chosen = () => Object.fromEntries(facets.map((f) => [f.dataset.facet!, [...f.querySelectorAll<HTMLInputElement>("input[type=checkbox]:checked")].map((i) => i.value)]));
+  const match = (r: HTMLTableRowElement, sel: Record<string, string[]>, skip?: string) => {
+    const words = fold(q.value).split(/\s+/).filter(Boolean);
+    if (!words.every((w) => r.dataset.text!.includes(w))) return false;
+    const y0 = Number(r.dataset.y0 || 0), y1 = Number(r.dataset.y1 || 0), a = Number(from.value || 0), b = Number(to.value || 9999);
+    if ((from.value || to.value) && (!y0 || y1 < a || y0 > b)) return false;
+    for (const [k, vals] of Object.entries(sel)) {
+      if (k === skip || !vals.length) continue;
+      const have = multi.has(k) ? (r.dataset[k] || "").split("|") : [r.dataset[k] || ""];
+      if (!vals.some((v) => have.includes(v))) return false;
+    }
+    return true;
+  };
+  function run(push = true) {
+    const sel = chosen();
+    let n = 0;
+    for (const r of rows) { const ok = match(r, sel); r.hidden = !ok; if (ok) n++; }
+    document.querySelector("[data-n]")!.textContent = String(n);
+    (document.getElementById("f-empty") as HTMLElement).hidden = n > 0;
+    // counts: how many rows each option would show, given the other filters
+    for (const f of facets) {
+      const k = f.dataset.facet!;
+      const base = rows.filter((r) => match(r, sel, k));
+      for (const lab of f.querySelectorAll<HTMLLabelElement>("label")) {
+        const v = (lab.querySelector("input") as HTMLInputElement).value;
+        const c = base.filter((r) => (multi.has(k) ? (r.dataset[k] || "").split("|") : [r.dataset[k] || ""]).includes(v)).length;
+        lab.querySelector("[data-count]")!.textContent = String(c);
+        lab.classList.toggle("zero", c === 0);
+      }
+    }
+    if (push) {
+      const p = new URLSearchParams();
+      if (q.value) p.set("q", q.value);
+      if (from.value) p.set("from", from.value);
+      if (to.value) p.set("to", to.value);
+      for (const [k, vals] of Object.entries(sel)) for (const v of vals) p.append(k, v);
+      history.replaceState(null, "", p.toString() ? `?${p}` : location.pathname);
+    }
+  }
+  // the address carries the filters: read them first
+  const p = new URLSearchParams(location.search);
+  q.value = p.get("q") ?? ""; from.value = p.get("from") ?? ""; to.value = p.get("to") ?? "";
+  for (const f of facets) for (const i of f.querySelectorAll<HTMLInputElement>("input[type=checkbox]")) if (p.getAll(f.dataset.facet!).includes(i.value)) { i.checked = true; (f as HTMLDetailsElement).open = true; }
+  [q, from, to].forEach((el) => el.addEventListener("input", () => run()));
+  for (const f of facets) {
+    f.addEventListener("change", () => run());
+    f.querySelector<HTMLInputElement>("[data-facet-q]")?.addEventListener("input", (e) => {
+      const w = fold((e.target as HTMLInputElement).value);
+      for (const lab of f.querySelectorAll<HTMLLabelElement>("label")) lab.hidden = !!w && !fold(lab.textContent || "").includes(w);
+    });
+  }
+  document.getElementById("f-clear")!.addEventListener("click", () => {
+    q.value = from.value = to.value = "";
+    for (const i of document.querySelectorAll<HTMLInputElement>("[data-facet] input[type=checkbox]")) i.checked = false;
+    run();
+  });
+  run(false);
+</script>
