@@ -12,7 +12,8 @@ const vb = bands.find((b) => b.band === "viable"), cb = bands.find((b) => b.band
 const runs: any[] = l.runs ?? [];
 const stale = runs.length > 0 && runs.every((r: any) => !r.current);
 const nowCurrent = runs.filter((r: any) => r.current).length;
-const role = (r: string) => r.replace(".", " ").replace(/_/g, " ");
+// a role, or a range of two roles (a date compared against an interval: [start, end])
+const role = (r: any): string => (Array.isArray(r) ? `${role(r[0])} … ${role(r[r.length - 1])}` : String(r ?? "").replace(".", " ").replace(/_/g, " "));
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${v}%`);
 const RANK: Record<string, number> = { viable: 4, "use with caution": 3, stratified: 2, "not viable": 1 };
 const rank = (v: string | null) => (v ? RANK[v] ?? (v.startsWith("stratified") ? 2 : 0) : 0);
