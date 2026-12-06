@@ -9,10 +9,12 @@ import Term from "../../../components/Term.astro";
 import Shows from "../../../components/Shows.astro";
 import { datasets, systems, subjects, optional } from "../../../lib/data";
 import { i18n } from "../../../lib/i18n";
-import { vocabHeader } from "../../../lib/codelabels";
+import { vocabHeader, icdCategories } from "../../../lib/codelabels";
 const { pt, tr, h, fmt, name, en } = i18n(Astro.url);
 const ds = datasets();
 const icdCols: any[] = vocabHeader("icd10")?.columns ?? [];
+// ICD-10 categories (not groups), carried in the page so a typed disease is recognised at once
+const icdCats = icdCategories().filter((c) => c[2] === "category").map(([code, label]) => [code, label]);
 const icdSet = new Set(icdCols.map((c) => c[0]));
 const icdN = icdCols.reduce((m: Map<string, number>, c) => m.set(c[0], (m.get(c[0]) ?? 0) + 1), new Map<string, number>());
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -90,6 +92,7 @@ const facets = [
             <label class="small" style="display:block;margin-top:0.3rem"><input type="checkbox" id="f-icd" checked /> {tr("Include them in the list (marked ICD-10, after the datasets named for it)", "Incluí-las na lista (marcadas CID-10, depois das bases com o nome)")}</label></p>
           <p id="f-codes-gen" style="margin:0">{tr("A disease or cause is also recorded as a code in other datasets: death certificates, hospital admissions and outpatient care write diagnoses and causes in ICD-10 columns, whatever the dataset's name.", "Uma doença ou causa também é registrada como código em outras bases: declarações de óbito, internações e atendimento ambulatorial escrevem diagnósticos e causas em colunas de CID-10, seja qual for o nome da base.")} <a id="f-codes-a" href={h("/codes/")}>{tr("Find the codes for", "Encontrar os códigos de")} “<span></span>”</a></p>
         </div>
+        <script type="application/json" id="icd-cats" set:html={JSON.stringify(icdCats)} />
         <table class="data stack-sm" id="finder">
           <thead><tr>
             <th data-sort>{tr("Dataset", "Base")}</th><th data-sort>{tr("Name", "Nome")}</th><th data-sort>{tr("One row is", "Uma linha é")}</th>
@@ -130,18 +133,21 @@ const facets = [
   const chosen = () => Object.fromEntries(facets.map((f) => [f.dataset.facet!, [...f.querySelectorAll<HTMLInputElement>("input[type=checkbox]:checked")].map((i) => i.value)]));
   // ICD-10 categories whose label holds every word typed, from the search index (loaded once)
   const CODES = (document.getElementById("f-codes-a") as HTMLAnchorElement).href.split("?")[0];
-  let icd: any[] | null = null;
-  fetch(`${import.meta.env.BASE_URL.replace(/\/$/, "")}/omni.json`).then((r) => r.json()).then((d: any[]) => { icd = d.filter((x) => x[0] === "i").map((x) => [fold(String(x[2])), x[1], x[2]]); if (q.value) run(false); });
-  const icdHits = (qq: string) => { const w = fold(qq).split(/\s+/).filter(Boolean); return icd && w.length ? icd.filter((x) => w.every((t) => x[0].includes(t))) : []; };
+  const icd: any[] = JSON.parse(document.getElementById("icd-cats")!.textContent || "[]").map((x: any) => [fold(String(x[1])), x[0], x[1]]);
+  const icdHits = (qq: string) => { const w = fold(qq).split(/\s+/).filter(Boolean); return w.length ? icd.filter((x) => w.every((t) => x[0].includes(t))) : []; };
   const icdBox = document.getElementById("f-icd") as HTMLInputElement;
-  const icdOn = () => icdBox.checked && icdHits(q.value.trim()).length > 0;
+  // a year typed among the words ("dengue 2020") is a year, not text: it narrows the years when the boxes are empty
+  const isYear = (w: string) => /^(19|20)\d\d$/.test(w);
+  const textOf = () => q.value.trim().split(/\s+/).filter((w) => w && !isYear(w)).join(" ");
+  const typedYear = () => Number(q.value.trim().split(/\s+/).find(isYear) || 0);
+  const icdOn = () => icdBox.checked && icdHits(textOf()).length > 0;
   icdBox.addEventListener("change", () => run());
   const match = (r: HTMLTableRowElement, sel: Record<string, string[]>, skip?: string) => {
-    const words = fold(q.value).split(/\s+/).filter(Boolean);
+    const words = fold(textOf()).split(/\s+/).filter(Boolean);
     const byIcd = icdOn() && r.dataset.icd === "1";
     if (!words.every((w) => r.dataset.text!.includes(w)) && !byIcd) return false;
-    const y0 = Number(r.dataset.y0 || 0), y1 = Number(r.dataset.y1 || 0), a = Number(from.value || 0), b = Number(to.value || 9999);
-    if ((from.value || to.value) && (!y0 || y1 < a || y0 > b)) return false;
+    const y0 = Number(r.dataset.y0 || 0), y1 = Number(r.dataset.y1 || 0), a = Number(from.value || typedYear() || 0), b = Number(to.value || typedYear() || 9999);
+    if ((from.value || to.value || typedYear()) && (!y0 || y1 < a || y0 > b)) return false;
     for (const [k, vals] of Object.entries(sel)) {
       if (k === skip || !vals.length) continue;
       const have = multi.has(k) ? (r.dataset[k] || "").split("|") : [r.dataset[k] || ""];
@@ -155,7 +161,7 @@ const facets = [
     for (const r of rows) { const ok = match(r, sel); r.hidden = !ok; if (ok) n++; }
     document.querySelector("[data-n]")!.textContent = String(n);
     (document.getElementById("f-empty") as HTMLElement).hidden = n > 0;
-    const fc = document.getElementById("f-codes") as HTMLElement, fca = document.getElementById("f-codes-a") as HTMLAnchorElement, qq = q.value.trim();
+    const fc = document.getElementById("f-codes") as HTMLElement, fca = document.getElementById("f-codes-a") as HTMLAnchorElement, qq = textOf();
     fc.hidden = qq.length < 3 || /^[A-Z]{2,}(\.|$)/.test(qq);
     if (!fc.hidden) {
       fca.querySelector("span")!.textContent = qq; fca.href = fca.href.split("?")[0] + "?q=" + encodeURIComponent(qq);
@@ -167,7 +173,7 @@ const facets = [
         fc.querySelector("[data-codes]")!.innerHTML = hits.slice(0, 8).map((x) => `<a class="mono" href="${CODES}?q=${encodeURIComponent(x[1])}" title="${String(x[2]).replace(/"/g, "&quot;")}">${x[1]}</a>`).join(", ") + (hits.length > 8 ? "…" : "");
       }
     }
-    for (const r of rows) r.classList.toggle("via-icd", !r.hidden && r.dataset.icd === "1" && !fold(q.value).split(/\s+/).filter(Boolean).every((w) => r.dataset.text!.includes(w)));
+    for (const r of rows) r.classList.toggle("via-icd", !r.hidden && r.dataset.icd === "1" && !fold(textOf()).split(/\s+/).filter(Boolean).every((w) => r.dataset.text!.includes(w)));
     // the datasets found only by the code follow those named for the words, those with the most ICD-10 columns first
     if (rows.some((r) => r.classList.contains("via-icd"))) { const tb = table.tBodies[0]; tb.append(...rows.filter((r) => !r.classList.contains("via-icd")), ...rows.filter((r) => r.classList.contains("via-icd")).sort((a, b) => Number(b.dataset.icdn) - Number(a.dataset.icdn))); }
     // counts: how many rows each option would show, given the other filters

@@ -16,50 +16,8 @@ const id = size === "head" ? "omni-h" : "omni-b";
   <div class="omni-list" id={`${id}-list`} role="listbox"></div>
 </form>
 <script>
-  type Row = [string, string, string, string, string | number];
-  const PT = document.documentElement.lang === "pt-BR";
-  const KIND: Record<string, [string, string]> = {
-    code: ["Code", "Código"], t: ["Topic", "Tema"], d: ["Dataset", "Base"], s: ["System", "Sistema"], c: ["Column", "Coluna"], u: ["Subject", "Entidade"],
-    v: ["Vocabulary", "Vocabulário"], l: ["Linkage", "Vinculação"], i: ["ICD-10", "CID-10"], text: ["Full text", "Texto"],
-  };
-  const ORDER: Record<string, number> = { t: -1, d: 0, s: 1, c: 2, i: 3, u: 4, v: 5, l: 6 };
-  const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  let rows: (Row & { f?: string })[] | null = null;
-  let loading: Promise<void> | null = null;
-  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-
-  function load(rootPath: string) {
-    loading ??= fetch(`${rootPath}/omni.json`).then((r) => r.json()).then((d: Row[]) => {
-      rows = d.map((r) => Object.assign(r, { f: fold(`${r[1]} ${r[2]} ${r[0] === "d" || r[0] === "s" || r[0] === "t" ? `${r[4]} ${(r as any)[5] ?? ""}` : ""}`) }));
-    });
-    return loading;
-  }
-
+  import { KIND, PT, esc, load, rank, loaded, labelOf, keyOf } from "../lib/omnirank";
   let topScore = 0;
-  function rank(q: string) {
-    const qf = fold(q.trim()), qk = qf.replace(/[.\s-]/g, "");
-    if (!qf || !rows) return [];
-    const words = qf.split(/\s+/).filter(Boolean);
-    const out: { r: Row; s: number }[] = [];
-    for (const r of rows) {
-      const key = fold(r[0] === "t" && PT ? String(r[4]) : r[1]), keyk = key.replace(/[.\s-]/g, "");
-      let s = -1;
-      // a dataset, system or topic is also found by its name: a name equal to the words outranks a column of that name
-      const names = r[0] === "d" || r[0] === "s" || r[0] === "t" ? [fold(String(r[2] ?? "")), fold(String(r[4] ?? ""))].filter(Boolean) : [];
-      if (key === qf || keyk === qk) s = r[0] === "c" || r[0] === "u" ? 85 : 100;
-      else if (names.some((n) => n === qf)) s = 96;
-      else if (names.some((n) => n.startsWith(qf + " ") || n.startsWith(qf + ","))) s = 80;
-      else if (key.startsWith(qf) || (qk.length > 1 && keyk.startsWith(qk))) s = 70 - Math.min(20, key.length - qf.length);
-      else if (words.every((w) => (r as any).f.includes(w))) s = 30 + (words.some((w) => new RegExp(`\\b${w.replace(/[^a-z0-9]/g, "")}`).test((r as any).f)) ? 10 : 0);
-      if (s < 0) continue;
-      if (r[0] === "c" || r[0] === "u" || r[0] === "v") s += Math.min(8, Math.log2(1 + Number(r[4] || 0)));
-      if (r[0] === "i" && r[4] === 1) s -= 2;
-      out.push({ r, s: s - ORDER[r[0]] * 0.5 });
-    }
-    out.sort((a, b) => b.s - a.s);
-    topScore = out[0]?.s ?? 0;
-    return out.slice(0, 9).map((x) => x.r);
-  }
 
   for (const form of document.querySelectorAll<HTMLFormElement>("form[data-omni]")) {
     const input = form.querySelector("input")!, list = form.querySelector<HTMLDivElement>(".omni-list")!;
@@ -69,20 +27,22 @@ const id = size === "head" ? "omni-h" : "omni-b";
     const render = () => {
       const q = input.value.trim();
       if (!q) { list.classList.remove("on"); list.innerHTML = ""; return; }
-      const hits = rank(q);
+      const ranked = rank(q), hits = ranked.hits; topScore = ranked.top;
       const looksCode = /\d/.test(q) && q.length >= 2 && !/\s/.test(q);
       let html = "";
       if (looksCode) html += `<a href="${base}/codes/?q=${encodeURIComponent(q)}"><span class="k">${KIND.code[PT ? 1 : 0]}</span><span class="t"><b>${esc(q)}</b><span>${PT ? "o que significa em cada vocabulário" : "what it means in every vocabulary"}</span></span></a>`;
       for (const r of hits) {
-        const label = r[0] === "t" ? (PT ? (r as any)[5] : r[2]) : r[0] === "d" || r[0] === "s" ? (PT ? (r[4] as string) || r[2] : r[2] || (r[4] as string)) : r[2];
-        const keyText = r[0] === "t" && PT ? String(r[4]) : r[1];
+        const label = labelOf(r), keyText = keyOf(r);
         html += `<a href="${base}${r[3]}"><span class="k">${KIND[r[0]][PT ? 1 : 0]}</span><span class="t"><b>${esc(keyText)}</b><span>${esc(String(label).slice(0, 110))}</span></span></a>`;
       }
+      // plain words (a disease, a theme, perhaps a year): the datasets that record them, by name or by ICD-10 code
+      const yr = q.split(/\s+/).find((w) => /^(19|20)\d\d$/.test(w)), words = q.split(/\s+/).filter((w) => w && w !== yr).join(" ");
+      if (!looksCode || yr) if (words) html += `<a class="ds-a" href="${base}/datasets/?q=${encodeURIComponent(words)}${yr ? `&from=${yr}&to=${yr}` : ""}"><span class="k">${KIND.d[PT ? 1 : 0]}</span><span class="t">${PT ? "Bases que registram" : "Datasets that record"} “${esc(words)}”${yr ? (PT ? ` em ${yr}` : ` in ${yr}`) : ""}</span></a>`;
       html += `<a class="more-a" href="${base}/search/?q=${encodeURIComponent(q)}"><span class="k">${KIND.text[PT ? 1 : 0]}</span><span class="t">${PT ? "Buscar" : "Search all pages for"} “${esc(q)}”</span></a>`;
       list.innerHTML = html; list.classList.add("on"); sel = -1;
     };
     input.addEventListener("focus", () => { load(rootPath).then(render); });
-    input.addEventListener("input", () => { if (rows) render(); else load(rootPath).then(render); });
+    input.addEventListener("input", () => { if (loaded()) render(); else load(rootPath).then(render); });
     input.addEventListener("keydown", (e) => {
       const it = items();
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -92,8 +52,9 @@ const id = size === "head" ? "omni-h" : "omni-b";
       } else if (e.key === "Enter") {
         // Enter opens the highlighted suggestion; with none highlighted, the first one only when it is an exact
         // match (a code, a dataset's name or code), else every result for the words
-        const exact = /\d/.test(input.value) || topScore >= 95;
-        const target = sel >= 0 ? it[sel] : exact ? it[0] : list.querySelector<HTMLAnchorElement>("a.more-a");
+        const exact = (/\d/.test(input.value) && !/\s/.test(input.value.trim())) || topScore >= 95;
+        const yearTyped = /(^|\s)(19|20)\d\d(\s|$)/.test(input.value) && /[a-z]/i.test(input.value);
+        const target = sel >= 0 ? it[sel] : yearTyped ? list.querySelector<HTMLAnchorElement>("a.ds-a") : exact ? it[0] : list.querySelector<HTMLAnchorElement>("a.more-a");
         if (target) { e.preventDefault(); location.href = target.href; }
       } else if (e.key === "Escape") { list.classList.remove("on"); }
     });

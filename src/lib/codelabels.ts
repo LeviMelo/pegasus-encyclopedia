@@ -27,3 +27,9 @@ export function codeRows(code: string, slug: string): any[] {
 
 /** a vocabulary's own header (label, the columns that carry it…) */
 export const vocabHeader = (slug: string) => { const v = read(`v/${slug}.json`); return v ? { ...v, rows: undefined } : null; };
+
+/** ICD-10's categories and groups [code, label, level], from the code lookup's tree (empty when absent) */
+export function icdCategories(): [string, string, string][] {
+  const t = read("tree/ICD10.json");
+  return t ? Object.entries<any>(t).filter(([, [, level]]) => level === "category" || level === "group").map(([code, [label, level]]) => [code, label, level]) : [];
+}

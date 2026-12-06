@@ -52,6 +52,8 @@ const valAll = Object.entries<any>(d.validity ?? {}).filter(([, r]) => r.length)
 const vMin = valAll.length ? Math.min(...valAll.map(([, r]) => r[0][0])) : null;
 const valEx = valAll.find(([, r]) => r[0][0] > (vMin ?? 0)) ?? null;
 const inTopics = topicsOf(d);
+// the topic of its own system, and the topics it is listed under because some of its columns are about them
+const ownTopics = inTopics.filter((t) => t.systems.includes(d.system)), alsoTopics = inTopics.filter((t) => !t.systems.includes(d.system));
 const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${tr("Pegasus Encyclopedia", "Enciclopédia Pegasus")}${tag ? `, ${tr("edition", "edição")} ${tag}` : ""}. ${(Astro.site?.origin ?? "") + h(`/datasets/${d.code}/`)}`;
 ---
 <Base title={`${title} (${d.code})`} description={d.what_it_is ?? undefined} index kind={tr("Dataset", "Base")} nav="datasets" crumb={d.code} trail={[[`${d.system}: ${sys ? name(sys) : d.system}`, `/systems/${d.system}/`]]}>
@@ -89,7 +91,7 @@ const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${t
         {d.confidence && <div><dt data-tip={tr("How sure the map's authors are of this entry's description: high means checked against the publisher's documents; low means partly inferred.", "Quão seguros os autores do mapa estão da descrição desta entrada: alta significa conferida com os documentos do publicador; baixa significa parcialmente inferida.")}><Term k="confidence">{tr("Confidence in this entry", "Confiança nesta entrada")}</Term></dt><dd >{CONF[d.confidence] ? tr(d.confidence, CONF[d.confidence]) : <span {...en()}>{d.confidence}</span>}</dd></div>}
         {d.status && d.status !== "active" && <div><dt>{tr("Status", "Situação")}</dt><dd>{STATUS[d.status] ? tr(d.status, STATUS[d.status]) : <span {...en()}>{d.status}</span>}</dd></div>}
       </dl>
-      {inTopics.length > 0 && <p class="small" style="margin:0.1rem 0 0.4rem">{tr("Topics", "Temas")}: {inTopics.map((t, i) => <>{i > 0 && ", "}<a href={h(`/topics/${t.slug}/`)}>{pt ? t.pt : t.en}</a></>)}</p>}
+      {inTopics.length > 0 && <p class="small" style="margin:0.1rem 0 0.4rem">{ownTopics.length > 0 && <>{tr("Topic", "Tema")}: {ownTopics.map((t, i) => <>{i > 0 && ", "}<a href={h(`/topics/${t.slug}/`)}>{pt ? t.pt : t.en}</a></>)}</>}{ownTopics.length > 0 && alsoTopics.length > 0 && ". "}{alsoTopics.length > 0 && <>{tr("Also has columns about", "Também tem colunas sobre")}: {alsoTopics.map((t, i) => <>{i > 0 && ", "}<a href={h(`/topics/${t.slug}/`)}>{(pt ? t.pt : t.en).toLowerCase()}</a></>)}</>}</p>}
       {(d.join_keys.length > 0 || personal.length > 0) && (
         <div class="chips" style="margin:0.2rem 0 0.4rem">
           {d.join_keys.map((k: any) => <a class="chip rec" href={h(`/connect/#key-${k.name}`)} data-tip={`${tr("Shared identifier: records of other datasets that carry", "Identificador compartilhado: registros de outras bases que trazem")} ${k.name} ${tr("can be joined to this one through its column", "podem ser ligados a esta pela coluna")} ${k.column}`}>{k.name} <span class="mono faint">{k.column}</span></a>)}

@@ -10,7 +10,21 @@ const T = { placeholder: tr("Search datasets, columns, systems", "Buscar bases, 
 <Base title={tr("Search", "Busca")} nav="search">
   <div class="page-head"><h1>{tr("Search", "Busca")}</h1></div>
   <Shows>{tr("Search the full text of every page: datasets, columns, systems, subjects, linkages and the guide. Portuguese and English words both match, with or without accents. To look up a code, use Find a code.", "Busque no texto completo de todas as páginas: bases, colunas, sistemas, entidades, vinculações e o guia. Palavras em português e em inglês correspondem, com ou sem acentos. Para consultar um código, use Buscar um código.")}</Shows>
+  <section id="best" hidden aria-labelledby="best-h"><h2 id="best-h" class="small-h">{tr("Best matches", "Melhores correspondências")}</h2><ul class="best-list"></ul>
+    <h2 class="small-h">{tr("Every page that mentions it", "Todas as páginas que mencionam")}</h2></section>
   <div id="search"></div>
+  <script>
+    // the same ranking as the search box (datasets, topics, codes and columns by name), above the full-text results
+    import { KIND, PT, esc, load, rank, labelOf, keyOf } from "../../lib/omnirank";
+    const root = import.meta.env.BASE_URL.replace(/\/$/, ""), base = root + (PT ? "/pt" : "");
+    const q = new URLSearchParams(location.search).get("q");
+    if (q) load(root).then(() => {
+      const { hits } = rank(q, 6), box = document.getElementById("best")!;
+      if (!hits.length) return;
+      box.querySelector("ul")!.innerHTML = hits.map((r) => `<li><span class="k">${KIND[r[0]][PT ? 1 : 0]}</span> <a href="${base}${r[3]}"><b>${esc(keyOf(r))}</b></a> <span class="muted">${esc(String(labelOf(r)).slice(0, 120))}</span></li>`).join("");
+      box.hidden = false;
+    });
+  </script>
   <noscript><p class="note">{tr("Search needs JavaScript. Browse", "A busca precisa de JavaScript. Explore as")} <a href={h("/datasets/")}>{tr("datasets", "bases")}</a> {tr("or", "ou as")} <a href={h("/variables/")}>{tr("columns", "colunas")}</a> {tr("instead.", "no lugar dela.")}</p></noscript>
   <link href={`${root}/pagefind/pagefind-ui.css`} rel="stylesheet" />
   <script is:inline src={`${root}/pagefind/pagefind-ui.js`}></script>
@@ -30,6 +44,10 @@ const T = { placeholder: tr("Search datasets, columns, systems", "Buscar bases, 
     #search { --pagefind-ui-scale: 0.9; --pagefind-ui-primary: var(--link); --pagefind-ui-text: var(--ink); --pagefind-ui-background: var(--surface);
       --pagefind-ui-border: var(--rule-strong); --pagefind-ui-tag: var(--sunk); --pagefind-ui-border-radius: 6px; --pagefind-ui-font: var(--sans); max-width: 52rem; }
     #search .pagefind-ui__result-title { font-family: var(--serif); }
+    .small-h { font-size: 0.95rem; margin: 1rem 0 0.4rem; }
+    .best-list { list-style: none; padding: 0; margin: 0 0 0.5rem; max-width: 52rem; }
+    .best-list li { padding: 0.3rem 0; border-bottom: 1px solid var(--rule); font-size: 0.92rem; }
+    .best-list .k { display: inline-block; min-width: 5.5rem; font-size: 0.75rem; color: var(--ink-3); }
     #search mark { background: color-mix(in srgb, var(--star) 30%, transparent); color: inherit; }
   </style>
 </Base>

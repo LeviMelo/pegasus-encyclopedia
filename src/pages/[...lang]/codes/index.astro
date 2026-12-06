@@ -67,7 +67,11 @@ const CHUNK = c.chunk ?? 256;
             order.forEach(function (vi, n) { prio[vi] = n; });
             var opts = listing.map(function (v, i) { return [i, v]; }).filter(function (x) { return x[1][2] !== "column" && x[1][5] > 0; })
               .sort(function (a, b) { return (a[1][2] === "canonical" ? 0 : 1) - (b[1][2] === "canonical" ? 0 : 1) || String(a[1][3] || "").localeCompare(String(b[1][3] || "")) || a[1][1].localeCompare(b[1][1]); });
-            vs.insertAdjacentHTML("beforeend", opts.map(function (x) { var v = x[1]; return '<option value="' + esc(v[0]) + '">' + esc((v[3] ? v[3] + ": " : "") + v[1]) + "</option>"; }).join(""));
+            // grouped: the standard classifications first, then each system's own tables under the system's name
+            var groups = [], gi = {};
+            opts.forEach(function (x) { var v = x[1], g = v[2] === "canonical" ? T("Standard classifications", "Classificações padrão") : (v[3] ? T(v[3] + "'s own tables", "Tabelas próprias do " + v[3]) : T("Other tables", "Outras tabelas"));
+              if (!(g in gi)) { gi[g] = groups.length; groups.push([g, []]); } groups[gi[g]][1].push(v); });
+            vs.insertAdjacentHTML("beforeend", groups.map(function (g) { return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (v) { return '<option value="' + esc(v[0]) + '">' + esc(v[1]) + "</option>"; }).join("") + "</optgroup>"; }).join(""));
             var p = new URLSearchParams(location.search);
             if (p.get("q")) q.value = p.get("q");
             if (p.get("y")) y.value = p.get("y");
