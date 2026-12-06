@@ -4,6 +4,12 @@ Written 2026-12-06 by the session that conceived it, with full creative and arch
 author (Levi de Melo Amorim). This is the founding design; change it when the site teaches us otherwise, and say so
 here.
 
+**Revision 2 (2026-12-06, after the UI review in `review/2026-12-06/CRITIQUE.md`).** The first build was an editorial
+site with decorative graphs. The author judged it a generic blog with a graph showing nothing of value, and an
+independent review agreed. §1's last paragraph, §3, §4, §5 and §8 are rewritten, and §9 and §10 are new. The governing
+rule now is: **an instrument, not a magazine.** Every visual answers a question a reader can act on; density,
+filtering and comparison beat atmosphere.
+
 ## 1. The idea
 
 Brazilian public health data is published as silos: an information system, a folder, a file per state and year. A
@@ -26,9 +32,11 @@ So the encyclopedia is **an atlas of what the data observes and how it connects*
 - **Each build is a dated, citable edition**, pinned to the pegasus_data commit that produced its map, with a page
   saying what changed since the previous edition.
 
-The name: Pegasus (PEGAr dados do SUS) is also a constellation. The home page is a night sky — systems as
-constellations, datasets as stars, the entities they observe as the bright hubs that tie the sky together — and
-that is not decoration: it is the real connection graph, and clicking any star opens its entry.
+The model to beat is the working reference tool: IPUMS's variable × sample availability matrix, faceted catalogues
+(ICPSR, the UK Data Service), concept lookup (OHDSI Athena), and schema-and-lineage documentation (dbt docs, DataHub).
+The encyclopedia has what none of them has (provenance per meaning, judged linkages, the record-level versus
+aggregate distinction) and must present it with their density. *(Revision 2 removed the night-sky home page: a force
+layout whose positions encoded nothing.)*
 
 ## 2. Readers and the questions the site must answer
 
@@ -44,9 +52,43 @@ that is not decoration: it is the real connection graph, and clicking any star o
 
 ## 3. Information architecture
 
+**Four doors, not eleven tabs** (revision 2). The header is one row: name · omnibox · **Find data** · **Look up** ·
+**Connect** · **Reference** · PT · theme. About and Editions go in the footer.
+
+| Door | Task | Pages |
+|---|---|---|
+| Find data | Which datasets observe X, for which years, states and grain? | faceted dataset finder (the default view), subjects, systems |
+| Look up | What does this code, column or dataset mean? | omnibox results, codes, variables |
+| Connect | Can I join A to B, and how well? | join matrix, connection matrix, routes, linkages |
+| Reference | Background | vocabularies, context, guide |
+
+**Home is a launchpad:**
+- a large omnibox that recognises a code (I21.0, 0303010037), a column name in any case, a dataset code, a subject
+  or a disease word, and says what kind of thing each hit is;
+- three task cards with live mini-forms (subject → datasets; code/column → meaning; A + B → route);
+- the system-level connection matrix (§3.1);
+- the provenance bar.
+
+### 3.1 The connection views (replace the sky and the ego-stars)
+
+- **Join matrix: identifiers × datasets.** This is the central technical view.
+  - Rows are the record-level keys (AIH, CNES, CNS, CPF, CNPJ, APAC, DN/DO numbers…) and the place keys
+    (municipality of residence and of occurrence).
+  - Columns are datasets, grouped by system and collapsible to systems.
+  - A cell shows the column name, its grain (one or many rows per key) and an as-of mark. Its colour is the kind:
+    record key, place, personal identifier (flagged).
+  - Reading across a row answers "what can I join to a hospital?"; reading down a column answers "what can this
+    dataset be joined by?".
+- **Connection matrix: systems × systems**, expandable to datasets.
+  - Each cell takes the colour of its strongest connection: shared record key (solid teal), judged linkage (teal
+    shaded by its best verdict), aggregate only (amber), none (empty).
+  - Clicking a cell opens the route for that pair.
+- **Availability grid**, IPUMS-style: subjects or column names × datasets, or × years inside one dataset. Each cell
+  shows presence and evidence rung. This is the study-design view on subject and variable pages.
+- **Linkage viability:** a state × year heatmap of run verdicts per linkage, each cell drilling into its run. The
+  scatter is secondary, with the y-axis fitted to the data.
+
 ```text
-/                         the sky (connection graph) + search + four doors:
-                          systems · subjects · find a code · connect two datasets
 /systems/<SYS>/           what the system is, its authority, its datasets on a timeline
 /datasets/<CODE>/         the entry (see §4)
 /variables/<NAME>/        one column name across every dataset that carries it, its meanings, valid years
@@ -72,28 +114,41 @@ linkage joins *records*; a route through a shared vocabulary or place (CBO, muni
 finder colours and labels every hop by which of the two it allows, and a whole route is record-level only if every
 hop is.
 
-## 4. The dataset entry
+## 4. The dataset entry (revision 2 order)
 
-1. **Header:** official Portuguese name, English name, system, years, states, status, confidence; the one-sentence
-   "one row is".
-2. **Coverage strip:** heatmap of year × state (file present / missing / failed to open), with schema generations
-   marked along the year axis.
-3. **Column lifetimes:** each column as a bar across the years it exists (a Gantt of the layout), so a change in the
-   reader's period is visible at a glance.
-4. **Columns table:** name, meaning, provenance badge, code system (linked to its vocabulary page), subject role
-   (linked to its subject page), personal-identifier flag. Filterable.
-5. **Connections:** a small ego-graph plus the list: keys shared (with grain), vocabularies used, links judged,
-   crosswalks reachable.
-6. **Biases and pitfalls**, each with its source.
-7. **How to read it:** the `pegasus_data` call and CLI command that load it.
-8. **Open questions and decisions** that concern it, linked to pegasus_data's own documents.
+A left rail lists the system's datasets, with the current one highlighted and the "start here" dataset marked. The
+main column uses the full width.
+
+1. **Compact header:** code, English and Portuguese names, system, years, states, grain and unit; "one row is" as the
+   lead sentence; the keys it carries, as chips linked to the join matrix.
+2. **Biases and pitfalls**, each with its source. This is what a protocol needs first.
+3. **Columns table**, the data dictionary.
+   - It is full height, with no inner scroll box, and its header stays fixed.
+   - Columns: name (mono), meaning, source-of-meaning badge, vocabulary (linked), subject (linked),
+     personal-identifier flag, and years present as a mini timeline, never clipped text.
+   - A text filter, plus filters by source and by vocabulary. Export to CSV.
+4. **Coverage.** When complete it is one line ("all 27 states, 1992–2026, no gaps"); the year × state grid opens only
+   when there are gaps, or on demand. Layout generations are a labelled strip.
+5. **Column lifetimes** with readable labels; clicking a bar scrolls to the column's row.
+6. **Connections as a list grouped by kind** (record keys with grain, judged linkages with verdict, shared
+   vocabularies, places). No ego-graph.
+7. **How to read it** (the `pegasus_data` call and CLI command); **open questions**; a copyable citation.
 
 ## 5. Visual identity
 
-- **Two registers.** The home sky is dark (deep navy, stars in muted warm white, entity hubs in one accent). Content
-  pages are light, editorial and quiet: they are for reading and citing. Both have a dark mode.
-- **Type:** a serif for headings and prose (e.g. Source Serif 4), a humanist sans for UI and tables (e.g. IBM Plex
-  Sans), a mono for codes and column names (IBM Plex Mono). Codes are always mono.
+- **An instrument register (revision 2).**
+  - One sans for everything (IBM Plex Sans), with a mono (IBM Plex Mono) for codes, column names and numbers in
+    tables. Serif is dropped.
+  - A 13–14 px base in tables, with tight rows (about 32 px) and tabular numerals.
+  - Headings are modest (page title about 24 px). Ledes are one line, or removed.
+  - Full-width layouts with left rails on entity pages, and no narrow prose measure except in the guide.
+  - Colour carries meaning only: the evidence ramp, the record-level versus aggregate hues, verdicts. Neutral
+    elsewhere.
+  - Dark mode keeps fills desaturated.
+- **Working-tool affordances everywhere:** sortable tables with fixed headers, facets, counts on every filter,
+  copyable identifiers and citations, CSV/JSON export of every table, and URLs that encode the filter state.
+- **Forgiving URLs.** `/columns/<NAME>` and `/variables/<NAME>` resolve in any case. Every entity has a short,
+  guessable path.
 - **Evidence ladder colours:** one sequential ramp from strongest (official layout) to weakest (inferred); undocumented
   is hatched grey, never a colour that reads as "fine". The same badge everywhere.
 - **Connection colours:** record-level (identifier, linkage) vs aggregate-level (vocabulary, place) are two fixed
@@ -163,3 +218,33 @@ layer adds these to the map as tables (names settled in pegasus_data and documen
 3. Code lookup and code trees; context and SIDRA index; guide pages.
 4. Portuguese interface; edition diffs; publication that is a no-op unless the map's content changed (a content digest
    in `edition.json`), so it can run on a schedule.
+5. **Revision 2 (instrument redesign).** The four doors and the one-row header; the launchpad home with the omnibox;
+   the faceted dataset finder; the join matrix and the connection matrix (the sky and ego-stars removed); dataset
+   entries in the new order; subject pages as availability grids; linkage viability heatmaps; code lookup by text
+   and prefix with ranking; Context regrouped by reader concept; the §10 fixes.
+
+## 9. Judging the UI
+
+"Deployed and the counts match" is not done. Every UI change ends with:
+- full-page screenshots of every major page in both themes at 1440 px and at 390 px (Playwright, into
+  `review/<date>/`, gitignored);
+- a reading of each screenshot against one question: what can a reader do or decide here that they could not without
+  this page?
+- a visual that answers no such question is removed.
+
+## 10. Defects found by the 2026-12-06 review
+
+**In the map (fixed in pegasus_data, never patched in the site):**
+- Link descriptions in API vocabulary ("params.codes", "the caller's codes").
+- Linkage runs that are test runs (codes `ZZZ`), and run periods recorded as concatenated strings.
+- SIH.RD CBOR assigned to CBO 2002 while its meaning says the CBO-1994 vintage.
+- A gotcha stored as a serialised dict (SIH.RD `VAL_TOT`).
+- The "1 datasets" style counts are the site's, not the map's.
+
+**In the site:**
+- The provenance template ("comes from curated by hand…"), "1 datasets", the edition label (2026-12-06 versus .2,
+  and a diff "with itself").
+- Snake_case linkage titles (give human titles, keep the identifier in mono).
+- Internal file paths and ADR numbers in reader text.
+- Unrelated "joins that do not exist" on a route.
+- "Confidence in this entry" unexplained; SIH.CM showing "0 columns" unexplained.

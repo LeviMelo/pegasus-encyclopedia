@@ -9,3 +9,4 @@ __pycache__/
 .cache/
 public/codes-data/
 public/context-data/
+review/**/*.png
