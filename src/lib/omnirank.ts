@@ -20,9 +20,9 @@ export function load(rootPath: string) {
 }
 
 /** the best hits for the words, and the top score (95 and above: an exact code or name) */
-export function rank(q: string, limit = 9): { hits: Row[]; top: number } {
+export function rank(q: string, limit = 9): { hits: Row[]; top: number; kinds: Set<string> } {
   const qf = fold(q.trim()), qk = qf.replace(/[.\s-]/g, "");
-  if (!qf || !rows) return { hits: [], top: 0 };
+  if (!qf || !rows) return { hits: [], top: 0, kinds: new Set() };
   const words = qf.split(/\s+/).filter(Boolean);
   const out: { r: Row; s: number }[] = [];
   for (const r of rows) {
@@ -41,7 +41,7 @@ export function rank(q: string, limit = 9): { hits: Row[]; top: number } {
     out.push({ r, s: s - ORDER[r[0]] * 0.5 });
   }
   out.sort((a, b) => b.s - a.s);
-  return { hits: out.slice(0, limit).map((x) => x.r), top: out[0]?.s ?? 0 };
+  return { hits: out.slice(0, limit).map((x) => x.r), top: out[0]?.s ?? 0, kinds: new Set(out.map((x) => x.r[0])) };
 }
 
 /** a hit's label (its name or description in the page's language) and its key */

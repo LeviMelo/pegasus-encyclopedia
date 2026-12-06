@@ -27,7 +27,7 @@ const id = size === "head" ? "omni-h" : "omni-b";
     const render = () => {
       const q = input.value.trim();
       if (!q) { list.classList.remove("on"); list.innerHTML = ""; return; }
-      const ranked = rank(q), hits = ranked.hits; topScore = ranked.top; disease = !/\d/.test(q) && hits.some((r) => r[0] === "i");
+      const ranked = rank(q), hits = ranked.hits; topScore = ranked.top; disease = !/\d/.test(q) && ranked.kinds.has("i");
       const looksCode = /\d/.test(q) && q.length >= 2 && !/\s/.test(q);
       let html = "";
       if (looksCode) html += `<a role="option" aria-label="${KIND.code[PT ? 1 : 0]}: ${esc(q)}" href="${base}/codes/?q=${encodeURIComponent(q)}"><span class="k">${KIND.code[PT ? 1 : 0]}</span><span class="t"><b>${esc(q)}</b><span>${PT ? "o que significa em cada vocabulário" : "what it means in every vocabulary"}</span></span></a>`;
