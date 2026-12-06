@@ -21,7 +21,7 @@ const kinds = [...new Set(ss.map((s) => s.kind ?? "other"))].sort((a, b) => Obje
           <tbody>
             {ss.filter((s) => (s.kind ?? "other") === k).sort((a, b) => b.datasets - a.datasets).map((s) => (
               <tr><td><a href={h(`/subjects/${s.slug}/`)} style="font-weight:500">{s.subject}</a></td>
-                <td class="desc" style="max-width:40rem">{s.what ? <span {...en()}>{s.what.length > 160 ? s.what.slice(0, 160) + "…" : s.what}</span> : <span class="faint">{tr("not defined in the map", "não definido no mapa")}</span>}</td>
+                <td class="desc" style="max-width:40rem">{s.what ? <span {...en()}>{s.what.length > 160 ? s.what.slice(0, 160) + "…" : s.what}</span> : <span class="faint">{tr("not defined in the map", "não definido no mapa")}</span>}{s.same_as && <div class="tiny muted">{tr("same thing as ", "mesma coisa que ")}<a href={h(`/subjects/${subjects().find((x: any) => x.subject === s.same_as)?.slug ?? ""}/`)}>{s.same_as}</a></div>}</td>
                 <td class="num">{s.datasets}</td><td class="num">{s.columns}</td>
                 <td>{s.keys?.length ? s.keys.map((key: string) => <a class="chip rec" href={h(`/connect/#key-${key}`)}>{key}</a>) : <span class="faint">—</span>}</td></tr>
             ))}

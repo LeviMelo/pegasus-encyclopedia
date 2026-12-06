@@ -14,6 +14,7 @@ const keys = [...new Set(ds.flatMap((d) => d.keys))];
 const rel = links().filter((l) => l.person_left === s.subject || l.person_right === s.subject);
 const personal = ds.reduce((a, d) => a + d.personal, 0);
 const kindName = KIND_LABEL[s.kind] ? kindLabel(s.kind, pt) : tr("Not yet defined", "Ainda não definido");
+const twin = s.same_as ? subjects().find((x) => x.subject === s.same_as) : null;
 const sysOf = new Map(datasets().map((d) => [d.code, d.system as string]));
 
 // the source of each column's meaning, from the dataset entries
@@ -48,6 +49,7 @@ const yrs = (cs: any[]) => { const y = cs.flatMap((c) => [c.first_year, c.last_y
   <div class="crumbs" data-pagefind-ignore><a href={h("/subjects/")}>{tr("Subjects", "Entidades")}</a> / {kindName}</div>
   <div class="page-head"><h1 data-pagefind-meta="title" data-pagefind-weight="8">{s.subject}</h1><span class="faint">{kindName}</span></div>
   {s.what ? <p class="lede" {...en()}>{s.what}</p> : <p class="note">{tr("The map does not define this subject yet.", "O mapa ainda não define esta entidade.")}</p>}
+  {s.same_as && <p class="note">{tr("The same thing appears under another name: ", "A mesma coisa aparece sob outro nome: ")}{twin ? <a href={h(`/subjects/${twin.slug}/`)}>{twin.subject}</a> : <span class="mono">{s.same_as}</span>}{twin && ` (${n(twin.datasets ?? 0, "dataset", "base")})`}{tr(". Read both pages for every dataset that records it.", ". Leia as duas páginas para ver todas as bases que a registram.")}</p>}
   <dl class="facts" data-pagefind-ignore>
     <div><dt>{tr("Datasets", "Bases")}</dt><dd>{fmt(s.datasets)}</dd></div>
     <div><dt>{tr("Columns describing it", "Colunas que o descrevem")}</dt><dd>{fmt(s.columns)}</dd></div>

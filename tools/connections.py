@@ -101,7 +101,7 @@ class Connections:
             entry = {**s, "slug": slug(s["subject"]), "datasets_list": datasets,
                      "uncovered": [{"name": k, "columns": len(v)} for k, v in sorted(uncovered.items())]}
             write(f"subjects/{entry['slug']}.json", entry)
-            sindex.append({k: s.get(k) for k in ("subject", "kind", "what", "columns", "named_by", "datasets")}
+            sindex.append({k: s.get(k) for k in ("subject", "kind", "what", "columns", "named_by", "datasets", "same_as")}
                           | {"slug": entry["slug"], "keys": sorted({k for d in datasets for k in d["keys"]})})
         write("subjects.json", sindex)
         out["subjects"] = len(sindex)
@@ -151,20 +151,22 @@ class Connections:
             passes[r["link"]].append(r)
         runs = defaultdict(list)
         for r in self.rows("link_runs", "SELECT * FROM link_runs ORDER BY link, current DESC, file"):
-            for k in ("verdict_reasons", "validations", "params"):
+            for k in ("verdict_reasons", "validations", "params", "codes"):
                 r[k] = jl(r.get(k))
             runs[r["link"]].append(r)
         lindex = []
         for lk in links:
             left, right = self.code(lk["left_dataset"]), self.code(lk["right_dataset"])
             rs = runs.get(lk["name"], [])
-            current = [r for r in rs if r.get("current")]
-            pool = current or rs
+            judged = [r for r in rs if not r.get("selected_nothing")]  # an empty selection is no evidence, not a verdict
+            current = [r for r in judged if r.get("current")]
+            pool = current or judged
             best = min(pool, key=lambda r: verdict_rank(r.get("verdict")), default=None)
             tally = defaultdict(int)
             for r in pool:
                 tally[r.get("verdict") or "no verdict"] += 1
             entry = {**lk, "validations": jl(lk.get("validations")), "compared": jl(lk.get("compared")),
+                     **({"parameters": jl(lk.get("parameters"))} if "parameters" in lk else {}),  # newer maps: description is reader text
                      "left": left, "right": right, "left_name": dsname.get(left), "right_name": dsname.get(right),
                      "passes": passes.get(lk["name"], []), "runs": rs, "best": best and best.get("verdict"),
                      "tally": dict(tally), "slug": slug(lk["name"])}

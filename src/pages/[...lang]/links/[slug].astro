@@ -16,9 +16,18 @@ const role = (r: string) => r.replace(".", " ").replace(/_/g, " ");
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${v}%`);
 const RANK: Record<string, number> = { viable: 4, "use with caution": 3, stratified: 2, "not viable": 1 };
 const rank = (v: string | null) => (v ? RANK[v] ?? (v.startsWith("stratified") ? 2 : 0) : 0);
-const codesOf = (r: any): string[] => (Array.isArray(r.params?.codes) ? r.params.codes.map(String) : []);
-const otherParams = (r: any) => Object.entries(r.params ?? {}).filter(([k]) => k !== "codes").map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join("; ");
-const geos = [...new Set(runs.map((r) => r.geography).filter(Boolean))].sort() as string[];
+const codesOf = (r: any): string[] => (Array.isArray(r.codes) ? r.codes.map(String) : Array.isArray(r.params?.codes) ? r.params.codes.map(String) : []);
+const MODE: Record<string, [string, string]> = { principal: ["principal code only", "só o código principal"], any: ["any code position", "qualquer posição de código"], procedure: ["procedure code", "código de procedimento"] };
+const otherParams = (r: any) => r.match_mode ? (MODE[r.match_mode] ? tr(...MODE[r.match_mode]) : r.match_mode)
+  : Object.entries(r.params ?? {}).filter(([k]) => k !== "codes").map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join("; ");
+// The map's structured run columns (each side's years and place); an older map holds only the flattened strings.
+const structured = runs.some((r: any) => r.left_year_from != null || r.left_geography != null);
+const span = (a: any, b: any) => (a == null ? "" : a === b || b == null ? String(a) : `${a}–${b}`);
+const yearsOf = (r: any) => { if (!structured) return r.period ?? "—"; const L = span(r.left_year_from, r.left_year_to), R = span(r.right_year_from, r.right_year_to); return !L && !R ? (r.period ?? "—") : L === R || !R ? L : `${L} → ${R}`; };
+const placeOf = (r: any) => { if (!structured) return r.geography ?? "—"; const L = r.left_geography, R = r.right_geography; return !L && !R ? (r.geography ?? "—") : L === R || !R ? L : `${L} → ${R}`; };
+const geoKey = (r: any) => (structured ? r.left_geography ?? r.geography : r.geography);
+const geos = [...new Set(runs.map(geoKey).filter(Boolean))].sort() as string[];
+const empties = runs.filter((r: any) => r.selected_nothing).length;
 const verdictsHere = [...new Set(runs.map((r) => r.verdict).filter(Boolean))].sort((a: any, b: any) => rank(b) - rank(a)) as string[];
 const title = linkTitle(l.name);
 const tally = Object.entries(l.tally ?? {}).sort((a: any, b: any) => rank(b[0]) - rank(a[0]));
@@ -27,6 +36,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
 <Base title={title} description={undefined} index kind={tr("Linkage", "Vinculação")} nav="links">
   <div class="crumbs sans" data-pagefind-ignore><a href={h("/links/")}>{tr("Record linkages", "Vinculações de registros")}</a> / <span class="mono">{l.name}</span></div>
   <h1 data-pagefind-meta="title" data-pagefind-weight="8"><span {...en()}>{title}</span> <span class="mono muted" style="font-size:0.9rem;font-weight:400">{l.name}</span></h1>
+  {"parameters" in l && l.description && <p style="max-width:70ch" {...en()}>{l.description}</p>}
   <dl class="facts" data-pagefind-ignore>
     <div><dt>{tr("From", "De")}</dt><dd>{l.left ? <a class="mono" href={h(`/datasets/${l.left}/`)}>{l.left}</a> : l.left_dataset} <span class="muted">{dsName(l.left, l.left_name)}</span></dd></div>
     <div><dt>{tr("To", "Para")}</dt><dd>{l.right ? <a class="mono" href={h(`/datasets/${l.right}/`)}>{l.right}</a> : l.right_dataset} <span class="muted">{dsName(l.right, l.right_name)}</span></dd></div>
@@ -61,7 +71,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
 
   <div class="section-head"><h2>{tr("Runs", "Execuções")}</h2><span class="aside">{tr("each row is one stored run: a period and place, under the codes it was restricted to", "cada linha é uma execução guardada: um período e um lugar, sob os códigos a que foi restrita")}</span></div>
   {stale && (() => { const best = [...runs].sort((x: any, y: any) => rank(y.verdict) - rank(x.verdict) || (y.pairs ?? 0) - (x.pairs ?? 0))[0];
-    return best && <p class="small" style="margin:0 0 0.4rem"><b>{tr("No run is on current inputs.", "Nenhuma execução está sobre as entradas atuais.")}</b> {tr("The best historical run:", "A melhor execução histórica:")} <Verdict v={best.verdict} /> <span class="mono">{best.geography ?? ""} {best.period ?? ""}</span>, {fmt(best.pairs)} {tr("pairs compared", "pares comparados")}.</p>; })()}
+    return best && <p class="small" style="margin:0 0 0.4rem"><b>{tr("No run is on current inputs.", "Nenhuma execução está sobre as entradas atuais.")}</b> {tr("The best historical run:", "A melhor execução histórica:")} <Verdict v={best.verdict} /> <span class="mono">{placeOf(best)} {yearsOf(best)}</span>, {fmt(best.pairs)} {tr("pairs compared", "pares comparados")}.</p>; })()}
   {stale && <p class="note">{tr("These runs were made under earlier inputs or an earlier version of this linkage, and are recomputed before use. Read the verdicts as the record of what was found, not as today's result.", "Estas execuções foram feitas com entradas anteriores ou com uma versão anterior desta vinculação, e são recalculadas antes do uso. Leia os vereditos como o registro do que foi encontrado, não como o resultado de hoje.")}</p>}
   {runs.length === 0 ? <p class="muted small">{tr("No run is stored for this linkage.", "Nenhuma execução está guardada para esta vinculação.")}</p> : (
     <>
@@ -78,8 +88,8 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
         <table class="data stack-sm fold-sm" id="rn-table">
           <thead><tr>
             <th data-sort>{tr("Method", "Método")}</th>
-            <th data-sort>{tr("Period (as held)", "Período (como guardado)")}</th>
-            <th data-sort>{tr("Geography", "Geografia")}</th>
+            <th data-sort>{structured ? tr("Years", "Anos") : tr("Period (as held)", "Período (como guardado)")}</th>
+            <th data-sort>{tr("Place", "Lugar")}</th>
             <th data-sort>{tr("Restricted to codes", "Restrita aos códigos")}</th>
             <th data-sort="num">{tr("Verdict", "Veredito")}</th>
             <th>{tr("Why", "Por quê")}</th>
@@ -89,13 +99,13 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
             <th class="num" data-sort="num">{tr("Linked share", "Parcela vinculada")}</th>
             <th data-sort>{tr("Current", "Atual")}</th>
           </tr></thead>
-          <tbody>{[...runs].sort((a: any, b: any) => (b.current ? 1 : 0) - (a.current ? 1 : 0) || rank(b.verdict) - rank(a.verdict) || (b.pairs ?? 0) - (a.pairs ?? 0)).map((r: any) => (
-            <tr data-v={r.verdict ?? ""} data-g={r.geography ?? ""} data-cur={r.current ? "1" : "0"} data-f={`${r.period ?? ""} ${r.geography ?? ""} ${codesOf(r).join(" ")} ${r.method ?? ""}`.toLowerCase()}>
+          <tbody>{[...runs].sort((a: any, b: any) => (a.selected_nothing ? 1 : 0) - (b.selected_nothing ? 1 : 0) || (b.current ? 1 : 0) - (a.current ? 1 : 0) || rank(b.verdict) - rank(a.verdict) || (b.pairs ?? 0) - (a.pairs ?? 0)).map((r: any) => (
+            <tr data-v={r.selected_nothing ? "" : r.verdict ?? ""} data-g={geoKey(r) ?? ""} data-cur={r.current ? "1" : "0"} data-f={`${yearsOf(r)} ${placeOf(r)} ${codesOf(r).join(" ")} ${r.method ?? ""}`.toLowerCase()}>
               <td data-label={tr("Method", "Método")} class="small">{r.method}</td>
-              <td data-label={tr("Period (as held)", "Período (como registrado)")} class="mono small nowrap">{r.period ?? "—"}</td>
-              <td data-label={tr("Geography", "Geografia")} class="mono small nowrap">{r.geography ?? "—"}</td>
+              <td data-label={structured ? tr("Years", "Anos") : tr("Period (as held)", "Período (como registrado)")} class="mono small nowrap">{yearsOf(r)}</td>
+              <td data-label={tr("Place", "Lugar")} class="mono small nowrap">{placeOf(r)}</td>
               <td class="small" data-label={tr("Restricted to codes", "Restrita aos códigos")} data-csv={codesOf(r).join(" ")}>{codesOf(r).length ? <span class="mono">{codesOf(r).join(", ")}</span> : <span class="faint">{tr("none", "nenhum")}</span>}{otherParams(r) && <div class="tiny muted">{otherParams(r)}</div>}</td>
-              <td data-label={tr("Verdict", "Veredito")} data-v={rank(r.verdict)} data-csv={r.verdict ?? ""}><Verdict v={r.verdict} /></td>
+              <td data-label={tr("Verdict", "Veredito")} data-v={rank(r.verdict)} data-csv={r.selected_nothing ? "selected no records" : r.verdict ?? ""}>{r.selected_nothing ? <span class="faint small" title={tr("A side read no record: no evidence either way", "Um dos lados não leu nenhum registro: nenhuma evidência")}>{tr("selected no records", "nenhum registro selecionado")}</span> : <Verdict v={r.verdict} />}</td>
               <td class="opt-sm small desc" data-label={tr("Why", "Por quê")} style="min-width:11rem" data-csv={(r.verdict_reasons ?? []).join("; ")}>{(r.verdict_reasons ?? []).length ? <span {...en()}>{r.verdict_reasons.join("; ")}</span> : <span class="faint">—</span>}</td>
               <td data-label={tr("Chance (upper 95%)", "Acaso (limite 95%)")} class="num" data-v={n(r.chance_upper95_percent)} data-csv={n(r.chance_upper95_percent)}>{pct(r.chance_upper95_percent)}</td>
               <td class="num" data-label={tr("Held-out agreement", "Concordância reservada")} data-v={n(r.held_out_percent)} data-csv={n(r.held_out_percent)}>{pct(r.held_out_percent)}</td>
@@ -107,7 +117,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
         </table>
         {runs.length > 10 && <p class="sm-only-block"><button class="btn" type="button" onclick="document.getElementById('rn-table').classList.remove('fold-sm');this.parentNode.remove()">{tr(`Show all ${runs.length} runs`, `Mostrar as ${runs.length} execuções`)}</button></p>}
       </div>
-      <p class="tiny muted" style="margin-top:0.4rem">{tr("Period and geography are shown exactly as the map stores them. The linked share is the part of the left-hand records that found a partner. In the CSV the share is a percentage.", "Período e geografia aparecem exatamente como o mapa os guarda. A parcela vinculada é a parte dos registros do lado esquerdo que encontrou par. No CSV, a parcela é uma porcentagem.")}</p>
+      <p class="tiny muted" style="margin-top:0.4rem">{structured ? tr("Years and place are each side's; an arrow separates the left side from the right when they differ. A run that selected no records on a side is no evidence and is listed last. The linked share", "Anos e lugar são os de cada lado; uma seta separa o lado esquerdo do direito quando diferem. Uma execução que não selecionou registros num lado não é evidência e vem por último. A parcela vinculada") + (pt ? " é a parte dos registros do lado esquerdo que encontrou par. No CSV, a parcela é uma porcentagem." : " is the part of the left-hand records that found a partner. In the CSV the share is a percentage.") : tr("Period and geography are shown exactly as the map stores them. The linked share is the part of the left-hand records that found a partner. In the CSV the share is a percentage.", "Período e geografia aparecem exatamente como o mapa os guarda. A parcela vinculada é a parte dos registros do lado esquerdo que encontrou par. No CSV, a parcela é uma porcentagem.")}{empties > 0 && ` ${empties} ${tr(empties === 1 ? "run selected no records." : "runs selected no records.", empties === 1 ? "execução não selecionou registros." : "execuções não selecionaram registros.")}`}</p>
       {/* A state x year verdict heatmap waits for the map's structured run columns: a run's period and geography are
           strings today ("2019-2019-2020", "AC-BR") and this page does not parse them. */}
 
@@ -118,7 +128,13 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
     </>
   )}
 
-  {l.description && (
+  {l.parameters !== undefined && l.parameters && Object.keys(l.parameters).length > 0 && (
+    <details style="margin-top:1rem">
+      <summary class="small">{tr("What a study chooses for this linkage", "O que um estudo escolhe para esta vinculação")}</summary>
+      <dl class="facts small">{Object.entries(l.parameters).map(([k, v]: any) => <div><dt class="mono">{k}</dt><dd {...en()}>{typeof v === "object" ? JSON.stringify(v) : String(v)}</dd></div>)}</dl>
+    </details>
+  )}
+  {l.description && "parameters" in l ? <></> : l.description && (
     <details style="margin-top:1rem">
       <summary class="small">{tr("Specification (as the map words it)", "Especificação (nas palavras do mapa)")}</summary>
       <p class="small" {...en()}>{l.description}</p>
