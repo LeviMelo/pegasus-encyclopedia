@@ -17,7 +17,7 @@ const id = size === "head" ? "omni-h" : "omni-b";
 </form>
 <script>
   import { KIND, PT, esc, load, rank, loaded, labelOf, keyOf } from "../lib/omnirank";
-  let topScore = 0;
+  let topScore = 0, disease = false;
 
   for (const form of document.querySelectorAll<HTMLFormElement>("form[data-omni]")) {
     const input = form.querySelector("input")!, list = form.querySelector<HTMLDivElement>(".omni-list")!;
@@ -27,7 +27,7 @@ const id = size === "head" ? "omni-h" : "omni-b";
     const render = () => {
       const q = input.value.trim();
       if (!q) { list.classList.remove("on"); list.innerHTML = ""; return; }
-      const ranked = rank(q), hits = ranked.hits; topScore = ranked.top;
+      const ranked = rank(q), hits = ranked.hits; topScore = ranked.top; disease = !/\d/.test(q) && hits.some((r) => r[0] === "i");
       const looksCode = /\d/.test(q) && q.length >= 2 && !/\s/.test(q);
       let html = "";
       if (looksCode) html += `<a role="option" aria-label="${KIND.code[PT ? 1 : 0]}: ${esc(q)}" href="${base}/codes/?q=${encodeURIComponent(q)}"><span class="k">${KIND.code[PT ? 1 : 0]}</span><span class="t"><b>${esc(q)}</b><span>${PT ? "o que significa em cada vocabulário" : "what it means in every vocabulary"}</span></span></a>`;
@@ -54,7 +54,8 @@ const id = size === "head" ? "omni-h" : "omni-b";
         // match (a code, a dataset's name or code), else every result for the words
         const exact = (/\d/.test(input.value) && !/\s/.test(input.value.trim())) || topScore >= 95;
         const yearTyped = /(^|\s)(19|20)\d\d(\s|$)/.test(input.value) && /[a-z]/i.test(input.value);
-        const target = sel >= 0 ? it[sel] : yearTyped ? list.querySelector<HTMLAnchorElement>("a.ds-a") : exact ? it[0] : list.querySelector<HTMLAnchorElement>("a.more-a");
+        // words that name an ICD-10 disease open every dataset recording it, not the one named for it
+        const target = sel >= 0 ? it[sel] : yearTyped || disease ? list.querySelector<HTMLAnchorElement>("a.ds-a") : exact ? it[0] : list.querySelector<HTMLAnchorElement>("a.more-a");
         if (target) { e.preventDefault(); location.href = target.href; }
       } else if (e.key === "Escape") { list.classList.remove("on"); }
     });

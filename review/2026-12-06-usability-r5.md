@@ -25,3 +25,21 @@ complaint is presentation.
 - Dataset page: "Rows held" is "Rows downloaded so far", with a tip saying it is what the library fetched, not the
   dataset's size.
 - Search box options carry role="option" and a spoken label.
+
+## Heuristic evaluation (Nielsen's ten), final pass
+
+A fresh Opus agent (medium effort) reviewed the deployed site at round 5. The structure held: no layout problem rated 3
+or worse. One problem was rated 4 and six were rated 3:
+
+| Sev. | Problem | Done |
+|---|---|---|
+| 4 | Population datasets connect to nothing, so deaths ÷ population looks impossible | Map gap (IBGE.POP is only in the IBGE system's own municipality list, not the canonical one): reported to pegasus_data. The route page now says why nothing connects and what to check |
+| 3 | The route reports "best verdict: viable" for a linkage most of whose runs were "use with caution" | Routes give each linkage's verdict counts and list every direct way |
+| 3 | English searches find no ICD-10 code | Map gap (ICD-10 labels are Portuguese only): reported |
+| 3 | The join matrix implies a CNES join links patients | The worked reading and route hops say joined records share what the code identifies, a facility, not a patient |
+| 3 | Stale verdicts | Glossary "earlier data" linked from the linkage list; rerunning the linkages is pegasus_data's |
+| 3 | 857-option vocabulary list | A box narrows it by name or system |
+| 3 | Portuguese pages keep the map's English prose | Map gap, already reported |
+
+Also changed: entity pages open with their facts, not a description of the page; glossary entries added for hop,
+competence, SIGTAP, earlier data and rows downloaded so far; the citation names the edition tag.
