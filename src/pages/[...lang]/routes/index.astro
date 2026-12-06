@@ -1,0 +1,127 @@
+---
+import { bothLangs, i18n } from "../../../lib/i18n";
+export const getStaticPaths = bothLangs;
+import Base from "../../../layouts/Base.astro";
+import Missing from "../../../components/Missing.astro";
+import Conn from "../../../components/Conn.astro";
+import { connected, datasets, optional, md } from "../../../lib/data";
+const { pt, tr, h, name, en } = i18n(Astro.url);
+const ne = optional<any>("context.json", { not_established: [] }).not_established ?? [];
+const g = optional<any>("graph.json", null);
+const ds = datasets();
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+<Base title={tr("Routes between datasets", "Rotas entre bases")} nav="routes">
+  <h1>{tr("Connect two datasets", "Conectar duas bases")}</h1>
+  <p class="lede">{tr("How to get from one dataset to another, hop by hop. A route through shared identifiers or a judged linkage joins records; a route through a shared classification or a place only lets you compare aggregates. Treating the second as the first is an ecological inference passed off as an individual one.", "Como ir de uma base a outra, passo a passo. Uma rota por identificadores compartilhados ou por uma vinculação avaliada liga registros; uma rota por uma classificação compartilhada ou por um lugar só permite comparar agregados. Tratar a segunda como se fosse a primeira é fazer passar uma inferência ecológica por uma individual.")}</p>
+  <p class="legend" style="margin:0.4rem 0 1.4rem"><Conn level="record" label={tr("record level", "nível de registro")} /> <Conn level="aggregate" label={tr("aggregates only", "somente agregados")} /></p>
+  {!connected() || !g ? <Missing what={tr("the connections between datasets", "as conexões entre bases")} table="subjects" /> : (
+    <>
+      <form class="filter-row" id="route-form" onsubmit="return false">
+        <label class="sans small" for="from">{tr("From", "De")}</label>
+        <select id="from">{ds.map((d) => <option value={d.code}>{d.code}: {name(d)}</option>)}</select>
+        <label class="sans small" for="to">{tr("to", "para")}</label>
+        <select id="to">{ds.map((d) => <option value={d.code}>{d.code}: {name(d)}</option>)}</select>
+      </form>
+      <div id="route-out" aria-live="polite"></div>
+      <script is:inline type="application/json" id="graph-data" set:html={JSON.stringify(g)}></script>
+      <script is:inline define:vars={{ BASE, PT: pt }}>
+        (function () {
+          var P = PT ? "/pt" : "";
+          function T(e, p) { return PT ? p : e; }
+          var VERD = { "viable": "viável", "use with caution": "usar com cautela", "not viable": "inviável" };
+          function vt(v) { return PT ? (VERD[v] || (v.indexOf("stratified") === 0 ? "depende do estrato" : v)) : v; }
+          var g = JSON.parse(document.getElementById("graph-data").textContent);
+          var adj = {}; // node -> [{to, level, kind, label, detail, href}]
+          function add(a, b, e) { (adj[a] = adj[a] || []).push(Object.assign({ to: b }, e)); }
+          g.keys.forEach(function (k) {
+            var ds = Object.keys(k.members);
+            ds.forEach(function (a) { ds.forEach(function (b) { if (a === b) return;
+              var ma = k.members[a], mb = k.members[b];
+              var grain = function (m) { return m.grain === "one" ? T("one row per value", "uma linha por valor") : m.grain === "many" ? T("many rows per value", "várias linhas por valor") : T("rows per value not measured", "linhas por valor não medidas"); };
+              add(a, b, { level: "record", kind: "identifier", label: T("shared identifier ", "identificador compartilhado ") + k.key,
+                prose: k.what ? k.what.split(/(?<=\.)\s/)[0] : "",
+                detail: a + "." + ma.column + " (" + grain(ma) + ") = " + b + "." + mb.column + " (" + grain(mb) + ")" + (ma.as_of || mb.as_of ? T("; join as of the record's ", "; ligação conforme o ") + (ma.as_of || mb.as_of) : "") });
+            }); });
+          });
+          g.links.forEach(function (l) {
+            if (!l.verdict || l.verdict === "not viable" || l.a === l.b) return;
+            var e = { level: "record", kind: "linkage", label: T("record linkage ", "vinculação ") + l.name, verdict: l.verdict, href: BASE + P + "/links/" + l.slug + "/",
+              detail: (l.same_event ? T("the same event on both sides", "o mesmo evento nos dois lados") : T("two events of one person", "dois eventos de uma pessoa")) + T("; best verdict: ", "; melhor veredito: ") + vt(l.verdict) };
+            add(l.a, l.b, e); add(l.b, l.a, e);
+          });
+          g.vocabularies.forEach(function (v) {
+            var ds = Object.keys(v.members);
+            ds.forEach(function (a) { ds.forEach(function (b) { if (a === b) return;
+              add(a, b, { level: "aggregate", kind: v.kind, label: (v.kind === "place" ? T("same place: ", "mesmo lugar: ") : T("shared classification: ", "classificação compartilhada: ")) + v.label, href: BASE + P + "/vocabularies/" + v.slug + "/",
+                detail: a + " " + v.members[a].join(", ") + "; " + b + " " + v.members[b].join(", ") });
+            }); });
+          });
+          function bfs(a, b, recordOnly) {
+            if (a === b) return [];
+            var prev = {}; prev[a] = null; var q = [a];
+            while (q.length) {
+              var n = q.shift();
+              var es = (adj[n] || []).filter(function (e) { return !recordOnly || e.level === "record"; });
+              es.sort(function (x, y) { return (x.level === "record" ? 0 : 1) - (y.level === "record" ? 0 : 1); });
+              for (var i = 0; i < es.length; i++) {
+                var e = es[i]; if (e.to in prev) continue;
+                prev[e.to] = { from: n, e: e };
+                if (e.to === b) { var path = []; var c = b; while (prev[c]) { path.unshift(Object.assign({ from: prev[c].from }, prev[c].e)); c = prev[c].from; } return path; }
+                q.push(e.to);
+              }
+            }
+            return null;
+          }
+          function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+          function dsLink(c) { return '<a class="mono" href="' + BASE + P + "/datasets/" + c + '/">' + c + "</a>"; }
+          function hop(e) {
+            var what = e.href ? '<a href="' + e.href + '">' + esc(e.label) + "</a>" : esc(e.label);
+            return '<li class="hop hop-' + e.level + '"><span class="conn conn-' + e.level + '"><i></i></span> ' + dsLink(e.from) + T(" to ", " para ") + dsLink(e.to) +
+              ' <span class="hop-what">' + T("by ", "por ") + what + '</span><span class="sub">' + (e.prose ? "<span" + (PT ? ' lang="en" data-en=""' : "") + ">" + esc(e.prose) + "</span> " : "") + esc(e.detail) + "</span></li>";
+          }
+          var from = document.getElementById("from"), to = document.getElementById("to"), out = document.getElementById("route-out");
+          function run() {
+            var a = from.value, b = to.value, h = "";
+            history.replaceState(null, "", "?from=" + encodeURIComponent(a) + "&to=" + encodeURIComponent(b));
+            if (a === b) { out.innerHTML = '<p class="note">' + T("Choose two different datasets.", "Escolha duas bases diferentes.") + "</p>"; return; }
+            var rec = bfs(a, b, true);
+            var direct = (adj[a] || []).filter(function (e) { return e.to === b && e.level === "aggregate"; });
+            h += "<h2>" + T("Joining records", "Ligando registros") + "</h2>";
+            if (rec) h += '<p class="section-intro">' + (rec.length === 1 ? T("One hop.", "Um passo.") : rec.length + T(" hops, every one at record level.", " passos, todos em nível de registro.")) + T(" Check each hop's grain: a key with many rows per value multiplies the rows you count.", " Verifique a granularidade de cada passo: uma chave com várias linhas por valor multiplica as linhas que você conta.") + "</p>" + (rec.length > 1 ? '<p class="note">' + T("Each hop joins records on its own terms. A chain joins the same person, event or facility only where every hop is about that same thing, and the errors of linkages add up along it. Read each hop before joining across it.", "Cada passo liga registros nos seus próprios termos. Uma cadeia liga a mesma pessoa, o mesmo evento ou o mesmo estabelecimento apenas onde todos os passos tratam da mesma coisa, e os erros das vinculações se somam ao longo dela. Leia cada passo antes de ligar através dele.") + "</p>" : "") + '<ol class="plain entry-list route">' + rec.map(hop).join("") + "</ol>";
+            else h += '<p class="section-intro">' + T("No route of shared identifiers or judged linkages joins the records of these two datasets in this edition's map.", "Nenhuma rota de identificadores compartilhados ou de vinculações avaliadas liga os registros destas duas bases no mapa desta edição.") + "</p>";
+            h += "<h2>" + T("Comparing aggregates", "Comparando agregados") + "</h2>";
+            if (direct.length) h += '<p class="section-intro">' + T("Both use these, so counts can be compared or put side by side by them. Their records are not joined by them.", "Ambas os usam, de modo que as contagens podem ser comparadas ou postas lado a lado por eles. Os seus registros não são ligados por eles.") + '</p><ul class="plain entry-list route">' + direct.map(function (e) { return hop(Object.assign({ from: a }, e)); }).join("") + "</ul>";
+            else { var any = bfs(a, b, false);
+              h += any ? '<p class="section-intro">' + T("No classification or place is shared directly. The shortest route mixes the two levels: it compares aggregates wherever a hop is not at record level.", "Nenhuma classificação ou lugar é compartilhado diretamente. A rota mais curta mistura os dois níveis: compara agregados onde um passo não é em nível de registro.") + '</p><ol class="plain entry-list route">' + any.map(hop).join("") + "</ol>"
+                : '<p class="section-intro">' + T("No route of any kind connects them in this edition's map.", "Nenhuma rota de qualquer tipo as conecta no mapa desta edição.") + "</p>"; }
+            out.innerHTML = h;
+          }
+          var p = new URLSearchParams(location.search);
+          if (p.get("from")) from.value = p.get("from");
+          to.value = p.get("to") || (from.value === "SIM.DO" ? "SIH.RD" : "SIM.DO");
+          if (!p.get("from")) from.value = "SIH.RD";
+          from.addEventListener("change", run); to.addEventListener("change", run); run();
+        })();
+      </script>
+    </>
+  )}
+  {ne.length > 0 && (
+    <>
+      <h2 id="not-joins">{tr("Joins that do not exist", "Ligações que não existem")}</h2>
+      <p class="section-intro">{tr("Connections a study often wants and the data do not provide, with what was found.", "Conexões que um estudo costuma querer e que os dados não oferecem, com o que foi encontrado.")}</p>
+      <ul class="plain entry-list">{ne.map((n: any) => (
+        <li><p style="margin:0 0 0.2rem"><strong {...en()}>{n.want}</strong>{n.proposed_key && <span class="sub-inline"> {tr("proposed key:", "chave proposta:")} <span class="mono">{n.proposed_key}</span></span>}</p>
+          <p class="sub" {...en()}><Fragment set:html={md(n.finding)} /></p></li>))}
+      </ul>
+    </>
+  )}
+  <style is:global>
+    .sub-inline { font-family: var(--sans); font-size: 0.8rem; color: var(--ink-3); }
+    .route .hop { padding-left: 0.2rem; }
+    .route .hop-record { border-left: 3px solid var(--conn-record); padding-left: 0.8rem; }
+    .route .hop-aggregate { border-left: 3px dashed var(--conn-aggregate); padding-left: 0.8rem; }
+    .route .hop-what { font-family: var(--sans); font-size: 0.95rem; }
+    #route-form select { width: 100%; max-width: 24rem; }
+  </style>
+</Base>

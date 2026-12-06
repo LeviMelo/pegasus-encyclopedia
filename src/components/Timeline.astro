@@ -1,7 +1,8 @@
 ---
 // Datasets of a system on a shared year axis.
-import { u } from "../lib/data";
+import { i18n } from "../lib/i18n";
 interface Props { items: any[] }
+const { tr, h, name } = i18n(Astro.url);
 const items = Astro.props.items.filter((d) => d.year_min != null);
 const undated = Astro.props.items.filter((d) => d.year_min == null);
 const y0 = Math.min(...items.map((d) => d.year_min)), y1 = Math.max(...items.map((d) => d.year_max));
@@ -14,11 +15,11 @@ const ticks = Array.from({ length: n }, (_, i) => y0 + i).filter((y) => y % step
 ---
 {items.length > 0 && (
   <div class="figure">
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Years covered by each dataset, ${y0} to ${y1}`}>
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={tr(`Years covered by each dataset, ${y0} to ${y1}`, `Anos cobertos por cada base, de ${y0} a ${y1}`)}>
       {ticks.map((y) => (<><line x1={x(y)} x2={x(y)} y1={TOP - 4} y2={height} style="stroke:var(--rule)" /><text x={x(y)} y={TOP - 8} font-size="10">{y}</text></>))}
       {items.map((d, i) => (
-        <a href={u(`/datasets/${d.code}/`)}>
-          <g data-tip={`${d.code}: ${d.translated_name ?? d.official_name ?? ""}, ${d.year_min === d.year_max ? d.year_min : `${d.year_min}–${d.year_max}`}`}>
+        <a href={h(`/datasets/${d.code}/`)}>
+          <g data-tip={`${d.code}: ${name(d)}, ${d.year_min === d.year_max ? d.year_min : `${d.year_min}–${d.year_max}`}`}>
             <text x={LW - 8} y={TOP + i * RH + 13} text-anchor="end" font-size="11" font-family="var(--mono)" style="fill:var(--link)">{d.code}</text>
             <rect x={x(d.year_min)} y={TOP + i * RH + 5} width={Math.max(4, (d.year_max - d.year_min + 1) * CW - 1)} height={10} rx="5" style="fill:var(--cov-on)" />
             <rect x={0} y={TOP + i * RH} width={width} height={RH} fill="transparent" />
@@ -28,4 +29,4 @@ const ticks = Array.from({ length: n }, (_, i) => y0 + i).filter((y) => y % step
     </svg>
   </div>
 )}
-{undated.length > 0 && <p class="figcap">Not dated by year in this edition's map: {undated.map((d) => d.code).join(", ")}.</p>}
+{undated.length > 0 && <p class="figcap">{tr("Not dated by year in this edition's map", "Sem datação por ano no mapa desta edição")}: {undated.map((d) => d.code).join(", ")}.</p>}

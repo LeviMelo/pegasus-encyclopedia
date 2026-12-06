@@ -1,0 +1,39 @@
+---
+import { withLangs } from "../../../lib/i18n";
+import Base from "../../../layouts/Base.astro";
+import Timeline from "../../../components/Timeline.astro";
+import Ladder from "../../../components/Ladder.astro";
+import { systems, datasets } from "../../../lib/data";
+import { i18n } from "../../../lib/i18n";
+export function getStaticPaths() { return withLangs(systems().map((s) => ({ params: { code: s.code } }))); }
+const { pt, tr, h, fmt, en, name, altName, years } = i18n(Astro.url);
+const s = systems().find((x) => x.code === Astro.params.code);
+const ds = datasets().filter((d) => d.system === s.code).sort((a, b) => (a.year_min ?? 9999) - (b.year_min ?? 9999) || a.code.localeCompare(b.code));
+const sources: Record<string, number> = {};
+for (const d of ds) for (const [k, n] of Object.entries(d.sources as Record<string, number>)) sources[k] = (sources[k] ?? 0) + n;
+const title = name(s);
+---
+<Base title={`${title} (${s.code})`} description={s.what_it_is ?? undefined} index kind={tr("System", "Sistema")} nav="systems">
+  <div class="crumbs sans" data-pagefind-ignore><a href={h("/systems/")}>{tr("Systems", "Sistemas")}</a> / <span class="mono">{s.code}</span></div>
+  <h1 data-pagefind-meta="title" data-pagefind-weight="8">{title}</h1>
+  {altName(s) && <p class="pt-name" style="font-size:1.15rem;margin-top:-0.6rem" data-pagefind-weight="6" {...en()}>{altName(s)}</p>}
+  {s.what_it_is && <p class="lede" {...en()}>{s.what_it_is}</p>}
+  <dl class="facts" data-pagefind-ignore>
+    <div><dt>{tr("Code", "Código")}</dt><dd class="mono">{s.code}</dd></div>
+    {s.authority && <div><dt>{tr("Published by", "Publicado por")}</dt><dd>{s.authority}</dd></div>}
+    <div><dt>{tr("Years", "Anos")}</dt><dd>{years(s.year_min, s.year_max)}</dd></div>
+    <div><dt>{tr("Datasets", "Bases")}</dt><dd>{fmt(ds.length)}</dd></div>
+    <div><dt>{tr("Files", "Arquivos")}</dt><dd>{fmt(s.files)}</dd></div>
+    {s.status && <div><dt>Status</dt><dd {...en()}>{s.status}</dd></div>}
+  </dl>
+  <h2>{tr("Datasets over time", "Bases ao longo do tempo")}</h2>
+  <Timeline items={ds} />
+  {Object.keys(sources).length > 0 && (<><h2>{tr("Where the column meanings come from", "De onde vêm os significados das colunas")}</h2><Ladder sources={sources} /></>)}
+  <h2>{tr("Datasets", "Bases")}</h2>
+  <ul class="plain entry-list">
+    {ds.map((d) => (
+      <li><a class="code" href={h(`/datasets/${d.code}/`)}>{d.code}</a> {name(d)}
+        <span class="sub">{altName(d) && <><span {...(pt ? en() : {})}>{altName(d)}</span>. </>}{d.what_one_row_is && <>{tr("One row is", "Uma linha é")} <span {...en()}>{d.what_one_row_is.replace(/^one row is /i, "")}</span>. </>}{years(d.year_min, d.year_max)}, {fmt(d.columns_total ?? 0)} {tr("columns", "colunas")}</span></li>
+    ))}
+  </ul>
+</Base>

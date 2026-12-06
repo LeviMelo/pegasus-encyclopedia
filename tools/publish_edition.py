@@ -2,14 +2,21 @@
 
 Runs on the author's machine, in the ``pegasus`` conda env (it imports pegasus_data):
 
-    C:/Users/Galaxy/miniconda3/envs/pegasus/python.exe tools/publish_edition.py [--dry-run] [--replace]
+    C:/Users/Galaxy/miniconda3/envs/pegasus/python.exe tools/publish_edition.py [--dry-run] [--replace] [--force]
+
+It is safe to run at any time: when the map and the codes hold exactly what the latest edition holds, it publishes
+nothing and says so (step 3). Only a change of content makes an edition; a rebuild of the same content does not.
 
 1. builds the map through pegasus_data (``_compendium.compendium(out, codes="internal")``): the home's default map plus
    DATASUS's own small code lists with their labels (the large external classifications stay out; +0.5 MB, ~4 min);
 2. gzips it;
    and the codes behind the code lookup, through pegasus_data's own readers (``export_codes.py``, ``codes.sqlite.gz``);
-3. writes ``edition/edition.json`` (pegasus_data commit, map build time, schema version, table row counts, digest);
-4. commits that file, tags ``edition-YYYY-MM-DD``, pushes, and creates the release with ``map.sqlite.gz`` attached.
+3. hashes the content of both (every table's rows, in a fixed order; the map's build time, crawl time and file-time
+   fingerprint left out, since they change on every rebuild) and compares it with the latest edition's
+   ``content_sha256``: equal means nothing to publish (an edition from before the hash is compared by hashing its own
+   release assets the same way);
+4. writes ``edition/edition.json`` (pegasus_data commit, map build time, schema version, table row counts, digests);
+5. commits that file, tags ``edition-YYYY-MM-DD``, pushes, and creates the release with ``map.sqlite.gz`` attached.
 
 The map lives in the release, not in git: a 30 MB file per edition would bloat the history, and a release is citable.
 A second edition on the same day is tagged ``edition-YYYY-MM-DD.2`` (then ``.3``); ``--replace`` re-publishes the latest
@@ -52,10 +59,61 @@ def schema_version(db: sqlite3.Connection) -> str:
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:12]
 
 
+#: meta keys that change on every rebuild of the same content
+VOLATILE_META = {"generated_at", "crawl_last_seen", "fingerprint"}
+
+
+def content_digest(path: Path) -> str:
+    """A digest of what a SQLite file holds: each table's name, columns and rows (sorted), never the file's bytes,
+    which differ between two builds of the same content."""
+    db = sqlite3.connect(path)
+    h = hashlib.sha256()
+    for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"):
+        cols = [r[1] for r in db.execute(f'PRAGMA table_info("{name}")')]
+        h.update(f"\x00{name}({','.join(cols)})".encode())
+        rows = db.execute(f'SELECT * FROM "{name}"').fetchall()
+        if name == "meta":
+            rows = [r for r in rows if r[0] not in VOLATILE_META]
+        for line in sorted(json.dumps(r, ensure_ascii=False, default=str) for r in rows):
+            h.update(line.encode())
+            h.update(b"\n")
+    db.close()
+    return h.hexdigest()
+
+
+def combined(map_digest: str, codes_digest: str) -> str:
+    return hashlib.sha256(f"map:{map_digest}\ncodes:{codes_digest}".encode()).hexdigest()
+
+
+def latest_edition() -> dict | None:
+    """The latest published edition's record (its release's edition.json), with its content digest; None if none."""
+    tags = [t for t in run("git", "ls-remote", "--tags", "origin", "edition-*").split() if t.startswith("refs/tags/edition-")]
+    names = sorted({t[10:].removesuffix("^{}") for t in tags},
+                   key=lambda t: (t.split(".")[0], int(t.split(".")[1]) if "." in t else 1))
+    if not names:
+        return None
+    tag = names[-1]
+    with tempfile.TemporaryDirectory(prefix="pegasus-latest-") as d:
+        run("gh", "release", "download", tag, "-p", "edition.json", "-D", d)
+        rec = json.loads((Path(d) / "edition.json").read_text(encoding="utf-8"))
+        if not rec.get("content_sha256"):  # an edition from before the content digest: hash its own assets
+            run("gh", "release", "download", tag, "-p", "map.sqlite.gz", "-p", "codes.sqlite.gz", "-D", d)
+            digests = []
+            for a in ("map", "codes"):
+                plain = Path(d) / f"{a}.sqlite"
+                with gzip.open(Path(d) / f"{a}.sqlite.gz", "rb") as f, plain.open("wb") as g:
+                    shutil.copyfileobj(f, g)
+                digests.append(content_digest(plain))
+            rec["content_sha256"] = combined(*digests)
+    rec.setdefault("edition", tag)
+    return rec
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dry-run", action="store_true", help="write edition/ and the archive, publish nothing")
     ap.add_argument("--replace", action="store_true", help="re-publish today's edition")
+    ap.add_argument("--force", action="store_true", help="publish even when the content equals the latest edition's")
     args = ap.parse_args()
 
     import pegasus_data
@@ -98,6 +156,14 @@ def main() -> None:
     with codes.open("rb") as f, gzip.open(codes_archive, "wb", compresslevel=9) as g:
         shutil.copyfileobj(f, g)
 
+    map_digest, codes_digest = content_digest(snapshot), content_digest(codes)
+    content = combined(map_digest, codes_digest)
+    last = latest_edition()
+    if last and last.get("content_sha256") == content and not (args.force or args.replace):
+        print(f"Nothing to publish: the map and the codes hold what {last['edition']} holds (content {content[:12]}).")
+        shutil.rmtree(work, ignore_errors=True)
+        return
+
     archive = work / "map.sqlite.gz"
     with snapshot.open("rb") as f, gzip.open(archive, "wb", compresslevel=9) as g:
         shutil.copyfileobj(f, g)
@@ -107,6 +173,8 @@ def main() -> None:
         "edition": tag,
         "date": dt.date.today().isoformat(),
         "published_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "content_sha256": content,
+        "previous": last and last.get("edition"),
         "pegasus_data": {
             "repository": "https://github.com/LeviMelo/pegasus_data",
             "commit": commit,
@@ -119,6 +187,7 @@ def main() -> None:
             "options": json.loads(meta.get("options") or "{}"),
             "schema_version": version,
             "sha256": sha,
+            "content_sha256": map_digest,
             "bytes": snapshot.stat().st_size,
             "asset": "map.sqlite.gz",
             "asset_bytes": archive.stat().st_size,
@@ -126,7 +195,7 @@ def main() -> None:
         },
         "codes": {**codes_summary, "asset": "codes.sqlite.gz", "bytes": codes.stat().st_size,
                   "asset_bytes": codes_archive.stat().st_size,
-                  "sha256": hashlib.sha256(codes.read_bytes()).hexdigest()},
+                  "sha256": hashlib.sha256(codes.read_bytes()).hexdigest(), "content_sha256": codes_digest},
     }
     EDITION_DIR.mkdir(exist_ok=True)
     (EDITION_DIR / "edition.json").write_text(json.dumps(edition, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

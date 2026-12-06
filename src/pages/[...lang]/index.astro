@@ -1,0 +1,55 @@
+---
+import { bothLangs } from "../../lib/i18n";
+export const getStaticPaths = bothLangs;
+import Base from "../../layouts/Base.astro";
+import SkyGraph from "../../components/SkyGraph.astro";
+import Ladder from "../../components/Ladder.astro";
+import { datasets, systems, edition, variables, subjects, links, connected } from "../../lib/data";
+import { i18n } from "../../lib/i18n";
+const { tr, h, fmt } = i18n(Astro.url);
+const ds = datasets();
+const c = edition().counts;
+const sources: Record<string, number> = {};
+for (const d of ds) for (const [k, n] of Object.entries(d.sources as Record<string, number>)) sources[k] = (sources[k] ?? 0) + n;
+const doors = [
+  { href: "/systems/", t: tr("Systems", "Sistemas"), d: tr(`${systems().length} publishers and information systems, each with its datasets on a timeline.`, `${systems().length} publicadores e sistemas de informação, cada um com suas bases em uma linha do tempo.`) },
+  { href: "/datasets/", t: tr("Datasets", "Bases"), d: tr(`${ds.length} entries: what one row is, coverage by year and state, column lifetimes, every column's meaning.`, `${ds.length} entradas: o que é uma linha, cobertura por ano e estado, vida útil das colunas, o significado de cada coluna.`) },
+  { href: "/variables/", t: tr("Columns", "Colunas"), d: tr(`${fmt(variables().length)} column names: every definition, its source, and the datasets that carry it.`, `${fmt(variables().length)} nomes de colunas: cada definição, sua origem e as bases que a contêm.`) },
+  ...(connected() ? [
+    { href: "/subjects/", t: tr("Subjects", "Sujeitos"), d: tr(`${subjects().length} things the data observes, from patients and deaths to facilities and municipalities, with the identifiers that join them.`, `${subjects().length} coisas que os dados observam, de pacientes e óbitos a estabelecimentos e municípios, com os identificadores que as unem.`) },
+    { href: "/routes/", t: tr("Connect two datasets", "Conectar duas bases"), d: tr("A route from one dataset to another, hop by hop, with record-level joins kept apart from aggregate comparisons.", "Uma rota de uma base a outra, passo a passo, com as uniões de registros separadas das comparações de agregados.") },
+    { href: "/links/", t: tr("Record linkages", "Vinculações de registros"), d: tr(`${links().length} linkages between datasets that share no identifier, each judged run by run.`, `${links().length} vinculações entre bases que não compartilham identificador, cada uma avaliada execução por execução.`) },
+  ] : []),
+  { href: "/search/", t: tr("Search", "Busca"), d: tr("Any dataset, column or system, in English or Portuguese, with or without accents.", "Qualquer base, coluna ou sistema, em inglês ou português, com ou sem acentos.") },
+];
+---
+<Base title={tr("Pegasus Encyclopedia", "Enciclopédia Pegasus")} description={tr("An atlas of Brazilian public health data: what each dataset observes, what every column means and where that meaning comes from.", "Um atlas dos dados públicos de saúde do Brasil: o que cada base observa, o que cada coluna significa e de onde vem esse significado.")}>
+  <section class="hero">
+    <div class="hero-text">
+      <h1>{tr("An atlas of Brazilian public health data", "Um atlas dos dados públicos de saúde do Brasil")}</h1>
+      <p>{tr("What each dataset observes, what every column means and where that meaning comes from, and how the datasets connect. Every star is a dataset; the bright hubs are what they observe.", "O que cada base observa, o que cada coluna significa e de onde vem esse significado, e como as bases se conectam. Cada estrela é uma base; os centros brilhantes são aquilo que elas observam.")}</p>
+    </div>
+    <SkyGraph />
+  </section>
+
+  <p class="lede" style="margin-top:2.4rem">{tr(`${c.datasets} datasets from ${c.systems} systems. Of their ${fmt(c.dataset_columns)} columns, ${fmt(c.dataset_columns_described)} are described, each with the source of its meaning; the other ${fmt(c.dataset_columns - c.dataset_columns_described)} are marked undocumented rather than guessed.`, `${c.datasets} bases de ${c.systems} sistemas. Das suas ${fmt(c.dataset_columns)} colunas, ${fmt(c.dataset_columns_described)} estão descritas, cada uma com a origem de seu significado; as outras ${fmt(c.dataset_columns - c.dataset_columns_described)} ficam marcadas como não documentadas, em vez de adivinhadas.`)}</p>
+  <Ladder sources={sources} />
+
+  <nav class="doors" aria-label={tr("Ways in", "Por onde entrar")}>
+    {doors.map((d) => (<a href={h(d.href)}><b>{d.t}</b><span>{d.d}</span></a>))}
+  </nav>
+  {!connected() && <p class="muted small sans" style="margin-top:2rem">{tr("Subjects, shared vocabularies, record linkages and routes between datasets arrive with the connections layer of a later edition.", "Sujeitos, vocabulários compartilhados, vinculações de registros e rotas entre bases chegam com a camada de conexões de uma edição futura.")}</p>}
+</Base>
+<style>
+  .hero { position: relative; background: radial-gradient(ellipse at 30% 20%, #142049 0%, #070d1f 60%); border-radius: 14px; overflow: hidden; margin-top: -0.6rem; color: #e8ecf4; }
+  .hero-text { padding: clamp(1.2rem, 4vw, 2.6rem) clamp(1rem, 4vw, 3rem) 0; max-width: 46rem; }
+  .hero-text h1 { color: #f4efe4; font-size: clamp(1.7rem, 3.6vw, 2.7rem); margin: 0 0 0.6rem; }
+  .hero-text p { color: #b9c3d8; font-size: 1.02rem; margin: 0; }
+  .doors { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0 2rem; margin-top: 2.6rem; border-top: 1px solid var(--rule); }
+  .doors a { text-decoration: none; color: var(--ink); padding: 1.1rem 0; border-bottom: 1px solid var(--rule); display: block; }
+  .doors b { display: block; font-size: 1.3rem; font-weight: 600; margin-bottom: 0.2rem; }
+  .doors b::after { content: ""; display: inline-block; width: 0.45rem; height: 0.45rem; margin-left: 0.5rem; background: var(--star); transform: rotate(45deg) translateY(-0.15rem); }
+  .doors span { color: var(--ink-2); font-family: var(--sans); font-size: 0.9rem; }
+  .doors a:hover b { color: var(--link); }
+  @media (max-width: 520px) { .doors { grid-template-columns: 1fr; } }
+</style>

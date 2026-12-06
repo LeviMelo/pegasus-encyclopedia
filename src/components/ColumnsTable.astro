@@ -1,47 +1,48 @@
 ---
 import Badge from "./Badge.astro";
 import Codes from "./Codes.astro";
-import { LADDER, rung } from "../lib/ladder";
-import { u } from "../lib/data";
+import { LADDER, rung, rungText } from "../lib/ladder";
+import { i18n } from "../lib/i18n";
 interface Props { columns: any[]; validity: Record<string, [number, number, number, number[]][]>; id?: string; codes?: Record<string, any[]> }
 const { columns, validity, id = "cols", codes = {} } = Astro.props;
+const { pt, tr, h, en, name, altName } = i18n(Astro.url);
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const yearsOf = (name: string) => (validity[name] ?? []).map((r) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`)).join(", ");
 const hasSubjects = columns.some((c) => c.subjects);
 const present = LADDER.filter((r) => columns.some((c) => rung(c.source).key === r.key));
 ---
 <div class="filter-row" data-filter={id}>
-  <label class="visually-hidden" for={`${id}-q`}>Filter columns</label>
-  <input type="search" id={`${id}-q`} placeholder="Filter by name or meaning" />
-  <label class="visually-hidden" for={`${id}-s`}>Source of meaning</label>
+  <label class="visually-hidden" for={`${id}-q`}>{tr("Filter columns", "Filtrar colunas")}</label>
+  <input type="search" id={`${id}-q`} placeholder={tr("Filter by name or meaning", "Filtrar por nome ou significado")} />
+  <label class="visually-hidden" for={`${id}-s`}>{tr("Source of meaning", "Origem do significado")}</label>
   <select id={`${id}-s`}>
-    <option value="">Every source of meaning</option>
-    {present.map((r) => <option value={r.key}>{r.label}</option>)}
+    <option value="">{tr("Every source of meaning", "Todas as origens do significado")}</option>
+    {present.map((r) => <option value={r.key}>{rungText(r.key, pt).label}</option>)}
   </select>
-  <span class="count" aria-live="polite"><span data-n>{columns.length}</span> of {columns.length} columns</span>
+  <span class="count" aria-live="polite"><span data-n>{columns.length}</span> {tr("of", "de")} {columns.length} {tr("columns", "colunas")}</span>
 </div>
 <div class="table-wrap" style="max-height:44rem">
   <table class="data" id={id}>
-    <thead><tr><th>Column</th><th>Meaning</th><th>Source of meaning</th><th>Codes</th>{hasSubjects && <th>About</th>}<th>Years present</th></tr></thead>
+    <thead><tr><th>{tr("Column", "Coluna")}</th><th>{tr("Meaning", "Significado")}</th><th>{tr("Source of meaning", "Origem do significado")}</th><th>{tr("Codes", "Códigos")}</th>{hasSubjects && <th>{tr("About", "Sobre")}</th>}<th>{tr("Years present", "Anos presentes")}</th></tr></thead>
     <tbody>
       {columns.map((c) => {
         const k = rung(c.source).key;
         return (
           <tr data-source={k} data-text={fold(`${c.name} ${c.translated_name ?? ""} ${c.official_name ?? ""} ${c.description ?? ""}`)}>
-            <td class="col-name"><a href={u(`/variables/${c.slug}/`)}>{c.name}</a></td>
+            <td class="col-name"><a href={h(`/variables/${c.slug}/`)}>{c.name}</a></td>
             <td class="desc">
               {k === "undocumented" ? (
-                <><em>No document defines this column; no meaning is given.</em>
-                  {c.reasoning && <details><summary class="small">What was searched</summary><p class="small">{c.reasoning}</p></details>}</>
+                <><em>{tr("No document defines this column; no meaning is given.", "Nenhum documento define esta coluna; nenhum significado é dado.")}</em>
+                  {c.reasoning && <details><summary class="small">{tr("What was searched", "O que foi pesquisado")}</summary><p class="small" {...en()}>{c.reasoning}</p></details>}</>
               ) : (
                 <>
-                  {(c.translated_name || c.official_name) && <strong>{c.translated_name ?? c.official_name}</strong>}
-                  {c.official_name && c.translated_name && <span class="pt-name"> ({c.official_name})</span>}
-                  {c.description && <div>{c.description}</div>}
+                  {(c.translated_name || c.official_name) && <strong {...(pt && !c.official_name ? en() : {})}>{name(c)}</strong>}
+                  {altName(c) && <span class="pt-name" {...(pt ? en() : {})}> ({altName(c)})</span>}
+                  {c.description && <div {...en()}>{c.description}</div>}
                   {(c.source_ref || c.reasoning) && (
-                    <details><summary class="small">Where this comes from</summary>
+                    <details><summary class="small">{tr("Where this comes from", "De onde isto vem")}</summary>
                       {c.source_ref && <p class="small mono" style="white-space:pre-wrap;word-break:break-word">{c.source_ref}</p>}
-                      {c.reasoning && <p class="small">{c.reasoning}</p>}
+                      {c.reasoning && <p class="small" {...en()}>{c.reasoning}</p>}
                     </details>
                   )}
                 </>
@@ -50,7 +51,7 @@ const present = LADDER.filter((r) => columns.some((c) => rung(c.source).key === 
             <td><Badge source={c.source} /></td>
             <td class="small codes"><Codes ids={c.codelists?.length ? c.codelists : c.codelist ? c.codelist.split(",") : []} vocab={c.vocab} codes={codes} /></td>
             {hasSubjects && <td class="small">{(c.subjects ?? []).length === 0 ? <span class="faint">—</span> : (c.subjects as any[]).map((x, i) => (
-              <div><a href={u(`/subjects/${x.slug}/`)}>{x.subject}</a> <span class="faint">{x.relation === "names" ? "named" : x.property}</span>{x.join_key && <span class="tag"> {x.join_key}</span>}{x.personal && <> <span class="flag-personal">personal identifier</span></>}</div>
+              <div><a href={h(`/subjects/${x.slug}/`)}>{x.subject}</a> <span class="faint">{x.relation === "names" ? tr("named", "nomeado") : x.property}</span>{x.join_key && <span class="tag"> {x.join_key}</span>}{x.personal && <> <span class="flag-personal">{tr("personal identifier", "identificador pessoal")}</span></>}</div>
             ))}</td>}
             <td class="small" style="white-space:nowrap">{yearsOf(c.name) || <span class="faint">—</span>}</td>
           </tr>

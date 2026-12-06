@@ -1,0 +1,98 @@
+---
+import { bothLangs, i18n } from "../../../lib/i18n";
+export const getStaticPaths = bothLangs;
+import Base from "../../../layouts/Base.astro";
+import Conn from "../../../components/Conn.astro";
+import { LADDER, rungText } from "../../../lib/ladder";
+import { optional, md, links } from "../../../lib/data";
+const { pt, tr, h, fmt, en } = i18n(Astro.url);
+const keys = optional<any[]>("join_keys.json", []);
+const bands = optional<any[]>("verdict_bands.json", []);
+const viable = bands.find((b) => b.band === "viable"), caution = bands.find((b) => b.band === "caution");
+const methods: Record<string, number> = {};
+for (const l of links()) {
+  const full = optional<any>(`links/${l.slug}.json`, null);
+  for (const r of full?.runs ?? []) methods[r.method ?? "not recorded"] = (methods[r.method ?? "not recorded"] ?? 0) + 1;
+}
+---
+<Base title={tr("Guide: reading the encyclopedia", "Guia: como ler a enciclopédia")} nav="guide" index kind={tr("Guide", "Guia")}>
+  <h1>{tr("Guide", "Guia")}</h1>
+  <p class="lede">{tr("Five short explanations of what the pages assume: how datasets connect, where a meaning comes from, what one row is, why a join has a date, and how records are linked when nothing is shared.", "Cinco explicações curtas sobre o que as páginas pressupõem: como as bases se conectam, de onde vem um significado, o que é uma linha, por que uma ligação tem data e como os registros são vinculados quando nada é compartilhado.")}</p>
+  <nav class="toc sans small" aria-label={tr("On this page", "Nesta página")}><a href="#connections">{tr("Five kinds of connection", "Cinco tipos de conexão")}</a> <a href="#provenance">{tr("Where a meaning comes from", "De onde vem um significado")}</a> <a href="#grain">{tr("Grain", "Granularidade")}</a> <a href="#as-of">{tr("Joins with a date", "Ligações com data")}</a> <a href="#linkage">{tr("Linking records", "Vinculando registros")}</a></nav>
+
+  <h2 id="connections">{tr("Five kinds of connection", "Cinco tipos de conexão")}</h2>
+  {pt ? <>
+  <p>Duas bases podem se conectar de cinco maneiras diferentes, e cada uma define o que um estudo pode fazer com elas. Três ligam registros: dizem que esta linha e aquela são sobre a mesma coisa. Duas só permitem comparar contagens: dizem que estas linhas e aquelas podem ser agrupadas pelas mesmas categorias.</p>
+  <dl class="guide-list">
+    <dt><Conn level="record" label="nível de registro" /> Um identificador compartilhado</dt>
+    <dd>As duas bases trazem o mesmo número para a mesma coisa: a AIH de uma internação, a APAC de um tratamento, o CNES de um estabelecimento. As linhas se ligam por igualdade. Confira o que o número identifica (uma AIH é um episódio de cobrança, não um paciente) e quantas linhas trazem cada valor. As <a href={h("/routes/")}>rotas</a> as listam para cada par de bases.</dd>
+    <dt><Conn level="record" label="nível de registro" /> Uma tabela de equivalência</dt>
+    <dd>Uma tabela que converte um identificador em outro, como o CNES de um estabelecimento no CNPJ da sua empresa. As linhas se ligam por meio da tabela, de modo que a ligação vale o que valem a sua cobertura e as suas datas. <a href={h("/crosswalks/")}>Tabelas de equivalência</a></dd>
+    <dt><Conn level="record" label="nível de registro" /> Uma vinculação de registros</dt>
+    <dd>Nada é compartilhado, mas os dois registros declaram fatos sobre a mesma pessoa ou o mesmo evento (data de nascimento, sexo, residência, uma data). Os registros são pareados por esses fatos, e o pareamento tem um erro medido. <a href={h("/links/")}>Vinculações de registros</a></dd>
+    <dt><Conn level="aggregate" label="somente agregados" /> Um vocabulário compartilhado</dt>
+    <dd>As duas usam a mesma classificação: a CID-10 para um diagnóstico ou uma causa de morte, a CBO para uma ocupação. As contagens podem ser postas lado a lado por categoria. Nenhum registro é ligado: óbitos por I21 e internações por I21 são pessoas diferentes, a menos que algo mais as ligue. <a href={h("/vocabularies/")}>Vocabulários</a></dd>
+    <dt><Conn level="aggregate" label="somente agregados" /> Uma relação espacial</dt>
+    <dd>As duas dizem onde algo aconteceu ou onde alguém mora, nos mesmos códigos de município ou em regiões construídas a partir deles. Taxas podem ser calculadas por lugar. Um resultado sobre lugares não é um resultado sobre as pessoas que vivem neles. <a href={h("/context/#geography")}>Níveis geográficos</a></dd>
+  </dl>
+  <p class="note">Uma rota que mistura os dois níveis compara agregados onde um passo não é em nível de registro. Tratar essa rota como uma ligação de registros é fazer passar uma inferência ecológica por uma individual.</p>
+  </> : <>
+  <p>Two datasets can be connected in five different ways, and each decides what a study can do with them. Three join records: they say this row and that row are about the same thing. Two only let you compare counts: they say these rows and those rows can be grouped by the same categories.</p>
+  <dl class="guide-list">
+    <dt><Conn level="record" /> A shared identifier</dt>
+    <dd>Both datasets carry the same number for the same thing: an admission's AIH, a treatment's APAC, a facility's CNES. Rows join on equality. Check what the number identifies (an AIH is a billing episode, not a patient) and how many rows carry each value. <a href={h("/routes/")}>Routes</a> list them per pair of datasets.</dd>
+    <dt><Conn level="record" /> A crosswalk</dt>
+    <dd>A table that turns one identifier into another, such as a facility's CNES into its company's CNPJ. Rows join through the table, so the join is as good as its coverage and its dates. <a href={h("/crosswalks/")}>Crosswalks</a></dd>
+    <dt><Conn level="record" /> A record linkage</dt>
+    <dd>Nothing is shared, but both records state facts about the same person or event (birth date, sex, residence, a date). Records are matched on those facts, and the match has a measured error. <a href={h("/links/")}>Record linkages</a></dd>
+    <dt><Conn level="aggregate" /> A shared vocabulary</dt>
+    <dd>Both use the same classification: ICD-10 for a diagnosis or a cause of death, CBO for an occupation. Counts can be put side by side by category. No record is joined: deaths from I21 and admissions for I21 are different people unless something else links them. <a href={h("/vocabularies/")}>Vocabularies</a></dd>
+    <dt><Conn level="aggregate" /> A spatial relation</dt>
+    <dd>Both say where something happened or where someone lives, in the same municipality codes, or in regions built from them. Rates can be computed per place. A result about places is not a result about the people in them. <a href={h("/context/#geography")}>Geographic levels</a></dd>
+  </dl>
+  <p class="note">A route that mixes the two levels compares aggregates wherever a hop is not at record level. Treating such a route as a record join is an ecological inference passed off as an individual one.</p>
+  </>}
+
+  <h2 id="provenance">{tr("Where a meaning comes from", "De onde vem um significado")}</h2>
+  <p>{tr("Every column's description carries the source it came from, from the strongest to the weakest. When sources disagree, the stronger one is shown. A column no document defines is shown as undocumented, never given a guessed meaning, because a wrong meaning is worse than none.", "A descrição de cada coluna traz a fonte de onde veio, da mais forte à mais fraca. Quando as fontes divergem, a mais forte é a mostrada. Uma coluna que nenhum documento define aparece como não documentada, nunca com um significado suposto, porque um significado errado é pior do que nenhum.")}</p>
+  <ul class="plain entry-list">{LADDER.map((r) => { const t = rungText(r.key, pt); return <li><span class={`ev ev-${r.key}`}><i aria-hidden="true"></i>{t.label}</span> <span class="sub">{tr(`The meaning comes from ${t.long}.`, `O significado vem de ${t.long}.`)}</span></li>; })}</ul>
+  <p>{tr("Code labels have a source too: the publisher's own tables for each system, read in the period each label was valid. The same code can mean different things in two systems, or in two years of one system. ", "Os rótulos de códigos também têm fonte: as tabelas do próprio órgão para cada sistema, lidas no período em que cada rótulo valeu. O mesmo código pode significar coisas diferentes em dois sistemas, ou em dois anos de um mesmo sistema. ")}<a href={h("/codes/")}>{tr("Find a code", "Buscar um código")}</a> {tr("shows every reading.", "mostra todas as leituras.")}</p>
+
+  <h2 id="grain">{tr("Grain: what one row is", "Granularidade: o que é uma linha")}</h2>
+  {pt ? <>
+  <p>Cada entrada de base diz o que é uma linha: uma internação, uma declaração de óbito, uma linha de procedimento de uma cobrança mensal. Contar linhas conta isso e nada mais. Uma internação com três procedimentos pode ser três linhas de uma base e uma linha de outra.</p>
+  <p>Um identificador compartilhado tem uma granularidade de cada lado: uma linha por valor, ou várias. Ligar um lado com várias linhas por valor repete as linhas do outro lado. Ligue primeiro e conte depois, e você conta a coisa errada: cada internação com dez procedimentos é contada dez vezes. Onde o mapa mediu a granularidade de uma chave, a página de rotas diz isso em cada passo; onde não mediu, diz que a granularidade não foi medida.</p>
+  </> : <>
+  <p>Every dataset entry says what one row is: one admission, one death certificate, one procedure line of a monthly bill. Counting rows counts that and nothing else. An admission with three procedures can be three rows of one dataset and one row of another.</p>
+  <p>A shared identifier has a grain on each side: one row per value, or many. Joining a side with many rows per value repeats the other side's rows. Join first, then count the wrong thing, and every admission with ten procedures is counted ten times. Where the map has measured the grain of a key, the routes page says so on each hop; where it has not, it says the grain is not measured.</p>
+  </>}
+
+  <h2 id="as-of">{tr("Joins with a date", "Ligações com data")}</h2>
+  <p>{tr("Some identifiers name something that changes. A facility's register entry is republished every month: its beds, its services, even its owner change, while its CNES code stays the same. A join on such a key has to say which month it means.", "Alguns identificadores nomeiam algo que muda. O registro de um estabelecimento no cadastro é republicado todo mês: os seus leitos, os seus serviços, até o seu proprietário mudam, enquanto o código CNES continua o mesmo. Uma ligação por uma chave assim precisa dizer a que mês se refere.")}</p>
+  {keys.length > 0 && (
+    <ul class="plain entry-list">{keys.map((k) => (
+      <li>
+        <p class="q-text"><span class="mono">{k.name}</span>{k.as_of ? <> {tr("joins as of the record's", "liga conforme o")} <strong>{k.as_of}</strong> {pt && "do registro"}</> : <> {tr("needs no date", "não precisa de data")}</>}.</p>
+        {k.caveats.length > 0 && <ul class="small" {...en()}>{k.caveats.map((c: string) => <li><Fragment set:html={md(c)} /></li>)}</ul>}
+      </li>))}
+    </ul>
+  )}
+  <p>{tr("Joining a 2015 admission to today's facility register answers what the facility is now, not what it was when the patient was treated, and nothing in the result says so.", "Ligar uma internação de 2015 ao cadastro de estabelecimentos de hoje responde o que o estabelecimento é agora, não o que era quando o paciente foi tratado, e nada no resultado avisa isso.")}</p>
+
+  <h2 id="linkage">{tr("Linking records: deterministic and probabilistic", "Vinculando registros: determinístico e probabilístico")}</h2>
+  {pt ? <>
+  <p>Quando duas bases não compartilham identificador, os seus registros ainda podem ser vinculados pelo que ambas declaram. Uma vinculação <strong>determinística</strong> aceita um par quando fatos escolhidos coincidem exatamente, em passagens que vão do conjunto de fatos mais estrito aos mais frouxos; um registro pareado em uma passagem não é oferecido à seguinte. Uma vinculação <strong>probabilística</strong> pontua quanto pesa cada fato que concorda ou discorda e aceita os pares acima de um limiar, de modo que pode parear registros com um erro de digitação ou um campo ausente.</p>
+  <p>De um jeito ou de outro, uma vinculação comete dois tipos de erro: perde pares verdadeiros e liga registros que não são os mesmos. Cada vinculação aqui é julgada por duas medidas tomadas na própria execução. A <em>taxa de acaso</em> é quanto ela pareia registros que não podem ser um par verdadeiro (o mesmo pareamento em uma cópia deslocada, onde não existe par verdadeiro). A <em>concordância reservada</em> é quanto os pares pareados concordam em fatos que não foram usados para pareá-los.</p>
+  </> : <>
+  <p>When two datasets share no identifier, their records can still be linked on what both state. A <strong>deterministic</strong> linkage accepts a pair when chosen facts agree exactly, in passes from the strictest set of facts to looser ones; a record matched in one pass is not offered to the next. A <strong>probabilistic</strong> linkage scores how much each agreeing or disagreeing fact counts and accepts pairs above a threshold, so it can match records with a typo or a missing field.</p>
+  <p>Either way, a linkage makes two kinds of error: it misses true pairs, and it joins records that are not the same. Every linkage here is judged on two measures taken on the run itself. The <em>chance rate</em> is how often it matches records that cannot be a true pair (the same matching on a shifted copy, where no true pair exists). The <em>held-out agreement</em> is how often the matched pairs agree on facts that were not used to match them.</p>
+  </>}
+  {viable && caution && <p>{tr(`A run is viable when its chance rate's 95% upper bound is at most ${viable.chance_upper95_max}% and its held-out agreement at least ${viable.held_out_min}%; to be used with caution, at most ${caution.chance_upper95_max}% and at least ${caution.held_out_min}%. Below that it is not viable.`, `Uma execução é viável quando o limite superior de 95% da sua taxa de acaso é de no máximo ${viable.chance_upper95_max}% e a sua concordância reservada de pelo menos ${viable.held_out_min}%; para ser usada com cautela, no máximo ${caution.chance_upper95_max}% e pelo menos ${caution.held_out_min}%. Abaixo disso é inviável.`)}{viable.min_compared ? tr(` A held-out check counts only when it compares at least ${fmt(viable.min_compared)} pairs.`, ` Uma verificação reservada só conta quando compara pelo menos ${fmt(viable.min_compared)} pares.`) : ""}</p>}
+  {Object.keys(methods).length > 0 && <p class="sub">{tr("This edition's map holds ", "O mapa desta edição guarda ")}{Object.entries(methods).map(([m, n], i) => <>{i ? tr(" and ", " e ") : ""}{fmt(n)} {tr(`${m} runs`, `execuções ${m}`)}</>)} {tr("across", "em")} {links().length} {tr("linkages", "vinculações")}.</p>}
+  <style>
+    .toc { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0 0 1rem; }
+    .guide-list dt { font-family: var(--sans); font-weight: 600; margin-top: 1rem; }
+    .guide-list dd { margin: 0.25rem 0 0 0; max-width: 46rem; }
+    .q-text { margin: 0 0 0.2rem; }
+  </style>
+</Base>

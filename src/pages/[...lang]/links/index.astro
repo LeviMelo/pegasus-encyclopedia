@@ -1,0 +1,32 @@
+---
+import { bothLangs, i18n } from "../../../lib/i18n";
+export const getStaticPaths = bothLangs;
+import Base from "../../../layouts/Base.astro";
+import Missing from "../../../components/Missing.astro";
+import Verdict from "../../../components/Verdict.astro";
+import { links, connected } from "../../../lib/data";
+const { tr, h, fmt, en } = i18n(Astro.url);
+const ls = links();
+---
+<Base title={tr("Record linkages", "Vinculações de registros")} nav="links">
+  <h1>{tr("Record linkages", "Vinculações de registros")}</h1>
+  <p class="lede">{tr("Where no identifier is shared, records of two datasets can still be linked on what both state about the same person or event: birth date, sex, residence, a date. Each linkage here is judged by how often it matches by chance and how well the matches agree on facts held out of the matching.", "Onde não há identificador em comum, os registros de duas bases ainda podem ser vinculados pelo que ambas declaram sobre a mesma pessoa ou o mesmo evento: data de nascimento, sexo, residência, uma data. Cada vinculação aqui é julgada por quão frequentemente acerta por acaso e por quanto os pares concordam em fatos deixados de fora do pareamento.")}</p>
+  {!connected() ? <Missing what={tr("record linkages", "as vinculações de registros")} table="links" /> : (
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>{tr("Linkage", "Vinculação")}</th><th>{tr("From", "De")}</th><th>{tr("To", "Para")}</th><th>{tr("Joins", "Liga")}</th><th>{tr("Best verdict", "Melhor veredito")}</th><th class="num">{tr("Runs", "Execuções")}</th></tr></thead>
+        <tbody>{ls.map((l) => (
+          <tr>
+            <td><a href={h(`/links/${l.slug}/`)} class="mono">{l.name}</a><div class="desc small" {...en()}>{l.description?.split(/(?<=\.)\s/)[0]}</div></td>
+            <td>{l.left ? <a class="mono" href={h(`/datasets/${l.left}/`)}>{l.left}</a> : "—"}</td>
+            <td>{l.right ? <a class="mono" href={h(`/datasets/${l.right}/`)}>{l.right}</a> : "—"}</td>
+            <td class="small">{l.same_event ? tr("the same event", "o mesmo evento") : tr("two events of one person", "dois eventos de uma pessoa")}</td>
+            <td><Verdict v={l.best} /></td>
+            <td class="num">{l.runs}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  )}
+  <p class="small muted sans" style="margin-top:1rem">{tr("The best verdict is the best among a linkage's stored runs; a linkage is usually viable in some years and states and not in others. Open a linkage for every run.", "O melhor veredito é o melhor entre as execuções guardadas da vinculação; uma vinculação costuma ser viável em alguns anos e estados e inviável em outros. Abra uma vinculação para ver todas as execuções.")}</p>
+</Base>

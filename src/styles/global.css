@@ -222,3 +222,10 @@ svg text { font-family: var(--sans); fill: var(--ink-3); }
 /* long calls and identifiers in prose wrap rather than widen the page */
 p code, li code, dd code, td code { overflow-wrap: anywhere; }
 main p, main li, main dd { overflow-wrap: break-word; }
+
+/* language */
+.lang-switch { font-family: var(--sans); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em; text-decoration: none; color: var(--ink-2); border: 1px solid var(--rule-strong); border-radius: 6px; padding: 0.28rem 0.45rem; }
+.lang-switch:hover { color: var(--ink); border-color: var(--ink-3); }
+.en-mark, html[lang="pt-BR"] [data-en]::after { font-family: var(--sans); font-size: 0.62rem; font-weight: 600; letter-spacing: 0.04em; color: var(--ink-3); border: 1px solid var(--rule-strong); border-radius: 3px; padding: 0 0.22rem; vertical-align: 0.12em; }
+html[lang="pt-BR"] [data-en]::after { content: "EN"; margin-left: 0.35rem; display: inline-block; line-height: 1.3; }
+.en-note { color: var(--ink-3); margin: 0 0 1rem; max-width: 46rem; }

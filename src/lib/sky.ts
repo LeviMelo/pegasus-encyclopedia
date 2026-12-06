@@ -19,6 +19,7 @@ export function skyGraph() {
   const bySys = new Map<string, any[]>();
   for (const d of ds) (bySys.get(d.system) ?? bySys.set(d.system, []).get(d.system)!).push(d);
   const sysName = new Map(systems().map((s: any) => [s.code, s.translated_name ?? s.official_name ?? s.code]));
+  const sysPt = new Map(systems().map((s: any) => [s.code, s.official_name ?? s.translated_name ?? s.code]));
   const graph = optional<any>("graph.json", null);
 
   // record-level pairs of datasets: shared identifiers and judged linkages that are not "not viable"
@@ -102,15 +103,15 @@ export function skyGraph() {
   for (const s of sysList) {
     const { x, y } = L.getNodeAttributes(s);
     const list = bySys.get(s)!;
-    g.addNode(`system:${s}`, { kind: "system", label: s, name: sysName.get(s), x, y, size: 0.5 });
+    g.addNode(`system:${s}`, { kind: "system", label: s, name: sysName.get(s), pt: sysPt.get(s), x, y, size: 0.5 });
     // the constellation's name, outside its disc along the ring's radius, aligned away from the centre
     const th = Math.atan2(y, x), out = radius(list.length) + 1.5, c = Math.cos(th);
-    g.addNode(`name:${s}`, { kind: "sysname", label: s, name: sysName.get(s), x: x + c * out, y: y + Math.sin(th) * out, size: 0.1,
+    g.addNode(`name:${s}`, { kind: "sysname", label: s, name: sysName.get(s), pt: sysPt.get(s), x: x + c * out, y: y + Math.sin(th) * out, size: 0.1,
       align: c > 0.35 ? "left" : c < -0.35 ? "right" : "center" });
     const step = radius(list.length) / Math.sqrt(list.length + 0.5);
     [...list].sort((a, b) => (b.columns_total ?? 0) - (a.columns_total ?? 0)).forEach((d, i) => {
       const r = step * Math.sqrt(i + 0.5), a = i * GOLDEN;
-      g.addNode(d.code, { kind: "dataset", system: s, label: d.code, name: d.translated_name ?? d.official_name ?? "",
+      g.addNode(d.code, { kind: "dataset", system: s, label: d.code, name: d.translated_name ?? d.official_name ?? "", pt: d.official_name ?? d.translated_name ?? "",
         x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, size: 1.6 + Math.log10((d.columns_total ?? 1) + 1) * 0.9 });
     });
   }

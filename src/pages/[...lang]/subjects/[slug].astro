@@ -1,0 +1,75 @@
+---
+import { withLangs, i18n } from "../../../lib/i18n";
+import Base from "../../../layouts/Base.astro";
+import Conn from "../../../components/Conn.astro";
+import Verdict from "../../../components/Verdict.astro";
+import { subjects, links, loadFresh, KIND_LABEL, kindLabel } from "../../../lib/data";
+export function getStaticPaths() { return withLangs(subjects().map((s) => ({ params: { slug: s.slug } }))); }
+const { pt, tr, h, en, dsName } = i18n(Astro.url);
+const s = loadFresh(`subjects/${Astro.params.slug}.json`);
+const ds = s.datasets_list as any[];
+const keys = [...new Set(ds.flatMap((d) => d.keys))];
+// linkages the map declares about this subject: the person both sides' records are about
+const rel = links().filter((l) => l.person_left === s.subject || l.person_right === s.subject);
+const personal = ds.reduce((a, d) => a + d.personal, 0);
+const PROP = (c: any) => c.relation === "names" ? tr(`names a ${s.subject}`, `nomeia um(a) ${s.subject}`) : c.property;
+const kindName = KIND_LABEL[s.kind] ? kindLabel(s.kind, pt) : tr("Not yet defined", "Ainda não definido");
+---
+<Base title={s.subject} description={s.what ?? undefined} index kind={tr("Subject", "Sujeito")} nav="subjects">
+  <div class="crumbs sans" data-pagefind-ignore><a href={h("/subjects/")}>{tr("Subjects", "Sujeitos")}</a> / {kindName}</div>
+  <h1 data-pagefind-meta="title" data-pagefind-weight="8">{s.subject}</h1>
+  {s.what ? <p class="lede" {...en()}>{s.what}</p> : <p class="note">{tr("The map does not define this subject yet.", "O mapa ainda não define este sujeito.")}</p>}
+  <dl class="facts" data-pagefind-ignore>
+    <div><dt>{tr("Datasets", "Bases")}</dt><dd>{s.datasets}</dd></div>
+    <div><dt>{tr("Columns describing it", "Colunas que o descrevem")}</dt><dd>{s.columns}</dd></div>
+    <div><dt>{tr("Columns naming one", "Colunas que o nomeiam")}</dt><dd>{s.named_by ?? 0}</dd></div>
+    {keys.length > 0 && <div><dt>{tr("Joined by", "Ligado por")}</dt><dd>{keys.join(", ")}</dd></div>}
+    {personal > 0 && <div><dt>{tr("Personal identifiers", "Identificadores pessoais")}</dt><dd>{personal} {tr("columns", "colunas")}</dd></div>}
+  </dl>
+
+  {keys.length > 0 && (
+    <>
+      <h2>{tr("Joining its records", "Ligando os seus registros")}</h2>
+      <p class="section-intro">{tr(`These identifiers carry the same ${s.subject} across datasets, so records can be joined. How many rows share one value decides what a joined count means.`, `Estes identificadores levam o mesmo ${s.subject} de uma base a outra, de modo que os registros podem ser ligados. Quantas linhas compartilham um mesmo valor define o que significa uma contagem ligada.`)}</p>
+      <ul class="plain entry-list">
+        {keys.map((k) => (
+          <li><Conn level="record" label={tr(`identifier ${k}`, `identificador ${k}`)} />
+            <span class="sub">{ds.filter((d) => d.keys.includes(k)).map((d, i) => {
+              const c = d.columns.find((c: any) => c.join_key === k);
+              return <>{i > 0 && "; "}<a class="mono" href={h(`/datasets/${d.dataset}/`)}>{d.dataset}</a> <span class="mono">{c?.column_name}</span> ({c?.grain === "one" ? tr("one row per value", "uma linha por valor") : c?.grain === "many" ? tr("many rows per value", "várias linhas por valor") : tr("rows per value not measured", "linhas por valor não medidas")}{c?.as_of ? tr(`, as of the record's ${c.as_of}`, `, conforme o ${c.as_of} do registro`) : ""})</>;
+            })}</span></li>
+        ))}
+      </ul>
+    </>
+  )}
+
+  {rel.length > 0 && (
+    <>
+      <h2>{tr("Record linkages", "Vinculações de registros")}</h2>
+      <ul class="plain entry-list">
+        {rel.map((l) => <li><a href={h(`/links/${l.slug}/`)} class="mono">{l.name}</a> <Verdict v={l.best} /><span class="sub">{l.left} {tr("to", "para")} {l.right}{l.same_event ? tr(", the same event on both sides", ", o mesmo evento nos dois lados") : tr(", two events of one person", ", dois eventos de uma mesma pessoa")}</span></li>)}
+      </ul>
+    </>
+  )}
+
+  <h2>{tr("Datasets observing it", "Bases que o observam")}</h2>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>{tr("Dataset", "Base")}</th><th>{tr("What its columns say about it", "O que as suas colunas dizem sobre ele")}</th><th>{tr("Years", "Anos")}</th></tr></thead>
+      <tbody>
+        {ds.map((d) => (
+          <tr>
+            <td style="white-space:nowrap"><a class="mono" href={h(`/datasets/${d.dataset}/`)}>{d.dataset}</a><div class="faint small">{dsName(d.dataset, d.dataset_name)}</div></td>
+            <td class="desc">
+              {d.columns.map((c: any, i: number) => (
+                <>{i > 0 && ", "}<span title={`${c.role} (${c.kind ?? tr("kind not stated", "tipo não declarado")})`}><span class="mono">{c.column_name}</span> {c.relation === "names" ? PROP(c) : <span {...en()}>{PROP(c)}</span>}</span>{c.join_key && <span class="tag"> {c.join_key}</span>}{c.personal_identifier ? <span class="flag-personal"> {tr("personal identifier", "identificador pessoal")}</span> : ""}</>
+              ))}
+            </td>
+            <td style="white-space:nowrap">{d.years ? `${d.years[0]}–${d.years[1]}` : <span class="faint">—</span>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  {s.uncovered?.length > 0 && <p class="figcap">{tr("Also described in templates that cover no single dataset: ", "Descrito também em modelos que não cobrem uma base específica: ")}{s.uncovered.map((x: any) => x.name).join(", ")}.</p>}
+</Base>

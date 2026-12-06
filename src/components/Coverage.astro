@@ -1,7 +1,9 @@
 ---
 // Year × state: a file published or not, with the layout generations along the year axis (DESIGN §4.2).
+import { i18n } from "../lib/i18n";
 interface Props { coverage: [number | null, string | null, number][]; generations: any[] }
 const { coverage, generations } = Astro.props;
+const { tr, fmt } = i18n(Astro.url);
 
 const REGIONS: [string, string[]][] = [
   ["North", ["RO", "AC", "AM", "RR", "PA", "AP", "TO"]],
@@ -11,6 +13,7 @@ const REGIONS: [string, string[]][] = [
   ["Centre-West", ["MS", "MT", "GO", "DF"]],
 ];
 const STATES = REGIONS.flatMap(([, s]) => s);
+const REGION_PT: Record<string, string> = { North: "Norte", Northeast: "Nordeste", Southeast: "Sudeste", South: "Sul", "Centre-West": "Centro-Oeste" };
 const NATIONAL: Record<string, string> = { BR: "BR", NA: "NA", "": "none" };
 
 const cell = new Map<string, number>();
@@ -58,48 +61,48 @@ const tick = (y: number) => years.length <= 12 || y % 5 === 0;
 const boundaries = new Set(gens.map((g) => g.year_min));
 const total = coverage.reduce((a, c) => a + c[2], 0);
 const present = [...cell.values()].length;
-const short = (l: string[]) => (l.length > 8 ? l.slice(0, 8).join(", ") + ` and ${l.length - 8} more` : l.join(", "));
+const short = (l: string[]) => (l.length > 8 ? l.slice(0, 8).join(", ") + ` ${tr("and", "e")} ${l.length - 8} ${tr("more", "mais")}` : l.join(", "));
 ---
 {years.length === 0 ? (
-  <p class="note">No published file of this dataset is dated by year in this edition's map{undated ? ` (${undated} undated file${undated > 1 ? "s" : ""})` : ""}.</p>
+  <p class="note">{tr("No published file of this dataset is dated by year in this edition's map", "Nenhum arquivo publicado desta base tem data por ano no mapa desta edição")}{undated ? tr(` (${undated} undated file${undated > 1 ? "s" : ""})`, ` (${undated} ${undated > 1 ? "arquivos sem data" : "arquivo sem data"})`) : ""}.</p>
 ) : (
   <div class="figure">
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img"
-      aria-label={`Files published by year and state, ${y0} to ${y1}: ${present} year-state cells with files, ${total} files in all.`}>
+      aria-label={tr(`Files published by year and state, ${y0} to ${y1}: ${present} year-state cells with files, ${total} files in all.`, `Arquivos publicados por ano e estado, de ${y0} a ${y1}: ${present} células ano-estado com arquivos, ${total} arquivos no total.`)}>
       {years.filter(tick).map((y) => (
         <text x={x(y) + CW / 2} y={TOP - 8} text-anchor="middle" font-size="10">{y}</text>
       ))}
       {rows.map((r, i) => (
         <g>
-          {r.group && <text x={0} y={rowY[i] + CH - 2} font-size="10" font-weight="500" style="fill:var(--ink-2)">{r.group === "Not split by state" ? "" : r.group}</text>}
+          {r.group && <text x={0} y={rowY[i] + CH - 2} font-size="10" font-weight="500" style="fill:var(--ink-2)">{r.group === "Not split by state" ? "" : REGION_PT[r.group] && tr(r.group, REGION_PT[r.group])}</text>}
           <text x={LW - 8} y={rowY[i] + CH - 2} text-anchor="end" font-size="10" font-family="var(--mono)">{r.label}</text>
           {years.map((y) => {
             const n = cell.get(`${y}|${r.key}`);
             return <rect x={x(y)} y={rowY[i]} width={CW} height={CH} rx="2"
               style={`fill:var(${n ? "--cov-on" : "--cov-off"})`}
-              data-tip={`${r.key === "" ? "No state" : r.label}, ${y}: ${n ? `${n} file${n > 1 ? "s" : ""} published` : "no file published"}`} />;
+              data-tip={`${r.key === "" ? tr("No state", "Sem estado") : r.label}, ${y}: ${n ? tr(`${n} file${n > 1 ? "s" : ""} published`, `${fmt(n)} ${n > 1 ? "arquivos publicados" : "arquivo publicado"}`) : tr("no file published", "nenhum arquivo publicado")}`} />;
           })}
         </g>
       ))}
       {rows.some((r) => r.group === "Not split by state") && (
-        <text x={0} y={rowY[rows.findIndex((r) => r.group === "Not split by state")] - 4} font-size="10" font-weight="500" style="fill:var(--ink-2)">Not split by state</text>
+        <text x={0} y={rowY[rows.findIndex((r) => r.group === "Not split by state")] - 4} font-size="10" font-weight="500" style="fill:var(--ink-2)">{tr("Not split by state", "Sem divisão por estado")}</text>
       )}
       {[...boundaries].filter((b) => b > y0).map((b) => (
         <line x1={x(b) - G / 2} x2={x(b) - G / 2} y1={TOP - 4} y2={gridH} style="stroke:var(--gen)" stroke-width="1" stroke-dasharray="2 3" />
       ))}
-      <text x={LW - 8} y={genTop + GH} text-anchor="end" font-size="10">Layouts</text>
+      <text x={LW - 8} y={genTop + GH} text-anchor="end" font-size="10">{tr("Layouts", "Layouts")}</text>
       {gens.map((g, i) => (
         <rect x={x(g.year_min)} y={genTop + genLane[i] * (GH + 3)} width={Math.max(CW, (g.year_max - g.year_min + 1) * (CW + G) - G)} height={GH} rx="3.5"
           style="fill:var(--gen)" opacity="0.85"
-          data-tip={`Layout ${i + 1}: ${g.field_count} columns, ${g.year_min === g.year_max ? g.year_min : `${g.year_min}–${g.year_max}`}, ${g.files} files.` +
-            (g.added.length ? ` Adds ${short(g.added)}.` : "") + (g.dropped.length ? ` Drops ${short(g.dropped)}.` : "")} />
+          data-tip={tr(`Layout ${i + 1}: ${g.field_count} columns, ${g.year_min === g.year_max ? g.year_min : `${g.year_min}–${g.year_max}`}, ${g.files} files.`, `Layout ${i + 1}: ${g.field_count} colunas, ${g.year_min === g.year_max ? g.year_min : `${g.year_min}–${g.year_max}`}, ${g.files} arquivos.`) +
+            (g.added.length ? ` ${tr("Adds", "Acrescenta")} ${short(g.added)}.` : "") + (g.dropped.length ? ` ${tr("Drops", "Retira")} ${short(g.dropped)}.` : "")} />
       ))}
     </svg>
     <div class="legend">
-      <span><span class="sw" style="background:var(--cov-on)"></span>file published</span>
-      <span><span class="sw" style="background:var(--cov-off)"></span>no file</span>
-      <span><span class="sw" style="background:var(--gen);height:0.45rem;border-radius:4px"></span>layout generation (one bar per distinct set of columns; dashed lines where a new one starts)</span>
+      <span><span class="sw" style="background:var(--cov-on)"></span>{tr("file published", "arquivo publicado")}</span>
+      <span><span class="sw" style="background:var(--cov-off)"></span>{tr("no file", "sem arquivo")}</span>
+      <span><span class="sw" style="background:var(--gen);height:0.45rem;border-radius:4px"></span>{tr("layout generation (one bar per distinct set of columns; dashed lines where a new one starts)", "geração de layout (uma barra por conjunto distinto de colunas; linhas tracejadas onde começa um novo)")}</span>
     </div>
-    {undated > 0 && <p class="figcap">{undated} more file{undated > 1 ? "s are" : " is"} not dated by year and not drawn.</p>}
+    {undated > 0 && <p class="figcap">{undated} {tr(`more file${undated > 1 ? "s are" : " is"} not dated by year and not drawn.`, `${undated > 1 ? "outros arquivos não têm" : "outro arquivo não tem"} data por ano e não ${undated > 1 ? "foram desenhados" : "foi desenhado"}.`)}</p>}
   </div>
 )}

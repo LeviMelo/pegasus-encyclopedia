@@ -1,0 +1,29 @@
+---
+import { withLangs } from "../../../../lib/i18n";
+import Base from "../../../../layouts/Base.astro";
+import Badge from "../../../../components/Badge.astro";
+import { variables } from "../../../../lib/data";
+import { i18n } from "../../../../lib/i18n";
+const letter = (n: string) => { const c = n.normalize("NFD")[0].toUpperCase(); return /[A-Z]/.test(c) ? c : "0"; };
+export function getStaticPaths() {
+  const ls = new Set(variables().map((v) => { const c = v.name.normalize("NFD")[0].toUpperCase(); return /[A-Z]/.test(c) ? c : "0"; }));
+  return withLangs([...ls].map((l) => ({ params: { l } })));
+}
+const { tr, h, fmt, en } = i18n(Astro.url);
+const { l } = Astro.params;
+const vs = variables().filter((v) => letter(v.name) === l).sort((a, b) => a.name.localeCompare(b.name));
+---
+<Base title={`${tr("Columns", "Colunas")}: ${l === "0" ? tr("other", "outras") : l}`} nav="variables">
+  <div class="crumbs sans"><a href={h("/variables/")}>{tr("Columns", "Colunas")}</a> / {l === "0" ? tr("other", "outras") : l}</div>
+  <h1>{tr("Columns starting with", "Colunas que começam com")} {l === "0" ? tr("a digit or symbol", "um dígito ou símbolo") : l}</h1>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>{tr("Column", "Coluna")}</th><th>{tr("Meaning (best documented)", "Significado (o mais bem documentado)")}</th><th>{tr("Source", "Origem")}</th><th class="num">{tr("Datasets", "Bases")}</th><th>{tr("Systems", "Sistemas")}</th></tr></thead>
+      <tbody>{vs.map((v) => (
+        <tr><td class="col-name"><a href={h(`/variables/${v.slug}/`)}>{v.name}</a></td>
+          <td class="desc">{v.title ? <span {...en()}>{v.title}</span> : <em class="faint">{tr("undocumented", "não documentado")}</em>}</td><td><Badge source={v.source} /></td>
+          <td class="num">{fmt(v.datasets)}</td><td class="mono small">{v.systems.join(", ")}</td></tr>
+      ))}</tbody>
+    </table>
+  </div>
+</Base>

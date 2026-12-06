@@ -1,0 +1,53 @@
+---
+import { bothLangs, i18n } from "../../../lib/i18n";
+export const getStaticPaths = bothLangs;
+import Base from "../../../layouts/Base.astro";
+import Missing from "../../../components/Missing.astro";
+import { optional, md } from "../../../lib/data";
+const { tr, en } = i18n(Astro.url);
+const q = optional<any[]>("open_questions.json", []);
+const open = q.filter((r) => r.scope === "project" && !r.resolution);
+const settled = q.filter((r) => r.scope === "catalog");
+const areas = [...new Set(settled.map((r) => r.area ?? "other"))].sort((a, b) => settled.filter((r) => (r.area ?? "other") === b).length - settled.filter((r) => (r.area ?? "other") === a).length);
+---
+<Base title={tr("Open and settled questions", "Questões em aberto e resolvidas")} nav="about" index kind={tr("Questions", "Questões")}>
+  <h1>{tr("Open and settled questions", "Questões em aberto e resolvidas")}</h1>
+  <p class="lede">{tr("What is not yet known about the data and its reading, and what was asked and answered on the way. A gap is shown, not hidden: a question still open here is a place where a study should look twice.", "O que ainda não se sabe sobre os dados e a sua leitura, e o que foi perguntado e respondido pelo caminho. Uma lacuna é mostrada, não escondida: uma questão ainda em aberto aqui é um lugar onde um estudo deve olhar duas vezes.")}</p>
+  {q.length === 0 ? <Missing what={tr("open questions", "as questões em aberto")} table="open_questions" /> : (
+    <>
+      <h2 id="open">{tr("Open", "Em aberto")}</h2>
+      <p class="section-intro">{tr(`${open.length} questions are open in pegasus_data, most about how it reads and stores the data. Each says what it holds up and what would settle it.`, `${open.length} questões estão em aberto no pegasus_data, a maioria sobre como ele lê e guarda os dados. Cada uma diz o que ela atrasa e o que a resolveria.`)}</p>
+      <ul class="plain entry-list">{open.map((r) => (
+        <li id={`q-${r.key}`}>
+          <p class="q-text"><span class="mono faint">{r.key}</span> <span {...en()}><Fragment set:html={md(r.question)} /></span></p>
+          {r.status && r.status !== "open" && <p class="sub">{tr("Status: ", "Situação: ")}<span {...en()}>{r.status}</span></p>}
+          {r.blocking && <p class="sub">{tr("Holds up: ", "Atrasa: ")}<span {...en()}><Fragment set:html={md(r.blocking)} /></span></p>}
+          {r.how_to_resolve && <p class="sub">{tr("Settled by: ", "Resolvida por: ")}<span {...en()}><Fragment set:html={md(r.how_to_resolve)} /></span></p>}
+        </li>))}
+      </ul>
+      <h2 id="settled">{tr("Settled", "Resolvidas")}</h2>
+      <p class="section-intro">{tr(`${settled.length} questions about the files and their meaning, each with the answer and how it was found.`, `${settled.length} questões sobre os arquivos e o seu significado, cada uma com a resposta e como ela foi encontrada.`)}</p>
+      {areas.map((a) => {
+        const rs = settled.filter((r) => (r.area ?? "other") === a);
+        return (
+          <details class="q-area">
+            <summary><span class="sans" {...en()}>{a}</span> <span class="sub-inline">{rs.length} {tr("questions", "questões")}</span></summary>
+            <ul class="plain entry-list">{rs.map((r) => (
+              <li id={`q-${r.key}`}>
+                <p class="q-text" {...en()}><Fragment set:html={md(r.question)} /></p>
+                {r.resolution && <p class="sub" {...en()}><Fragment set:html={md(r.resolution)} /></p>}
+              </li>))}
+            </ul>
+          </details>
+        );
+      })}
+    </>
+  )}
+  <style>
+    .q-text { margin: 0 0 0.2rem; }
+    .faint { color: var(--ink-3); font-size: 0.8rem; }
+    .q-area { border-top: 1px solid var(--rule); padding: 0.5rem 0; }
+    .q-area summary { cursor: pointer; font-size: 1.05rem; }
+    .sub-inline { font-family: var(--sans); font-size: 0.8rem; color: var(--ink-3); }
+  </style>
+</Base>

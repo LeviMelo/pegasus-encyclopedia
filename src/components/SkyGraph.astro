@@ -4,18 +4,19 @@
 import Sky from "./Sky.astro";
 import { skyGraph } from "../lib/sky";
 import { connected } from "../lib/data";
+import { i18n } from "../lib/i18n";
 const data = connected() ? skyGraph() : null;
-const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+const { tr, root: BASE } = i18n(Astro.url);
 ---
 {data ? (
   <div class="skygraph" data-base={BASE}>
-    <div class="sky-canvas" id="sky-canvas" role="img" aria-label="The connection graph: each system a constellation of its datasets, subjects as bright hubs placed among the systems that observe them, record-level joins as lines between systems. Point at a star or a hub to see its connections; select it to open its page."></div>
+    <div class="sky-canvas" id="sky-canvas" role="img" aria-label={tr("The connection graph: each system a constellation of its datasets, subjects as bright hubs placed among the systems that observe them, record-level joins as lines between systems. Point at a star or a hub to see its connections; select it to open its page.", "O grafo de conexões: cada sistema é uma constelação de suas bases, os sujeitos são centros brilhantes entre os sistemas que os observam, as ligações de registros são linhas entre sistemas. Aponte uma estrela ou um centro para ver suas conexões; selecione para abrir a página.")}></div>
     <noscript><Sky /></noscript>
     <script is:inline type="application/json" id="sky-data" set:html={JSON.stringify(data)}></script>
     <form class="sky-controls" onsubmit="return false">
-      <label><input type="checkbox" data-show="subject" checked /> subjects</label>
-      <label><input type="checkbox" data-show="systems" checked /> <i class="sw-rec"></i>records joined between systems</label>
-      <label><input type="checkbox" data-show="vocabulary" /> <i class="sw-agg"></i>shared classifications and places (aggregates only)</label>
+      <label><input type="checkbox" data-show="subject" checked /> {tr("subjects", "sujeitos")}</label>
+      <label><input type="checkbox" data-show="systems" checked /> <i class="sw-rec"></i>{tr("records joined between systems", "registros unidos entre sistemas")}</label>
+      <label><input type="checkbox" data-show="vocabulary" /> <i class="sw-agg"></i>{tr("shared classifications and places (aggregates only)", "classificações e lugares compartilhados (somente agregados)")}</label>
     </form>
   </div>
 ) : <Sky />}
@@ -25,7 +26,9 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
   const host = document.getElementById("sky-canvas");
   const raw = document.getElementById("sky-data");
   if (host && raw) {
+    const PT = document.documentElement.lang === "pt-BR";
     const base = (host.parentElement as HTMLElement).dataset.base ?? "";
+    const pbase = base + (PT ? "/pt" : "");
     const show: Record<string, boolean> = { subject: true, systems: true, vocabulary: false };
     try {
       const g = Graph.from(JSON.parse(raw.textContent || "{}"));
@@ -66,8 +69,9 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
           ctx.fillText(d.label, x, d.y + 4);
         },
         defaultDrawNodeHover: (ctx: CanvasRenderingContext2D, d: any) => {
-          const text = d.kind === "dataset" && d.name ? `${d.label}  ${d.name}` : d.kind === "sysname" ? `${d.label}  ${d.name ?? ""}`
-            : `${d.label}  ${d.kind === "subject" ? "observed by" : "used by"} ${d.datasets} datasets`;
+          const nm = (PT && d.pt) || d.name;
+          const text = d.kind === "dataset" && nm ? `${d.label}  ${nm}` : d.kind === "sysname" ? `${d.label}  ${nm ?? ""}`
+            : `${d.label}  ${d.kind === "subject" ? (PT ? "observado por" : "observed by") : (PT ? "usado por" : "used by")} ${d.datasets} ${PT ? "bases" : "datasets"}`;
           ctx.font = "500 12px IBM Plex Sans, sans-serif";
           const w = ctx.measureText(text).width, h = 20, x = d.x + d.size + 4, y = d.y - h / 2;
           ctx.fillStyle = "rgba(16,26,54,0.94)"; ctx.strokeStyle = "rgba(224,181,98,0.6)";
@@ -105,15 +109,15 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
       sigma.on("leaveNode", () => { hovered = null; near.clear(); host.style.cursor = ""; sigma.refresh(); });
       sigma.on("clickNode", ({ node }) => {
         const a = g.getNodeAttributes(node);
-        location.href = a.kind === "subject" ? `${base}/subjects/${a.slug}/` : a.kind === "vocabulary" ? `${base}/vocabularies/${a.slug}/`
-          : a.kind === "system" || a.kind === "sysname" ? `${base}/systems/${node.split(":")[1]}/` : `${base}/datasets/${node}/`;
+        location.href = a.kind === "subject" ? `${pbase}/subjects/${a.slug}/` : a.kind === "vocabulary" ? `${pbase}/vocabularies/${a.slug}/`
+          : a.kind === "system" || a.kind === "sysname" ? `${pbase}/systems/${node.split(":")[1]}/` : `${pbase}/datasets/${node}/`;
       });
       document.querySelectorAll<HTMLInputElement>(".sky-controls input").forEach((box) => {
         show[box.dataset.show!] = box.checked;
         box.addEventListener("change", () => { show[box.dataset.show!] = box.checked; sigma.refresh(); });
       });
     } catch (err) {
-      host.innerHTML = '<p style="color:#b9c3d8;padding:1rem;font-family:var(--sans)">The interactive sky needs WebGL, which this browser does not offer. Browse <a style="color:#e0b562" href="' + base + '/systems/">systems</a> or <a style="color:#e0b562" href="' + base + '/subjects/">subjects</a>.</p>';
+      host.innerHTML = '<p style="color:#b9c3d8;padding:1rem;font-family:var(--sans)">' + (PT ? 'O céu interativo precisa de WebGL, que este navegador não oferece. Explore os <a style="color:#e0b562" href="' + pbase + '/systems/">sistemas</a> ou os <a style="color:#e0b562" href="' + pbase + '/subjects/">sujeitos</a>.' : 'The interactive sky needs WebGL, which this browser does not offer. Browse <a style="color:#e0b562" href="' + pbase + '/systems/">systems</a> or <a style="color:#e0b562" href="' + pbase + '/subjects/">subjects</a>.') + '</p>';
     }
   }
 </script>

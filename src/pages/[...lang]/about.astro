@@ -1,0 +1,37 @@
+---
+import { bothLangs } from "../../lib/i18n";
+export const getStaticPaths = bothLangs;
+import Base from "../../layouts/Base.astro";
+import { LADDER, rungText } from "../../lib/ladder";
+import { i18n } from "../../lib/i18n";
+import { edition } from "../../lib/data";
+const { pt, tr } = i18n(Astro.url);
+const cur = edition().edition;
+const date = cur?.date ?? new Date().toISOString().slice(0, 10);
+const site = "https://levimelo.github.io/pegasus-encyclopedia/";
+---
+<Base title={tr("About and how to cite", "Sobre e como citar")} nav="about">
+  <h1>{tr("About", "Sobre")}</h1>
+  <p class="lede">{tr("The Pegasus Encyclopedia describes Brazilian public health data as an atlas: what each dataset observes, what each column means, where that meaning comes from, and how the datasets connect.", "A Enciclopédia Pegasus descreve os dados públicos de saúde do Brasil como um atlas: o que cada base observa, o que cada coluna significa, de onde vem esse significado e como as bases se conectam.")}</p>
+  {pt ? <p>Cada página é gerada a partir de um único mapa: a descrição que o <a href="https://github.com/LeviMelo/pegasus_data">pegasus_data</a> (PEGAr dados do SUS) mantém dos dados que lê. O mesmo mapa responde aos comandos de busca e descrição dessa biblioteca, de modo que o site e a biblioteca nunca divergem. Nada aqui é escrito à parte: um fato que falta em uma página falta no mapa, e é acrescentado lá.</p>
+  : <p>Every page is generated from one map: the description that <a href="https://github.com/LeviMelo/pegasus_data">pegasus_data</a> (PEGAr dados do SUS) keeps of the data it reads. The same map answers that library's own search and description commands, so the site and the library never disagree. Nothing here is written separately: a fact missing from a page is missing from the map, and is added there.</p>}
+
+  <h2>{tr("Where a meaning comes from", "De onde vem um significado")}</h2>
+  <p>{tr("Every column carries the source of its meaning, from the strongest to the weakest. A column no document defines is shown as undocumented; its meaning is never guessed, because a wrong meaning is worse than none.", "Cada coluna traz a origem de seu significado, da mais forte à mais fraca. Uma coluna que nenhum documento define aparece como não documentada; seu significado nunca é adivinhado, porque um significado errado é pior que nenhum.")}</p>
+  <ul class="plain entry-list">
+    {LADDER.map((r) => (
+      <li><span class={`ev ev-${r.key}`}><i aria-hidden="true"></i>{rungText(r.key, pt).label}</span> <span class="sub">{tr("The meaning comes from", "O significado vem de")} {rungText(r.key, pt).long}.</span></li>
+    ))}
+  </ul>
+
+  <h2>{tr("How to cite", "Como citar")}</h2>
+  <p>{tr("Cite the edition you read, so that a reader can see the same map:", "Cite a edição que você leu, para que outro leitor veja o mesmo mapa:")}</p>
+  <pre class="howto" style="white-space:pre-wrap">Amorim, L. de M. {tr("Pegasus Encyclopedia: an atlas of Brazilian public health data. Edition", "Enciclopédia Pegasus: um atlas dos dados públicos de saúde do Brasil. Edição")} {date}. {site}{cur ? tr(` Generated from pegasus_data ${cur.pegasus_data.commit.slice(0, 8)}.`, ` Gerada do pegasus_data ${cur.pegasus_data.commit.slice(0, 8)}.`) : ""}</pre>
+  <p class="small muted">{tr("Each edition is a release of the site's repository with its map attached, so the cited edition can be opened and checked.", "Cada edição é uma versão publicada do repositório do site com seu mapa anexado, de modo que a edição citada pode ser aberta e conferida.")}</p>
+
+  <h2>{tr("Author", "Autor")}</h2>
+  <p>Levi de Melo Amorim, Núcleo de Excelência em Tecnologias Educacionais (NEES) {tr("and", "e")} Faculdade de Medicina (FAMED), Universidade Federal de Alagoas (UFAL).</p>
+
+  <h2>{tr("Licence", "Licença")}</h2>
+  <p>{tr("The site's code is under the MIT licence. The data described are public data of the Brazilian Ministry of Health (DATASUS), IBGE and the other publishers named on each page. Only descriptions are published here: no records and no personal data.", "O código do site está sob a licença MIT. Os dados descritos são dados públicos do Ministério da Saúde (DATASUS), do IBGE e dos demais publicadores citados em cada página. Aqui se publicam apenas descrições: nenhum registro e nenhum dado pessoal.")}</p>
+</Base>

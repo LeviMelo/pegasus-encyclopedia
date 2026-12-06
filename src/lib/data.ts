@@ -38,14 +38,22 @@ export const optional = <T = any>(rel: string, fallback: T): T => (exists(rel) ?
 export const KIND_LABEL: Record<string, string> = {
   person: "People", event: "Events", institution: "Institutions", place: "Places", thing: "Things", aggregate: "Aggregates",
 };
-export const VERDICT: Record<string, { label: string; tone: string }> = {
-  viable: { label: "Viable", tone: "good" },
-  "use with caution": { label: "Use with caution", tone: "caution" },
-  stratified: { label: "Depends on the stratum", tone: "caution" },
-  "not viable": { label: "Not viable", tone: "bad" },
+export const KIND_LABEL_PT: Record<string, string> = {
+  person: "Pessoas", event: "Eventos", institution: "Instituições", place: "Lugares", thing: "Coisas", aggregate: "Agregados",
 };
-export const verdictOf = (v: string | null | undefined) =>
-  !v ? null : VERDICT[v] ?? (v.startsWith("stratified") ? VERDICT.stratified : { label: v, tone: "none" });
+export const kindLabel = (k: string, pt: boolean) => (pt ? KIND_LABEL_PT : KIND_LABEL)[k] ?? k;
+export const VERDICT: Record<string, { label: string; pt: string; tone: string }> = {
+  viable: { label: "Viable", pt: "Viável", tone: "good" },
+  "use with caution": { label: "Use with caution", pt: "Usar com cautela", tone: "caution" },
+  stratified: { label: "Depends on the stratum", pt: "Depende do estrato", tone: "caution" },
+  "not viable": { label: "Not viable", pt: "Inviável", tone: "bad" },
+};
+/** a verdict's label and tone; `pt` gives the Portuguese label (an unknown verdict is shown as the map words it) */
+export const verdictOf = (v: string | null | undefined, pt = false) => {
+  if (!v) return null;
+  const x = VERDICT[v] ?? (v.startsWith("stratified") ? VERDICT.stratified : null);
+  return x ? { label: pt ? x.pt : x.label, tone: x.tone } : { label: v, tone: "none" };
+};
 
 /** The map's prose uses **bold** and `code`; rendered as HTML, everything else escaped. */
 export function md(s: string | null | undefined): string {

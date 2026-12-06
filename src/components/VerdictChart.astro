@@ -2,8 +2,10 @@
 // Each judged run of a linkage: its false-match (chance) rate's 95% upper bound against the strongest held-out check's
 // agreement. Bands are drawn only when the map carries the verdict's thresholds.
 import { verdictOf } from "../lib/data";
+import { i18n } from "../lib/i18n";
 interface Props { runs: any[]; bands: { band: string; chance_upper95_max: number; held_out_min: number; min_compared?: number | null }[] }
 const { runs, bands } = Astro.props;
+const { pt, tr, fmt } = i18n(Astro.url);
 const pts = runs.filter((r) => r.chance_upper95_percent != null && r.held_out_percent != null);
 const W = 640, H = 320, L = 52, R = 16, T = 14, B = 42;
 const xmax = Math.max(25, ...pts.map((r) => r.chance_upper95_percent)) * 1.04;
@@ -17,35 +19,37 @@ const tone = (v: string) => verdictOf(v)?.tone ?? "none";
 const COLOR: Record<string, string> = { good: "var(--conn-record)", caution: "var(--star)", bad: "var(--ink-3)", none: "var(--ink-3)" };
 const sorted = [...bands].sort((a, b) => b.chance_upper95_max - a.chance_upper95_max);
 ---
-{pts.length === 0 ? <p class="note">No run of this linkage has both a chance rate and a held-out check, so there is nothing to plot.</p> : (
+{pts.length === 0 ? <p class="note">{tr("No run of this linkage has both a chance rate and a held-out check, so there is nothing to plot.", "Nenhuma execução desta vinculação tem taxa de acaso e verificação externa ao mesmo tempo, então não há o que representar.")}</p> : (
   <div class="figure">
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" style="max-width:100%;height:auto"
-      aria-label={`${pts.length} runs plotted by chance rate (upper 95% bound) against held-out agreement.`}>
+      aria-label={tr(`${pts.length} runs plotted by chance rate (upper 95% bound) against held-out agreement.`, `${pts.length} execuções representadas pela taxa de acaso (limite superior de 95%) contra a concordância na verificação externa.`)}>
       {sorted.map((b) => (
         <g>
           <rect x={x(0)} y={y(100)} width={x(b.chance_upper95_max) - x(0)} height={y(b.held_out_min) - y(100)}
             style={`fill:${b.band === "viable" ? "var(--conn-record)" : "var(--star)"}`} opacity={b.band === "viable" ? 0.14 : 0.1} />
-          <text x={x(b.chance_upper95_max) - 4} y={y(b.held_out_min) - 5} text-anchor="end" font-size="10.5" style="fill:var(--ink-2)">{b.band === "viable" ? "viable" : "use with caution"}</text>
+          <text x={x(b.chance_upper95_max) - 4} y={y(b.held_out_min) - 5} text-anchor="end" font-size="10.5" style="fill:var(--ink-2)">{b.band === "viable" ? tr("viable", "viável") : tr("use with caution", "usar com cautela")}</text>
         </g>
       ))}
       {yt.map((t) => (<><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} style="stroke:var(--rule)" /><text x={L - 6} y={y(t) + 3.5} text-anchor="end" font-size="10">{t}%</text></>))}
       {xt.map((t) => (<><line x1={x(t)} x2={x(t)} y1={T} y2={H - B} style="stroke:var(--rule)" stroke-dasharray="2 3" /><text x={x(t)} y={H - B + 14} text-anchor="middle" font-size="10">{t}%</text></>))}
-      <text x={(L + W - R) / 2} y={H - 6} text-anchor="middle" font-size="11" style="fill:var(--ink-2)">Matches by chance, upper 95% bound (lower is better)</text>
-      <text transform={`translate(13 ${(T + H - B) / 2}) rotate(-90)`} text-anchor="middle" font-size="11" style="fill:var(--ink-2)">Held-out agreement (higher is better)</text>
+      <text x={(L + W - R) / 2} y={H - 6} text-anchor="middle" font-size="11" style="fill:var(--ink-2)">{tr("Matches by chance, upper 95% bound (lower is better)", "Pareamentos por acaso, limite superior de 95% (quanto menor, melhor)")}</text>
+      <text transform={`translate(13 ${(T + H - B) / 2}) rotate(-90)`} text-anchor="middle" font-size="11" style="fill:var(--ink-2)">{tr("Held-out agreement (higher is better)", "Concordância na verificação externa (quanto maior, melhor)")}</text>
       {pts.map((r) => (
-        <g data-tip={`${r.period ?? ""} ${r.geography ?? ""} (${r.method}): ${verdictOf(r.verdict)?.label ?? "no verdict"}. Chance up to ${r.chance_upper95_percent}%, held-out agreement ${r.held_out_percent}%, ${r.pairs?.toLocaleString("en-US") ?? "?"} pairs.`}>
+        <g data-tip={`${r.period ?? ""} ${r.geography ?? ""} (${r.method}): ${verdictOf(r.verdict, pt)?.label ?? tr("no verdict", "sem veredito")}. ` + tr(`Chance up to ${r.chance_upper95_percent}%, held-out agreement ${r.held_out_percent}%, ${r.pairs != null ? fmt(r.pairs) : "?"} pairs.`, `Acaso de até ${r.chance_upper95_percent}%, concordância na verificação externa de ${r.held_out_percent}%, ${r.pairs != null ? fmt(r.pairs) : "?"} pares.`)}>
           <circle cx={x(r.chance_upper95_percent)} cy={y(r.held_out_percent)} r="5" style={`fill:${COLOR[tone(r.verdict)]};stroke:var(--surface)`} stroke-width="2" opacity="0.9" />
           <circle cx={x(r.chance_upper95_percent)} cy={y(r.held_out_percent)} r="10" fill="transparent" />
         </g>
       ))}
     </svg>
     <div class="legend">
-      <span><span class="sw" style="background:var(--conn-record);border-radius:50%"></span>viable</span>
-      <span><span class="sw" style="background:var(--star);border-radius:50%"></span>use with caution or depends on the stratum</span>
-      <span><span class="sw" style="background:var(--ink-3);border-radius:50%"></span>not viable</span>
+      <span><span class="sw" style="background:var(--conn-record);border-radius:50%"></span>{tr("viable", "viável")}</span>
+      <span><span class="sw" style="background:var(--star);border-radius:50%"></span>{tr("use with caution or depends on the stratum", "usar com cautela ou depende do estrato")}</span>
+      <span><span class="sw" style="background:var(--ink-3);border-radius:50%"></span>{tr("not viable", "inviável")}</span>
     </div>
-    {bands.length > 0 && <p class="figcap">A run is viable when the upper end of its chance rate's 95% interval is at most {bands.find((b) => b.band === "viable")?.chance_upper95_max}% and its strongest check against facts held out of the matching agrees at least {bands.find((b) => b.band === "viable")?.held_out_min}% of the time; to be used with caution, at most {bands.find((b) => b.band === "caution")?.chance_upper95_max}% and at least {bands.find((b) => b.band === "caution")?.held_out_min}%.{bands[0].min_compared ? ` A held-out check counts only when it compares at least ${bands[0].min_compared.toLocaleString("en")} pairs.` : ""} The thresholds were fixed before any result.</p>}
-    {bands.length === 0 && <p class="figcap">The verdict's thresholds are not in this edition's map, so the viable and caution zones are not drawn; each run's verdict is shown by its colour.</p>}
-    {runs.length > pts.length && <p class="figcap">{runs.length - pts.length} more run{runs.length - pts.length > 1 ? "s lack" : " lacks"} a chance rate or a held-out check and {runs.length - pts.length > 1 ? "are" : "is"} listed below only.</p>}
+    {bands.length > 0 && (() => { const v = bands.find((b) => b.band === "viable"), c = bands.find((b) => b.band === "caution"); return <p class="figcap">{tr(
+      `A run is viable when the upper end of its chance rate's 95% interval is at most ${v?.chance_upper95_max}% and its strongest check against facts held out of the matching agrees at least ${v?.held_out_min}% of the time; to be used with caution, at most ${c?.chance_upper95_max}% and at least ${c?.held_out_min}%.${bands[0].min_compared ? ` A held-out check counts only when it compares at least ${bands[0].min_compared.toLocaleString("en")} pairs.` : ""} The thresholds were fixed before any result.`,
+      `Uma execução é viável quando o limite superior do intervalo de 95% de sua taxa de acaso é de no máximo ${v?.chance_upper95_max}% e sua verificação mais forte, contra fatos deixados fora do pareamento, concorda em pelo menos ${v?.held_out_min}% dos casos; para ser usada com cautela, no máximo ${c?.chance_upper95_max}% e pelo menos ${c?.held_out_min}%.${bands[0].min_compared ? ` Uma verificação externa só conta quando compara ao menos ${fmt(bands[0].min_compared)} pares.` : ""} Os limiares foram fixados antes de qualquer resultado.`)}</p>; })()}
+    {bands.length === 0 && <p class="figcap">{tr("The verdict's thresholds are not in this edition's map, so the viable and caution zones are not drawn; each run's verdict is shown by its colour.", "Os limiares do veredito não estão no mapa desta edição, então as zonas viável e de cautela não são desenhadas; o veredito de cada execução aparece pela cor.")}</p>}
+    {runs.length > pts.length && <p class="figcap">{runs.length - pts.length} {tr(`more run${runs.length - pts.length > 1 ? "s lack" : " lacks"} a chance rate or a held-out check and ${runs.length - pts.length > 1 ? "are" : "is"} listed below only.`, `${runs.length - pts.length > 1 ? "outras execuções não têm" : "outra execução não tem"} taxa de acaso ou verificação externa e ${runs.length - pts.length > 1 ? "aparecem" : "aparece"} apenas na lista abaixo.`)}</p>}
   </div>
 )}

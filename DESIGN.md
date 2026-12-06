@@ -100,7 +100,10 @@ hop is.
   hues used consistently in graphs, routes and lists.
 - Interface text is in the reader's words: no development vocabulary (no "role", "curation", "compendium" in
   labels; "subject", "source of this meaning", "map").
-- English interface; Portuguese official names beside every English name; search matches Portuguese, accents or not.
+- Two interfaces: English at the root, Portuguese under `/pt/`, every page in both, with a switch that keeps the page
+  and `hreflang` links. Portuguese pages put the official name first. The map's prose stays in the language the map
+  holds it in (English), marked `EN` on Portuguese pages; a meaning is never machine-translated. Search matches
+  Portuguese, accents or not, and is indexed per language.
 
 ## 6. Architecture
 
@@ -158,4 +161,5 @@ layer adds these to the map as tables (names settled in pegasus_data and documen
 1. Skeleton, design system, systems and dataset entries, variables, search, editions, deploy. *(from the current map)*
 2. Subjects, vocabularies, links, routes, the sky. *(from the connections layer)*
 3. Code lookup and code trees; context and SIDRA index; guide pages.
-4. Portuguese interface; edition diffs; automatic publication when pegasus_data's map changes.
+4. Portuguese interface; edition diffs; publication that is a no-op unless the map's content changed (a content digest
+   in `edition.json`), so it can run on a schedule.

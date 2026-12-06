@@ -1,7 +1,9 @@
 ---
 // Phase-1 sky: systems as constellations, datasets as stars (sized by their columns, joined in order of first year).
 // Positions are computed at build time and are deterministic. The full connection graph replaces it in phase 2.
-import { systems, datasets, u } from "../lib/data";
+import { systems, datasets } from "../lib/data";
+import { i18n } from "../lib/i18n";
+const { tr, h, name, fmt } = i18n(Astro.url);
 const W = 1200, H = 520;
 const ds = datasets();
 const byS = new Map<string, any[]>();
@@ -36,7 +38,7 @@ const consts = nodes.map((N) => {
 });
 const dust = Array.from({ length: 220 }, () => ({ x: rnd() * W, y: rnd() * H, r: rnd() * 0.9 + 0.2, o: rnd() * 0.5 + 0.15 }));
 ---
-<svg class="sky" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${ss.length} systems drawn as constellations of their ${ds.length} datasets; select a star to open its entry.`}>
+<svg class="sky" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr(`${ss.length} systems drawn as constellations of their ${ds.length} datasets; select a star to open its entry.`, `${ss.length} sistemas desenhados como constelações de suas ${ds.length} bases; selecione uma estrela para abrir a entrada.`)}>
   <defs>
     <radialGradient id="glow"><stop offset="0" stop-color="#f1e7d2" stop-opacity="0.9" /><stop offset="1" stop-color="#f1e7d2" stop-opacity="0" /></radialGradient>
   </defs>
@@ -45,15 +47,15 @@ const dust = Array.from({ length: 220 }, () => ({ x: rnd() * W, y: rnd() * H, r:
     <g class="const">
       {stars.length > 1 && <polyline points={stars.map((s) => `${s.x.toFixed(1)},${s.y.toFixed(1)}`).join(" ")} fill="none" stroke="#7d8db3" stroke-opacity="0.35" stroke-width="0.8" />}
       {stars.map((s) => (
-        <a href={u(`/datasets/${s.d.code}/`)} aria-label={`${s.d.code}: ${s.d.translated_name ?? s.d.official_name ?? ""}`}>
-          <g data-tip={`${s.d.code}: ${s.d.translated_name ?? s.d.official_name ?? ""}`}>
+        <a href={h(`/datasets/${s.d.code}/`)} aria-label={`${s.d.code}: ${name(s.d)}`}>
+          <g data-tip={`${s.d.code}: ${name(s.d)}`}>
             <circle cx={s.x} cy={s.y} r={s.r * 3.2} fill="url(#glow)" opacity="0.28" />
             <circle class="star" cx={s.x} cy={s.y} r={s.r} fill="#f1e7d2" />
             <circle cx={s.x} cy={s.y} r="9" fill="transparent" />
           </g>
         </a>
       ))}
-      <a href={u(`/systems/${N.s.code}/`)}>
+      <a href={h(`/systems/${N.s.code}/`)}>
         <text class="const-label" x={N.x} y={N.y + N.R + 14} text-anchor="middle">{N.s.code}</text>
       </a>
     </g>

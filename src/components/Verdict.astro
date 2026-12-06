@@ -1,7 +1,9 @@
 ---
 import { verdictOf } from "../lib/data";
+import { i18n } from "../lib/i18n";
 interface Props { v: string | null | undefined }
 const v = Astro.props.v;
-const d = verdictOf(v) ?? { label: "No run judged", tone: "none" };
+const { pt, tr } = i18n(Astro.url);
+const d = verdictOf(v, pt) ?? { label: tr("No run judged", "Nenhuma execução avaliada"), tone: "none" };
 ---
 <span class={`verdict verdict-${d.tone}`}>{d.label}</span>

@@ -1,0 +1,58 @@
+---
+import { withLangs, i18n } from "../../../lib/i18n";
+import Base from "../../../layouts/Base.astro";
+import Conn from "../../../components/Conn.astro";
+import { vocabularies, loadFresh } from "../../../lib/data";
+export function getStaticPaths() { return withLangs(vocabularies().map((v) => ({ params: { slug: v.slug } }))); }
+const { tr, h, fmt, en, dsName } = i18n(Astro.url);
+const v = loadFresh(`vocabularies/${Astro.params.slug}.json`);
+const ym = (s: string | null) => (s ? `${s.slice(0, 4)}${s.length > 4 ? "-" + s.slice(4) : ""}` : null);
+const SCOPE: Record<string, string> = {
+  canonical: tr("Shared classification", "Classificação compartilhada"),
+  system: tr(`${v.system}'s own code table`, `Tabela de códigos própria do ${v.system}`),
+  column: tr("A column's own code list", "Lista de códigos própria de uma coluna"),
+};
+---
+<Base title={v.label} description={v.what ?? undefined} index kind={tr("Vocabulary", "Vocabulário")} nav="vocabularies">
+  <div class="crumbs sans" data-pagefind-ignore><a href={h("/vocabularies/")}>{tr("Vocabularies", "Vocabulários")}</a> / <span class="mono">{v.vocabulary}</span></div>
+  <h1 data-pagefind-meta="title" data-pagefind-weight="8">{v.label}</h1>
+  {v.what && <p class="lede" {...en()}>{v.what}</p>}
+  <dl class="facts" data-pagefind-ignore>
+    <div><dt>{tr("Kind", "Tipo")}</dt><dd>{SCOPE[v.scope] ?? v.scope}</dd></div>
+    <div><dt>{tr("Identifier", "Identificador")}</dt><dd class="mono">{v.vocabulary}</dd></div>
+    {v.authority && <div><dt>{tr("Maintained by", "Mantido por")}</dt><dd>{v.authority}</dd></div>}
+    <div><dt>{tr("Codes", "Códigos")}</dt><dd>{v.codes == null ? tr("not held in this edition", "não consta desta edição") : fmt(v.codes)}</dd></div>
+    {v.vintages != null && <div><dt>{tr("Versions", "Versões")}</dt><dd>{v.vintages}{v.window_min || v.window_max ? ` (${ym(v.window_min) ?? "…"} ${tr("to", "a")} ${ym(v.window_max) ?? tr("now", "hoje")})` : ""}</dd></div>}
+    <div><dt>{tr("Columns using it", "Colunas que o usam")}</dt><dd>{v.members ?? 0} {tr("in", "em")} {v.datasets ?? 0} {tr("datasets", "bases")}</dd></div>
+  </dl>
+  {v.dated_codes ? <p class="note" style="margin-top:1rem">{tr("Each code carries its own validity window: label a record with the code's meaning in the record's own period, not today's.", "Cada código tem a sua própria janela de validade: rotule um registro com o significado do código no período do próprio registro, não no de hoje.")}</p>
+    : v.vintages > 1 ? <p class="note" style="margin-top:1rem">{tr(`This table has ${v.vintages} versions. Decoding an old file with today's version can give a valid-looking but wrong label.`, `Esta tabela tem ${v.vintages} versões. Decodificar um arquivo antigo com a versão de hoje pode dar um rótulo com aparência válida, mas errado.`)}</p> : null}
+  <p style="margin-top:1rem"><Conn level="aggregate" label={tr("aggregates only", "somente agregados")} /> <span class="small muted sans">{tr("Two datasets that both use it can be compared by its codes; their records are not joined by it.", "Duas bases que a usam podem ser comparadas pelos seus códigos; os seus registros não são ligados por ela.")}</span></p>
+
+  {v.bridges?.length > 0 && (
+    <>
+      <h2>{tr("Bridges to other classifications", "Pontes para outras classificações")}</h2>
+      <ul class="plain entry-list">
+        {v.bridges.map((b: any) => <li><span class="mono">{b.bridge}</span> <span class="tag">{b.kind === "conversion" ? tr("official conversion", "conversão oficial") : b.kind === "comparability" ? tr("comparability study", "estudo de comparabilidade") : b.kind}</span>
+          <span class="sub">{tr("From", "De")} {b.from_classification} {tr("to", "para")} {b.to_vocabulary}: {fmt(b.rows)} {tr("rows", "linhas")}{b.period ? `, ${b.period}` : ""}{b.source ? `${tr(". Source: ", ". Fonte: ")}${b.source}` : ""}</span></li>)}
+      </ul>
+    </>
+  )}
+
+  <h2>{tr("Columns using it", "Colunas que o usam")}</h2>
+  {v.datasets_list.length === 0 ? <p class="section-intro">{tr("No column in this edition's map uses it.", "Nenhuma coluna do mapa desta edição o usa.")}</p> : (
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>{tr("Dataset", "Base")}</th><th>{tr("Columns", "Colunas")}</th><th>{tr("Years", "Anos")}</th></tr></thead>
+        <tbody>{v.datasets_list.map((d: any) => {
+          const ys = d.columns.flatMap((c: any) => [c.first_year, c.last_year]).filter(Boolean);
+          return <tr>
+            <td style="white-space:nowrap">{d.resolved ? <a class="mono" href={h(`/datasets/${d.dataset}/`)}>{d.dataset}</a> : <span class="mono">{d.dataset}</span>}<div class="faint small">{dsName(d.dataset, d.dataset_name)}</div></td>
+            <td>{[...new Set(d.columns.map((c: any) => c.column_name))].map((n, i) => <>{i > 0 && ", "}<span class="mono">{n as string}</span></>)}</td>
+            <td style="white-space:nowrap">{ys.length ? `${Math.min(...ys)}–${Math.max(...ys)}` : <span class="faint">—</span>}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+  )}
+</Base>
