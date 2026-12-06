@@ -15,8 +15,13 @@ const ds = datasets();
 const icdCols: any[] = vocabHeader("icd10")?.columns ?? [];
 // ICD-10 categories (not groups), carried in the page so a typed disease is recognised at once
 const icdCats = icdCategories().filter((c) => c[2] === "category").map(([code, label]) => [code, label]);
-const icdSet = new Set(icdCols.map((c) => c[0]));
-const icdN = icdCols.reduce((m: Map<string, number>, c) => m.set(c[0], (m.get(c[0]) ?? 0) + 1), new Map<string, number>());
+// A column whose role is the file's own disease (case.disease: a SINAN file holds one disease) cannot hold another one,
+// so it does not make its dataset record every ICD-10 code; every other ICD-10 column does, under the subject its role
+// names (death, admission, authorisation…)
+const icdSubs = new Map<string, Set<string>>();
+for (const c of icdCols) for (const role of (c[5] ?? []) as string[]) if (role !== "case.disease") { const sub = role.split(".")[0]; (icdSubs.get(c[0]) ?? icdSubs.set(c[0], new Set()).get(c[0])!).add(sub); }
+const icdSet = new Set(icdSubs.keys());
+const icdN = icdCols.filter((c) => icdSet.has(c[0]) && !(c[5] ?? []).every((r: string) => r === "case.disease")).reduce((m: Map<string, number>, c) => m.set(c[0], (m.get(c[0]) ?? 0) + 1), new Map<string, number>());
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const aggregateSubjects = new Set(subjects().filter((s) => s.kind === "aggregate").map((s) => s.subject));
 const rows = ds.map((d) => {
@@ -88,7 +93,8 @@ const facets = [
       </div>
       <div class="table-wrap">
         <div class="note" id="f-codes" hidden style="margin:0 0 0.6rem">
-          <p id="f-codes-icd" hidden style="margin:0">{tr("“", "“")}<span data-q></span>{tr("” is also an ICD-10 diagnosis or cause: ", "” também é um diagnóstico ou causa da CID-10: ")}<span data-codes></span>. {tr(`${icdSet.size} datasets write ICD-10 codes in their columns (death certificates, hospital admissions, outpatient care and others), so they can record it whatever their name.`, `${icdSet.size} bases escrevem códigos da CID-10 em suas colunas (declarações de óbito, internações, atendimento ambulatorial e outras), então podem registrá-lo seja qual for o nome.`)}
+          <p id="f-codes-icd" hidden style="margin:0">{tr("“", "“")}<span data-q></span>{tr("” is also an ICD-10 diagnosis or cause: ", "” também é um diagnóstico ou causa da CID-10: ")}<span data-codes></span>. {tr(`${icdSet.size} datasets have ICD-10 columns for a diagnosis or a cause (death certificates, hospital admissions, outpatient care and others), so they can record it whatever their name; a column that is only the file's own disease (a notifiable-disease file holds one) does not count.`, `${icdSet.size} bases têm colunas de CID-10 para um diagnóstico ou uma causa (declarações de óbito, internações, atendimento ambulatorial e outras), então podem registrá-lo seja qual for o nome; uma coluna que é só o agravo do próprio arquivo (um arquivo de notificação contém um agravo) não conta.`)}
+            <span id="f-icd-sum" style="display:block;margin-top:0.3rem"></span>
             <label class="small" style="display:block;margin-top:0.3rem"><input type="checkbox" id="f-icd" checked /> {tr("Include them in the list (marked ICD-10, after the datasets named for it)", "Incluí-las na lista (marcadas CID-10, depois das bases com o nome)")}</label></p>
           <p id="f-codes-gen" style="margin:0">{tr("A disease or cause is also recorded as a code in other datasets: death certificates, hospital admissions and outpatient care write diagnoses and causes in ICD-10 columns, whatever the dataset's name.", "Uma doença ou causa também é registrada como código em outras bases: declarações de óbito, internações e atendimento ambulatorial escrevem diagnósticos e causas em colunas de CID-10, seja qual for o nome da base.")} <a id="f-codes-a" href={h("/codes/")}>{tr("Find the codes for", "Encontrar os códigos de")} “<span></span>”</a></p>
         </div>
@@ -101,7 +107,7 @@ const facets = [
           </tr></thead>
           <tbody>
             {rows.sort((a, b) => a.d.code.localeCompare(b.d.code)).map((r) => (
-              <tr data-icd={icdSet.has(r.d.code) ? "1" : undefined} data-icdn={icdN.get(r.d.code)} data-system={r.d.system} data-topic={r.topics.join("|")} data-subject={r.subs.join("|")} data-unit={r.unit} data-states={r.states} data-grain={r.grain}
+              <tr data-code={r.d.code} data-sysname={sysName.get(r.d.system) ?? ""} data-icd={icdSet.has(r.d.code) ? "1" : undefined} data-icdn={icdN.get(r.d.code)} data-icdsub={[...(icdSubs.get(r.d.code) ?? [])].join("|")} data-system={r.d.system} data-topic={r.topics.join("|")} data-subject={r.subs.join("|")} data-unit={r.unit} data-states={r.states} data-grain={r.grain}
                 data-y0={r.d.year_min ?? ""} data-y1={r.d.year_max ?? ""}
                 data-text={fold(`${r.d.code} ${r.d.translated_name ?? ""} ${r.d.official_name ?? ""} ${r.d.what_one_row_is ?? ""}`)}>
                 <td class="code"><a href={h(`/datasets/${r.d.code}/`)}>{r.d.code}</a></td>
@@ -137,6 +143,7 @@ const facets = [
   const icdHits = (qq: string) => { const w = fold(qq).split(/\s+/).filter(Boolean); return w.length ? icd.filter((x) => w.every((t) => x[0].includes(t))) : []; };
   const icdBox = document.getElementById("f-icd") as HTMLInputElement;
   // a year typed among the words ("dengue 2020") is a year, not text: it narrows the years when the boxes are empty
+  const PTL = document.documentElement.lang === "pt-BR";
   const isYear = (w: string) => /^(19|20)\d\d$/.test(w);
   const textOf = () => q.value.trim().split(/\s+/).filter((w) => w && !isYear(w)).join(" ");
   const typedYear = () => Number(q.value.trim().split(/\s+/).find(isYear) || 0);
@@ -174,6 +181,16 @@ const facets = [
       }
     }
     for (const r of rows) r.classList.toggle("via-icd", !r.hidden && r.dataset.icd === "1" && !fold(textOf()).split(/\s+/).filter(Boolean).every((w) => r.dataset.text!.includes(w)));
+    // in short: the datasets found by the code, by system, in the years asked
+    const sum = document.getElementById("f-icd-sum")!, via = rows.filter((r) => r.classList.contains("via-icd"));
+    if (via.length) {
+      // a subject's groups ordered by how many ICD-10 columns its datasets carry (deaths and admissions carry most)
+      const icdnOf = new Map(via.map((r) => [r.dataset.code!, Number(r.dataset.icdn || 0)])), weight = (ds: string[]) => ds.reduce((t, d) => t + (icdnOf.get(d) ?? 0), 0);
+      const by = new Map<string, string[]>(); for (const r of via) for (const k of (r.dataset.icdsub || "").split("|").filter(Boolean)) (by.get(k) ?? by.set(k, []).get(k)!).push(r.dataset.code!);
+      for (const ds of by.values()) ds.sort((a, b) => (icdnOf.get(b) ?? 0) - (icdnOf.get(a) ?? 0));
+      const yrs = from.value && from.value === to.value ? from.value : from.value || to.value ? `${from.value || "…"}–${to.value || "…"}` : typedYear() ? String(typedYear()) : "";
+      sum.innerHTML = `<b>${PTL ? (yrs ? `Cobrindo ${yrs}, em colunas de CID-10 sobre` : "Em colunas de CID-10 sobre") : (yrs ? `Covering ${yrs}, in ICD-10 columns about` : "In ICD-10 columns about")}:</b> ` + [...by.entries()].sort((a, b) => weight(b[1]) - weight(a[1])).map(([k, ds]) => `<b>${k}</b> (${ds.length}): ${ds.slice(0, 5).join(", ")}${ds.length > 5 ? "…" : ""}`).join("; ") + ".";
+    } else sum.textContent = "";
     // the datasets found only by the code follow those named for the words, those with the most ICD-10 columns first
     if (rows.some((r) => r.classList.contains("via-icd"))) { const tb = table.tBodies[0]; tb.append(...rows.filter((r) => !r.classList.contains("via-icd")), ...rows.filter((r) => r.classList.contains("via-icd")).sort((a, b) => Number(b.dataset.icdn) - Number(a.dataset.icdn))); }
     // counts: how many rows each option would show, given the other filters

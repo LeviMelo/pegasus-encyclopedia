@@ -121,8 +121,14 @@ def build(m, codes_db: Path | None, write) -> dict:
     # kept but marked, so the page does not link it
     known = {r["code"] for r in m.rows("datasets", "SELECT code FROM datasets")}
     merged: dict = defaultdict(dict)
-    for r in m.rows("vocabulary_members", "SELECT vocabulary, dataset, column_name, first_year, last_year FROM vocabulary_members ORDER BY dataset, column_name"):
-        e = merged[r["vocabulary"]].setdefault((r["dataset"], r["column_name"]), [r["dataset"], r["column_name"], None, None, r["dataset"] in known])
+    # the role each declaration gives the column (entity.property, e.g. death.cause), kept so a page can say what the
+    # column records; an older map without the column gives none
+    has_role = "role" in {c["name"] for c in m.rows("vocabulary_members", "SELECT name FROM pragma_table_info('vocabulary_members')")}
+    sql = "SELECT vocabulary, dataset, column_name, first_year, last_year" + (", role" if has_role else ", NULL AS role") + " FROM vocabulary_members ORDER BY dataset, column_name"
+    for r in m.rows("vocabulary_members", sql):
+        e = merged[r["vocabulary"]].setdefault((r["dataset"], r["column_name"]), [r["dataset"], r["column_name"], None, None, r["dataset"] in known, []])
+        if r["role"] and r["role"] not in e[5]:
+            e[5].append(r["role"])
         if r["first_year"] is not None:
             e[2] = min(e[2], r["first_year"]) if e[2] is not None else r["first_year"]
         if r["last_year"] is not None:
