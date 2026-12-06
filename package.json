@@ -13,6 +13,10 @@
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "astro": "^7.3.8",
-    "pagefind": "^1.6.0"
+    "graphology": "^0.26.0",
+    "graphology-layout": "^0.6.1",
+    "graphology-layout-forceatlas2": "^0.10.1",
+    "pagefind": "^1.6.0",
+    "sigma": "^3.0.3"
   }
 }

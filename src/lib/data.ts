@@ -26,3 +26,23 @@ export const u = (p: string) => `${BASE}${p.startsWith("/") ? p : "/" + p}`;
 export const fmt = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString("en-US"));
 export const years = (a: number | null, b: number | null) =>
   a == null ? "years not stated" : a === b ? `${a}` : `${a}–${b}`;
+
+// connections layer (phase 2): empty when the edition's map predates it
+import fsx from "node:fs";
+const exists = (rel: string) => fsx.existsSync(path.join(ROOT, rel));
+export const connected = () => Boolean(edition().counts?.connections?.present);
+export const subjects = () => (exists("subjects.json") ? load<any[]>("subjects.json") : []);
+export const vocabularies = () => (exists("vocabularies.json") ? load<any[]>("vocabularies.json") : []);
+export const links = () => (exists("links.json") ? load<any[]>("links.json") : []);
+export const optional = <T = any>(rel: string, fallback: T): T => (exists(rel) ? load<T>(rel) : fallback);
+export const KIND_LABEL: Record<string, string> = {
+  person: "People", event: "Events", institution: "Institutions", place: "Places", thing: "Things", aggregate: "Aggregates",
+};
+export const VERDICT: Record<string, { label: string; tone: string }> = {
+  viable: { label: "Viable", tone: "good" },
+  "use with caution": { label: "Use with caution", tone: "caution" },
+  stratified: { label: "Depends on the stratum", tone: "caution" },
+  "not viable": { label: "Not viable", tone: "bad" },
+};
+export const verdictOf = (v: string | null | undefined) =>
+  !v ? null : VERDICT[v] ?? (v.startsWith("stratified") ? VERDICT.stratified : { label: v, tone: "none" });

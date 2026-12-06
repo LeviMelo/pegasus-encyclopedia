@@ -1,0 +1,6 @@
+---
+// A connection's level: record-level (identifier, judged linkage) or aggregate-level (vocabulary, place). DESIGN §3, §5.
+interface Props { level: "record" | "aggregate"; label?: string }
+const { level, label } = Astro.props;
+---
+<span class={`conn conn-${level}`} title={level === "record" ? "Joins records: the same person, event or institution on both sides" : "Lets aggregates be compared, not records joined"}><i aria-hidden="true"></i>{label ?? (level === "record" ? "record level" : "aggregates only")}</span>

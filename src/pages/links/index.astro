@@ -1,0 +1,29 @@
+---
+import Base from "../../layouts/Base.astro";
+import Missing from "../../components/Missing.astro";
+import Verdict from "../../components/Verdict.astro";
+import { links, connected, u } from "../../lib/data";
+const ls = links();
+---
+<Base title="Record linkages" nav="links">
+  <h1>Record linkages</h1>
+  <p class="lede">Where no identifier is shared, records of two datasets can still be linked on what both state about the same person or event: birth date, sex, residence, a date. Each linkage here is judged by how often it matches by chance and how well the matches agree on facts held out of the matching.</p>
+  {!connected() ? <Missing what="record linkages" table="links" /> : (
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Linkage</th><th>From</th><th>To</th><th>Joins</th><th>Best verdict</th><th class="num">Runs</th></tr></thead>
+        <tbody>{ls.map((l) => (
+          <tr>
+            <td><a href={u(`/links/${l.slug}/`)} class="mono">{l.name}</a><div class="desc small">{l.description?.split(/(?<=\.)\s/)[0]}</div></td>
+            <td>{l.left ? <a class="mono" href={u(`/datasets/${l.left}/`)}>{l.left}</a> : "—"}</td>
+            <td>{l.right ? <a class="mono" href={u(`/datasets/${l.right}/`)}>{l.right}</a> : "—"}</td>
+            <td class="small">{l.same_event ? "the same event" : "two events of one person"}</td>
+            <td><Verdict v={l.best} /></td>
+            <td class="num">{l.runs}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  )}
+  <p class="small muted sans" style="margin-top:1rem">The best verdict is the best among a linkage's stored runs; a linkage is usually viable in some years and states and not in others. Open a linkage for every run.</p>
+</Base>

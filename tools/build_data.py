@@ -22,6 +22,9 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from connections import Connections  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "src" / "data" / "generated"
 CACHE = REPO / ".cache"
@@ -191,6 +194,12 @@ def build(m: Map, edition: dict | None, found: list[dict]) -> None:
     names = sorted({n for (_, n) in variables})
     slugs = slugify(names)
 
+    dsname = {d["code"]: d["translated_name"] or d["official_name"] for d in datasets}
+    conn = Connections(m, {d["code"] for d in datasets})
+    conn_counts = conn.build(write, dsname)
+    for vid, codes_ in conn.vocab_codes.items():  # a column's own code list, with readable labels
+        code_lists.setdefault(vid, codes_)
+
     # datasets -------------------------------------------------------------------------------------------------
     index = []
     for d in datasets:
@@ -205,6 +214,8 @@ def build(m: Map, edition: dict | None, found: list[dict]) -> None:
                 "source_ref": v.get("source_ref"), "reasoning": v.get("reasoning"),
                 "code_system": v.get("code_system"), "codelist": v.get("codelist"), "codelists": r.get("codelists"),
                 "type": v.get("physical_type"), "width": v.get("width"), "filled": r.get("filled"),
+                "vocab": conn.by_dataset[code]["vocab"].get(r["name"], []) if conn.present else None,
+                "subjects": conn.by_dataset[code]["column_subjects"].get(r["name"], []) if conn.present else None,
             })
         keyed = []
         for kname, ms in members.items():
@@ -221,7 +232,11 @@ def build(m: Map, edition: dict | None, found: list[dict]) -> None:
         entry = {**d, "columns": cols, "coverage": coverage.get(code, []), "layouts": generations.get(code, []),
                  "validity": validity.get(code, {}), "join_keys": keyed, "how": how.get(("dataset", code)),
                  "sources": dict(sources),
-                 "codes": inline(i for c in cols for i in (c["codelists"] or (c["codelist"] or "").split(",")))}
+                 "codes": inline([*(i for c in cols for i in (c["codelists"] or (c["codelist"] or "").split(","))),
+                                  *(x["vocabulary"] for c in cols for x in (c["vocab"] or []))]),
+                 "connections": {"present": conn.present,
+                                 "subjects": sorted(set(conn.by_dataset[code]["subjects"])) if conn.present else [],
+                                 "links": conn.by_dataset[code]["links"] if conn.present else []}}
         write(f"datasets/{code}.json", entry)
         index.append({k: d.get(k) for k in ("code", "system", "short_code", "official_name", "translated_name",
                                             "what_one_row_is", "status", "confidence", "files", "year_min", "year_max",
@@ -239,7 +254,6 @@ def build(m: Map, edition: dict | None, found: list[dict]) -> None:
     for code, rs in dsvars.items():
         for r in rs:
             sys_of_ds[(r["system"], r["name"])].append(code)
-    dsname = {d["code"]: d["translated_name"] or d["official_name"] for d in datasets}
     vindex = []
     defs_by_name = defaultdict(list)
     for (system, name), v in sorted(variables.items()):
@@ -270,6 +284,7 @@ def build(m: Map, edition: dict | None, found: list[dict]) -> None:
         "sources": {s: sum(1 for v in variables.values() if (v["source"] or "undocumented") == s) for s in LADDER},
     }
     meta = dict((r["key"], r["value"]) for r in m.rows("meta"))
+    counts["connections"] = conn_counts
     write("edition.json", {"edition": edition, "map_meta": meta, "counts": counts, "missing": sorted(m.missing),
                            "tables": sorted(m.tables)})
     write("editions.json", [{"tag": r["tag_name"], "name": r["name"], "published_at": r["published_at"],

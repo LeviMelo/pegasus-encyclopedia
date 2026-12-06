@@ -1,0 +1,22 @@
+---
+import Base from "../../layouts/Base.astro";
+import Missing from "../../components/Missing.astro";
+import { subjects, connected, u, KIND_LABEL } from "../../lib/data";
+const ss = subjects();
+const kinds = [...new Set(ss.map((s) => s.kind ?? "other"))].sort((a, b) => Object.keys(KIND_LABEL).indexOf(a) - Object.keys(KIND_LABEL).indexOf(b));
+---
+<Base title="Subjects" nav="subjects">
+  <h1>Subjects</h1>
+  <p class="lede">What the data observes: people, events, institutions and places. Each subject lists the datasets and columns that describe it or name it, and the identifiers that join its records.</p>
+  {!connected() ? <Missing what="subjects" table="subjects" /> : kinds.map((k) => (
+    <>
+      <h2>{KIND_LABEL[k] ?? (k === "other" ? "Not yet defined" : k)}</h2>
+      <ul class="plain cols-2 entry-list">
+        {ss.filter((s) => (s.kind ?? "other") === k).map((s) => (
+          <li><a href={u(`/subjects/${s.slug}/`)} style="font-weight:600">{s.subject}</a>{s.keys?.length > 0 && <span class="tag" style="margin-left:0.5rem">joined by {s.keys.join(", ")}</span>}
+            <span class="sub">{s.what ? `${s.what.length > 140 ? s.what.slice(0, 140) + "…" : s.what} ` : ""}{s.datasets} datasets, {s.columns} columns{s.named_by ? `, named by ${s.named_by} more` : ""}</span></li>
+        ))}
+      </ul>
+    </>
+  ))}
+</Base>

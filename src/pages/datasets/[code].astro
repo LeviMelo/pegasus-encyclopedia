@@ -5,6 +5,9 @@ import Lifetimes from "../../components/Lifetimes.astro";
 import ColumnsTable from "../../components/ColumnsTable.astro";
 import Ladder from "../../components/Ladder.astro";
 import Missing from "../../components/Missing.astro";
+import Ego from "../../components/Ego.astro";
+import Verdict from "../../components/Verdict.astro";
+import Conn from "../../components/Conn.astro";
 import { datasets, systems, loadFresh, u, fmt, years, missing } from "../../lib/data";
 
 export function getStaticPaths() {
@@ -41,11 +44,11 @@ const allDescribed = d.columns_total != null && d.columns_described === d.column
 
   <h2 id="coverage">Coverage</h2>
   <p class="section-intro">Which years and states have a published file. A gap is a file the publisher did not release, not a count of zero.</p>
-  {missing("coverage") ? <Missing what="Coverage by year and state" table="coverage" /> : <Coverage coverage={d.coverage} generations={d.layouts} />}
+  {missing("coverage") ? <Missing what="coverage by year and state" table="coverage" /> : <Coverage coverage={d.coverage} generations={d.layouts} />}
 
   <h2 id="lifetimes">Column lifetimes</h2>
   <p class="section-intro">When each column existed in the files. A column absent from a year is structurally absent: there is nothing to be missing. Bars are coloured by where the column's meaning comes from.</p>
-  {missing("field_validity") ? <Missing what="Year-by-year column layout" table="field_validity" /> : <Lifetimes validity={d.validity} columns={d.columns} />}
+  {missing("field_validity") ? <Missing what="the year-by-year column layout" table="field_validity" /> : <Lifetimes validity={d.validity} columns={d.columns} />}
 
   <h2 id="columns">Columns</h2>
   <p class="section-intro">
@@ -56,28 +59,39 @@ const allDescribed = d.columns_total != null && d.columns_described === d.column
   {d.columns.length ? <ColumnsTable columns={d.columns} validity={d.validity} codes={d.codes ?? {}} /> : <p class="note">This edition's map lists no columns for this dataset.</p>}
 
   <h2 id="connections">Connections</h2>
-  {missing("join_key_members") ? <Missing what="Shared identifiers" table="join_key_members" /> :
-    d.join_keys.length === 0 ? (
-      <p class="section-intro">This edition's map records no shared identifier for this dataset. Linkages, shared vocabularies and subjects arrive with the connections layer of a later edition.</p>
-    ) : (
-      <>
-        <p class="section-intro">Shared identifiers join records across datasets. How many rows share one key decides what a join counts.</p>
-        {d.join_keys.map((k: any) => (
-          <section style="margin-bottom:1.6rem">
-            <h3><span class="mono">{k.name}</span> <span class="small sans muted">through column <code>{k.column}</code>, {k.rows_per_key === "one" ? "one row per key" : k.rows_per_key === "many" ? "many rows per key" : "rows per key not measured"}</span></h3>
-            {k.what && <p>{k.what}</p>}
-            {k.note && <p class="muted">Here: {k.note}</p>}
-            {k.as_of && <p class="note">Versioned in time: join as of the record's {k.as_of}. Joining to today's version answers what it is now, not what it was then.</p>}
-            {k.caveats?.length > 0 && <ul class="gotchas">{k.caveats.map((c: string) => <li>{c}</li>)}</ul>}
-            {k.others.length > 0 && (
-              <p class="sans small">Also carried by: {k.others.map((o: any, i: number) => (
-                <>{i > 0 && ", "}<a class="mono" href={u(`/datasets/${o.dataset}/`)}>{o.dataset}</a> <span class="faint">({o.column})</span></>
-              ))}</p>
-            )}
-          </section>
+  {!d.connections?.present && d.join_keys.length === 0 && (
+    <p class="section-intro">This edition's map records no shared identifier for this dataset, and has no connections layer yet.</p>
+  )}
+  {d.connections?.present && <Ego code={d.code} />}
+  {d.connections?.subjects?.length > 0 && (
+    <p class="sans small" style="margin-top:1rem">Observes: {d.connections.subjects.map((s: string, i: number) => <>{i > 0 && ", "}<a href={u(`/subjects/${s.toLowerCase().replace(/[^a-z0-9_.]+/g, "-")}/`)}>{s}</a></>)}.</p>
+  )}
+  {d.join_keys.length > 0 && <h3>Shared identifiers <Conn level="record" /></h3>}
+  {d.join_keys.map((k: any) => (
+    <section style="margin-bottom:1.4rem">
+      <p style="margin-bottom:0.3rem"><b class="mono">{k.name}</b> <span class="small sans muted">through column <code>{k.column}</code>, {k.rows_per_key === "one" ? "one row per key" : k.rows_per_key === "many" ? "many rows per key" : "rows per key not measured"}</span></p>
+      {k.what && <p class="small">{k.what}</p>}
+      {k.note && <p class="small muted">Here: {k.note}</p>}
+      {k.as_of && <p class="note">Versioned in time: join as of the record's {k.as_of}. Joining to today's version answers what it is now, not what it was then.</p>}
+      {k.caveats?.length > 0 && <ul class="gotchas small">{k.caveats.map((c: string) => <li>{c}</li>)}</ul>}
+      {k.others.length > 0 && (
+        <p class="sans small">Also carried by: {k.others.map((o: any, i: number) => (
+          <>{i > 0 && ", "}<a class="mono" href={u(`/datasets/${o.dataset}/`)}>{o.dataset}</a> <span class="faint">({o.column})</span></>
+        ))}</p>
+      )}
+    </section>
+  ))}
+  {d.connections?.links?.length > 0 && (
+    <>
+      <h3>Record linkages <Conn level="record" label="record level when viable" /></h3>
+      <ul class="plain entry-list">
+        {d.connections.links.map((l: any) => (
+          <li><a class="mono" href={u(`/links/${l.slug}/`)}>{l.name}</a> <Verdict v={l.best} />
+            <span class="sub">{l.left === d.code ? `to ${l.right}` : `from ${l.left}`}{l.same_event ? ", the same event on both sides" : ", two events of one person"}; {l.runs} runs</span></li>
         ))}
-      </>
-    )}
+      </ul>
+    </>
+  )}
 
   <h2 id="pitfalls">Biases and pitfalls</h2>
   {!d.known_biases && !d.gotchas?.length && <p class="section-intro">None recorded in this edition's map.</p>}

@@ -1,0 +1,78 @@
+---
+// The home sky (DESIGN §1): systems as constellations of their datasets, subjects as the bright hubs that tie them,
+// record-level joins as the lines between stars. Drawn by sigma.js; the static sky stays as the fallback.
+import Sky from "./Sky.astro";
+import { skyGraph } from "../lib/sky";
+import { connected } from "../lib/data";
+const data = connected() ? skyGraph() : null;
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+{data ? (
+  <div class="skygraph" data-base={BASE}>
+    <div class="sky-canvas" id="sky-canvas" role="img" aria-label="The connection graph: datasets as stars, the subjects they observe as bright hubs, record-level joins as lines. Select a star or a hub to open its page."></div>
+    <noscript><Sky /></noscript>
+    <script is:inline type="application/json" id="sky-data" set:html={JSON.stringify(data)}></script>
+    <div class="sky-legend">
+      <span><i style="background:#f1e7d2"></i>dataset</span>
+      <span><i style="background:#e0b562;width:10px;height:10px"></i>subject it observes</span>
+      <span><i style="background:#3cc3b2;height:2px;width:14px;border-radius:1px"></i>records joined</span>
+    </div>
+  </div>
+) : <Sky />}
+<script>
+  import Graph from "graphology";
+  import Sigma from "sigma";
+  const host = document.getElementById("sky-canvas");
+  const raw = document.getElementById("sky-data");
+  if (host && raw) {
+    const base = (host.parentElement as HTMLElement).dataset.base ?? "";
+    try {
+      const g = Graph.from(JSON.parse(raw.textContent || "{}"));
+      g.forEachNode((n, a) => {
+        g.mergeNodeAttributes(n, a.kind === "subject"
+          ? { color: "#e0b562", forceLabel: a.size > 5.5 }
+          : { color: "#f1e7d2" });
+      });
+      g.forEachEdge((e, a) => {
+        g.mergeEdgeAttributes(e, a.kind === "record" ? { color: "rgba(60,195,178,0.55)", size: 1.2 }
+          : a.kind === "observes" ? { color: "rgba(224,181,98,0.07)", size: 0.4 }
+          : { color: "rgba(125,141,179,0.22)", size: 0.5 });
+      });
+      let hovered: string | null = null;
+      const near = new Set<string>();
+      const sigma = new Sigma(g, host, {
+        labelColor: { color: "#cdd5e4" }, labelFont: "IBM Plex Sans, sans-serif", labelSize: 11, labelWeight: "500",
+        defaultDrawNodeHover: (ctx: CanvasRenderingContext2D, d: any) => {
+          const text = d.kind === "dataset" && d.name ? `${d.label}  ${d.name}` : d.label;
+          ctx.font = "500 12px IBM Plex Sans, sans-serif";
+          const w = ctx.measureText(text).width, h = 20, x = d.x + d.size + 4, y = d.y - h / 2;
+          ctx.fillStyle = "rgba(16,26,54,0.94)"; ctx.strokeStyle = "rgba(224,181,98,0.6)";
+          ctx.beginPath(); ctx.roundRect(x, y, w + 14, h, 4); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(d.x, d.y, d.size + 2, 0, Math.PI * 2); ctx.strokeStyle = "#e0b562"; ctx.stroke();
+          ctx.fillStyle = "#f4efe4"; ctx.fillText(text, x + 7, d.y + 4);
+        },
+        labelRenderedSizeThreshold: 7, labelDensity: 0.6, labelGridCellSize: 90, defaultEdgeType: "line", zIndex: true, minCameraRatio: 0.2, maxCameraRatio: 2,
+        nodeReducer: (n, d) => {
+          if (!hovered) return d;
+          return n === hovered || near.has(n) ? { ...d, zIndex: 2, forceLabel: true } : { ...d, color: "rgba(150,160,190,0.18)", label: "" };
+        },
+        edgeReducer: (e, d) => (!hovered ? d : g.hasExtremity(e, hovered) ? { ...d, size: 1.6, color: d.color.replace(/0\.\d+\)$/, "0.9)") } : { ...d, hidden: true }),
+      });
+      sigma.on("enterNode", ({ node }) => { hovered = node; near.clear(); g.forEachNeighbor(node, (m) => near.add(m)); host.style.cursor = "pointer"; sigma.refresh(); });
+      sigma.on("leaveNode", () => { hovered = null; near.clear(); host.style.cursor = ""; sigma.refresh(); });
+      sigma.on("clickNode", ({ node }) => {
+        const a = g.getNodeAttributes(node);
+        location.href = a.kind === "subject" ? `${base}/subjects/${a.slug}/` : `${base}/datasets/${node}/`;
+      });
+    } catch (err) {
+      host.innerHTML = '<p style="color:#b9c3d8;padding:1rem;font-family:var(--sans)">The interactive sky needs WebGL, which this browser does not offer. Browse <a style="color:#e0b562" href="' + base + '/systems/">systems</a> or <a style="color:#e0b562" href="' + base + '/subjects/">subjects</a>.</p>';
+    }
+  }
+</script>
+<style>
+  .skygraph { position: relative; }
+  .sky-canvas { width: 100%; height: min(70vh, 600px); }
+  .sky-legend { position: absolute; right: 1rem; bottom: 0.8rem; display: flex; gap: 1rem; font-family: var(--sans); font-size: 0.76rem; color: #b9c3d8; }
+  .sky-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 0.35rem; vertical-align: 0.05rem; }
+  @media (max-width: 640px) { .sky-legend { position: static; padding: 0 1rem 0.8rem; flex-wrap: wrap; } .sky-canvas { height: 420px; } }
+</style>

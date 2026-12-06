@@ -1,0 +1,7 @@
+---
+import { verdictOf } from "../lib/data";
+interface Props { v: string | null | undefined }
+const v = Astro.props.v;
+const d = verdictOf(v) ?? { label: "No run judged", tone: "none" };
+---
+<span class={`verdict verdict-${d.tone}`}>{d.label}</span>

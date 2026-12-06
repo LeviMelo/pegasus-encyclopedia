@@ -1,0 +1,52 @@
+---
+import Base from "../../layouts/Base.astro";
+import Conn from "../../components/Conn.astro";
+import { vocabularies, loadFresh, u, fmt } from "../../lib/data";
+export function getStaticPaths() { return vocabularies().map((v) => ({ params: { slug: v.slug } })); }
+const v = loadFresh(`vocabularies/${Astro.params.slug}.json`);
+const ym = (s: string | null) => (s ? `${s.slice(0, 4)}${s.length > 4 ? "-" + s.slice(4) : ""}` : null);
+const SCOPE: Record<string, string> = { canonical: "Shared classification", system: `${v.system}'s own code table`, column: "A column's own code list" };
+---
+<Base title={v.label} description={v.what ?? undefined} index kind="Vocabulary" nav="vocabularies">
+  <div class="crumbs sans" data-pagefind-ignore><a href={u("/vocabularies/")}>Vocabularies</a> / <span class="mono">{v.vocabulary}</span></div>
+  <h1 data-pagefind-meta="title" data-pagefind-weight="8">{v.label}</h1>
+  {v.what && <p class="lede">{v.what}</p>}
+  <dl class="facts" data-pagefind-ignore>
+    <div><dt>Kind</dt><dd>{SCOPE[v.scope] ?? v.scope}</dd></div>
+    <div><dt>Identifier</dt><dd class="mono">{v.vocabulary}</dd></div>
+    {v.authority && <div><dt>Maintained by</dt><dd>{v.authority}</dd></div>}
+    <div><dt>Codes</dt><dd>{v.codes == null ? "not held in this edition" : fmt(v.codes)}</dd></div>
+    {v.vintages != null && <div><dt>Versions</dt><dd>{v.vintages}{v.window_min || v.window_max ? ` (${ym(v.window_min) ?? "…"} to ${ym(v.window_max) ?? "now"})` : ""}</dd></div>}
+    <div><dt>Columns using it</dt><dd>{v.members ?? 0} in {v.datasets ?? 0} datasets</dd></div>
+  </dl>
+  {v.dated_codes ? <p class="note" style="margin-top:1rem">Each code carries its own validity window: label a record with the code's meaning in the record's own period, not today's.</p>
+    : v.vintages > 1 ? <p class="note" style="margin-top:1rem">This table has {v.vintages} versions. Decoding an old file with today's version can give a valid-looking but wrong label.</p> : null}
+  <p style="margin-top:1rem"><Conn level="aggregate" /> <span class="small muted sans">Two datasets that both use it can be compared by its codes; their records are not joined by it.</span></p>
+
+  {v.bridges?.length > 0 && (
+    <>
+      <h2>Bridges to other classifications</h2>
+      <ul class="plain entry-list">
+        {v.bridges.map((b: any) => <li><span class="mono">{b.bridge}</span> <span class="tag">{b.kind === "conversion" ? "official conversion" : b.kind === "comparability" ? "comparability study" : b.kind}</span>
+          <span class="sub">From {b.from_classification} to {b.to_vocabulary}: {fmt(b.rows)} rows{b.period ? `, ${b.period}` : ""}{b.source ? `. Source: ${b.source}` : ""}</span></li>)}
+      </ul>
+    </>
+  )}
+
+  <h2>Columns using it</h2>
+  {v.datasets_list.length === 0 ? <p class="section-intro">No column in this edition's map uses it.</p> : (
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Dataset</th><th>Columns</th><th>Years</th></tr></thead>
+        <tbody>{v.datasets_list.map((d: any) => {
+          const ys = d.columns.flatMap((c: any) => [c.first_year, c.last_year]).filter(Boolean);
+          return <tr>
+            <td style="white-space:nowrap">{d.resolved ? <a class="mono" href={u(`/datasets/${d.dataset}/`)}>{d.dataset}</a> : <span class="mono">{d.dataset}</span>}<div class="faint small">{d.dataset_name}</div></td>
+            <td>{[...new Set(d.columns.map((c: any) => c.column_name))].map((n, i) => <>{i > 0 && ", "}<span class="mono">{n as string}</span></>)}</td>
+            <td style="white-space:nowrap">{ys.length ? `${Math.min(...ys)}–${Math.max(...ys)}` : <span class="faint">—</span>}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+  )}
+</Base>

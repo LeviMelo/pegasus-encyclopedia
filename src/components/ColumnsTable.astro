@@ -7,6 +7,7 @@ interface Props { columns: any[]; validity: Record<string, [number, number, numb
 const { columns, validity, id = "cols", codes = {} } = Astro.props;
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const yearsOf = (name: string) => (validity[name] ?? []).map((r) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`)).join(", ");
+const hasSubjects = columns.some((c) => c.subjects);
 const present = LADDER.filter((r) => columns.some((c) => rung(c.source).key === r.key));
 ---
 <div class="filter-row" data-filter={id}>
@@ -21,7 +22,7 @@ const present = LADDER.filter((r) => columns.some((c) => rung(c.source).key === 
 </div>
 <div class="table-wrap" style="max-height:44rem">
   <table class="data" id={id}>
-    <thead><tr><th>Column</th><th>Meaning</th><th>Source of meaning</th><th>Codes</th><th>Years present</th></tr></thead>
+    <thead><tr><th>Column</th><th>Meaning</th><th>Source of meaning</th><th>Codes</th>{hasSubjects && <th>About</th>}<th>Years present</th></tr></thead>
     <tbody>
       {columns.map((c) => {
         const k = rung(c.source).key;
@@ -47,7 +48,10 @@ const present = LADDER.filter((r) => columns.some((c) => rung(c.source).key === 
               )}
             </td>
             <td><Badge source={c.source} /></td>
-            <td class="small codes"><Codes ids={c.codelists?.length ? c.codelists : c.codelist ? c.codelist.split(",") : []} codes={codes} /></td>
+            <td class="small codes"><Codes ids={c.codelists?.length ? c.codelists : c.codelist ? c.codelist.split(",") : []} vocab={c.vocab} codes={codes} /></td>
+            {hasSubjects && <td class="small">{(c.subjects ?? []).length === 0 ? <span class="faint">—</span> : (c.subjects as any[]).map((x, i) => (
+              <div><a href={u(`/subjects/${x.slug}/`)}>{x.subject}</a> <span class="faint">{x.relation === "names" ? "named" : x.property}</span>{x.join_key && <span class="tag"> {x.join_key}</span>}{x.personal && <> <span class="flag-personal">personal identifier</span></>}</div>
+            ))}</td>}
             <td class="small" style="white-space:nowrap">{yearsOf(c.name) || <span class="faint">—</span>}</td>
           </tr>
         );

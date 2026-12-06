@@ -1,18 +1,26 @@
 ---
-// A column's codes, in the reader's terms. Internal code-table ids are not shown as the answer:
-// a list carried by the map is shown inline (expandable); a list defined for this column but absent from the map is
-// named as such; other code tables keep their id as secondary mono text until the map names their vocabulary.
-interface Props { ids: string[] | null | undefined; codes?: Record<string, [string, string | null, string | null, string | null][]> }
+// A column's codes, in the reader's terms. With the connections layer: each vocabulary by its readable name, linked
+// to its page (shared classifications, a system's own tables), or the column's own code list inline. Without it:
+// the code lists the map carries inline, and other table ids as secondary text.
+import { u } from "../lib/data";
+interface V { vocabulary: string; label: string; scope: string; slug: string; codelist?: string }
+interface Props { ids: string[] | null | undefined; vocab?: V[] | null; codes?: Record<string, [string, string | null, string | null, string | null][]> }
 const ids = (Astro.props.ids ?? []).filter(Boolean);
+const vocab = Astro.props.vocab ?? null;
 const codes = Astro.props.codes ?? {};
-const listed = ids.filter((i) => codes[i]?.length);
-const curatedMissing = ids.filter((i) => i.startsWith("CURATED.") && !codes[i]?.length);
-const others = ids.filter((i) => !i.startsWith("CURATED.") && !codes[i]?.length);
 const win = (f: string | null, t: string | null) => (f || t ? `${f ?? "…"}–${t ?? "now"}` : "");
-const shown = others.slice(0, 3);
+const listed = (vocab ? vocab.map((v) => v.vocabulary) : ids).filter((i) => codes[i]?.length);
+const named = vocab ? vocab.filter((v) => !codes[v.vocabulary]?.length) : [];
+const curatedMissing = vocab ? [] : ids.filter((i) => i.startsWith("CURATED.") && !codes[i]?.length);
+const others = vocab ? [] : ids.filter((i) => !i.startsWith("CURATED.") && !codes[i]?.length);
+const empty = listed.length + named.length + curatedMissing.length + others.length === 0;
 ---
-{ids.length === 0 ? <span class="faint">—</span> : (
+{empty ? <span class="faint">—</span> : (
   <div class="codes-cell">
+    {named.map((v) => (
+      v.scope === "column" ? <span>{v.label} <span class="faint">(list not in this edition)</span></span>
+      : <span><a href={u(`/vocabularies/${v.slug}/`)}>{v.label}</a>{v.scope === "canonical" && v.label !== v.vocabulary && <span class="mono faint"> {v.vocabulary}</span>}</span>
+    ))}
     {listed.map((id) => (
       <details>
         <summary>{codes[id].length} code{codes[id].length > 1 ? "s" : ""}</summary>
@@ -23,13 +31,7 @@ const shown = others.slice(0, 3);
         </table>
       </details>
     ))}
-    {curatedMissing.length > 0 && listed.length === 0 && (
-      <span title="The code list is kept with this column's documentation and is not yet in this edition's map.">Codes defined for this column</span>
-    )}
-    {others.length > 0 && (
-      <span class="mono faint" title="Code tables used to label this column">
-        {shown.join(", ")}{others.length > 3 && <> and {others.length - 3} more</>}
-      </span>
-    )}
+    {curatedMissing.length > 0 && listed.length === 0 && <span>Codes defined for this column</span>}
+    {others.length > 0 && <span class="mono faint">{others.slice(0, 3).join(", ")}{others.length > 3 && <> and {others.length - 3} more</>}</span>}
   </div>
 )}
