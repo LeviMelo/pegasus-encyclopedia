@@ -422,3 +422,14 @@ table.cols-table .ev i { margin-top: 0.2rem; }
 :root[data-theme="dark"] .matrix-legend i.agg { background: rgba(214, 166, 78, 0.13); outline-color: rgba(214, 166, 78, 0.7); }
 body { display: flex; flex-direction: column; min-height: 100vh; }
 body > main { flex: 1 0 auto; width: 100%; }
+.facets-toggle { display: none; }
+@media (max-width: 900px) {
+  .facets-toggle { display: inline-flex; justify-self: start; }
+  .rail.facets { display: none; max-height: none; }
+  .rail.facets.open { display: block; }
+}
+@media (max-width: 600px) {
+  table.stack-sm td.code { font-size: 14px; font-weight: 600; }
+}
+:root:not([data-theme="dark"]) table.matrix td:is(.av-layout_doc, .av-def, .av-manual) a { color: #fff; font-weight: 600; }
+:root[data-theme="dark"] table.matrix td:is(.av-layout_doc, .av-def, .av-manual) a { color: #0d1523; font-weight: 600; }

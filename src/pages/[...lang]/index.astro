@@ -33,7 +33,8 @@ const tag = ed.edition?.edition;
         <h2>{tr("Which datasets observe my subject?", "Quais bases observam minha entidade?")}</h2>
         <p>{tr("Datasets with columns about it, filtered by years.", "Bases com colunas sobre ele, filtradas por anos.")}</p>
         <form action={h("/datasets/")} method="get">
-          <select name="subject" aria-label={tr("Subject", "Entidade")}>
+          <select name="subject" aria-label={tr("Subject", "Entidade")} required>
+            <option value="" disabled selected>{tr("Choose a subject", "Escolha uma entidade")}</option>
             {kinds.map((k) => <optgroup label={kindLabel(k, pt)}>{subs.filter((s) => s.kind === k).sort((a, b) => a.subject.localeCompare(b.subject)).map((s) => <option value={s.subject}>{s.subject} ({s.datasets})</option>)}</optgroup>)}
           </select>
           <input name="from" type="number" min="1979" max="2030" placeholder={tr("from", "de")} aria-label={tr("First year", "Primeiro ano")} style="width:5.2rem" />

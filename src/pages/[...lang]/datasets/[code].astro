@@ -71,7 +71,7 @@ const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${t
       <dl class="facts" data-pagefind-ignore>
         <div><dt>{tr("System", "Sistema")}</dt><dd><a href={h(`/systems/${d.system}/`)}>{d.system}</a> <span class="faint" style="font-weight:400">{sys?.authority}</span></dd></div>
         <div><dt>{tr("Years", "Anos")}</dt><dd>{years(d.year_min, d.year_max)}</dd></div>
-        <div><dt>{tr("States", "Estados")}</dt><dd>{d.ufs ?? "—"}</dd></div>
+        <div><dt data-tip={tr("Distinct state codes in the file names", "Códigos de estado distintos nos nomes dos arquivos")}>{tr("States in file names", "Estados nos arquivos")}</dt><dd>{d.ufs ?? "—"}</dd></div>
         {d.unit_of_analysis && <div><dt>{tr("Unit", "Unidade")}</dt><dd {...en()}>{d.unit_of_analysis}</dd></div>}
         <div><dt>{tr("Files", "Arquivos")}</dt><dd>{fmt(d.files)}{d.split_by?.length > 0 && <span class="faint" style="font-weight:400"> {tr("by", "por")} {d.split_by.map((s: string) => SPLIT[s] ?? s).join(", ")}</span>}</dd></div>
         <div><dt>{tr("Columns described", "Colunas descritas")}</dt><dd>{d.columns_described != null ? fmt(d.columns_described) : "—"} / {d.columns_total != null ? fmt(d.columns_total) : "—"}</dd></div>

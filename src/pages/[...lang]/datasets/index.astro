@@ -25,7 +25,8 @@ const sysCount = count((r) => [r.d.system]);
 const subCount = count((r) => r.subs);
 const unitCount = count((r) => (r.unit ? [r.unit] : []));
 const sysName = new Map(systems().map((s: any) => [s.code, name(s)]));
-const STATES: [string, string, string][] = [["all", "All 27 states", "Os 27 estados"], ["some", "Some states", "Alguns estados"], ["one", "One national file", "Um arquivo nacional"], ["none", "Not split by state", "Sem divisão por estado"]];
+// what the map counts is the state codes in the file names, not the states a file covers: the labels say so
+const STATES: [string, string, string][] = [["all", "Files for every state", "Arquivos para todos os estados"], ["some", "Files for some states", "Arquivos para alguns estados"], ["one", "One state code in the file names", "Um código de estado nos nomes dos arquivos"], ["none", "Files not named by state", "Arquivos sem estado no nome"]];
 const GRAIN: [string, string, string][] = [["record", "Individual records", "Registros individuais"], ["aggregate", "Aggregate tables", "Tabelas agregadas"], ["unknown", "Not stated", "Não declarado"]];
 const stCount = count((r) => [r.states]);
 const grCount = count((r) => [r.grain]);
@@ -35,13 +36,14 @@ const facets = [
   { id: "system", label: tr("System", "Sistema"), search: false, items: [...sysCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, `${k}`, n, sysName.get(k) ?? ""]) },
   { id: "subject", label: tr("Observes (subject)", "Observa (entidade)"), search: true, items: [...subCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, k, n, ""]) },
   { id: "grain", label: tr("Record or aggregate", "Registro ou agregado"), search: false, items: GRAIN.filter(([k]) => grCount.get(k)).map(([k, en, p]) => [k, pt ? p : en, grCount.get(k)!, ""]) },
-  { id: "states", label: tr("States", "Estados"), search: false, items: STATES.filter(([k]) => stCount.get(k)).map(([k, en, p]) => [k, pt ? p : en, stCount.get(k)!, ""]) },
+  { id: "states", label: tr("States in the file names", "Estados nos nomes dos arquivos"), search: false, items: STATES.filter(([k]) => stCount.get(k)).map(([k, en, p]) => [k, pt ? p : en, stCount.get(k)!, ""]) },
   { id: "unit", label: tr("One row is about (unit)", "Uma linha é sobre (unidade)"), search: true, items: [...unitCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, k, n, ""]) },
 ] as { id: string; label: string; search: boolean; items: [string, string, number, string][] }[];
 ---
 <Base title={tr("Find datasets", "Encontrar bases")} nav="datasets">
   <div class="with-rail">
-    <aside class="rail facets" aria-label={tr("Filters", "Filtros")} data-pagefind-ignore>
+    <button class="btn facets-toggle" type="button" aria-expanded="false" aria-controls="facets">{tr("Filters", "Filtros")}</button>
+    <aside class="rail facets" id="facets" aria-label={tr("Filters", "Filtros")} data-pagefind-ignore>
       <div class="facet">
         <h3>{tr("Years", "Anos")}</h3>
         <div class="range">
@@ -73,10 +75,10 @@ const facets = [
         <button class="btn" type="button" data-csv="finder" data-name="datasets">{tr("Download CSV", "Baixar CSV")}</button>
       </div>
       <div class="table-wrap">
-        <table class="data" id="finder">
+        <table class="data stack-sm" id="finder">
           <thead><tr>
             <th data-sort>{tr("Dataset", "Base")}</th><th data-sort>{tr("Name", "Nome")}</th><th data-sort>{tr("One row is", "Uma linha é")}</th>
-            <th data-sort="num" class="num">{tr("From", "De")}</th><th data-sort="num" class="num">{tr("To", "Até")}</th><th data-sort="num" class="num">{tr("States", "Estados")}</th>
+            <th data-sort="num" class="num">{tr("From", "De")}</th><th data-sort="num" class="num">{tr("To", "Até")}</th><th data-sort="num" class="num"><span data-tip={tr("State codes in the file names", "Códigos de estado nos nomes dos arquivos")}>{tr("States", "Estados")}</span></th>
             <th data-sort="num" class="num" data-tip={tr("Columns described of all columns", "Colunas descritas do total")}>{tr("Columns", "Colunas")}</th><th>{tr("Observes", "Observa")}</th>
           </tr></thead>
           <tbody>
@@ -85,12 +87,12 @@ const facets = [
                 data-y0={r.d.year_min ?? ""} data-y1={r.d.year_max ?? ""}
                 data-text={fold(`${r.d.code} ${r.d.translated_name ?? ""} ${r.d.official_name ?? ""} ${r.d.what_one_row_is ?? ""}`)}>
                 <td class="code"><a href={h(`/datasets/${r.d.code}/`)}>{r.d.code}</a></td>
-                <td>{name(r.d)}</td>
-                <td class="desc" style="max-width:34rem" {...en()}>{r.d.what_one_row_is ?? <span class="faint">—</span>}</td>
-                <td class="num">{r.d.year_min ?? "—"}</td><td class="num">{r.d.year_max ?? "—"}</td>
-                <td class="num" data-v={r.d.ufs ?? 0}>{r.states === "one" ? <span class="small">{tr("national", "nacional")}</span> : r.d.ufs || "—"}</td>
-                <td class="num" data-v={r.d.columns_total ?? 0}>{r.d.columns_total != null ? <>{fmt(r.d.columns_described)}<span class="faint">/{fmt(r.d.columns_total)}</span></> : "—"}</td>
-                <td class="small">{r.subs.slice(0, 4).join(", ")}{r.subs.length > 4 && <span class="faint"> +{r.subs.length - 4}</span>}</td>
+                <td data-label={tr("Name", "Nome")}>{name(r.d)}</td>
+                <td data-label={tr("One row is", "Uma linha é")} class="desc" style="max-width:34rem" {...en()}>{r.d.what_one_row_is ?? <span class="faint">—</span>}</td>
+                <td data-label={tr("From", "De")} class="num">{r.d.year_min ?? "—"}</td><td data-label={tr("To", "Até")} class="num">{r.d.year_max ?? "—"}</td>
+                <td data-label={tr("States in file names", "Estados nos arquivos")} class="num" data-v={r.d.ufs ?? 0}>{r.d.ufs || "—"}</td>
+                <td data-label={tr("Columns", "Colunas")} class="num" data-v={r.d.columns_total ?? 0}>{r.d.columns_total != null ? <>{fmt(r.d.columns_described)}<span class="faint">/{fmt(r.d.columns_total)}</span></> : "—"}</td>
+                <td data-label={tr("Observes", "Observa")} class="small">{r.subs.slice(0, 4).join(", ")}{r.subs.length > 4 && <span class="faint"> +{r.subs.length - 4}</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -103,6 +105,9 @@ const facets = [
 <script>
   const table = document.getElementById("finder") as HTMLTableElement;
   const rows = [...table.tBodies[0].rows];
+  // on a phone the filters are a drawer above the results
+  const ft = document.querySelector<HTMLButtonElement>(".facets-toggle")!, fa = document.getElementById("facets")!;
+  ft.addEventListener("click", () => { const on = !fa.classList.contains("open"); fa.classList.toggle("open", on); ft.setAttribute("aria-expanded", String(on)); });
   const q = document.getElementById("f-q") as HTMLInputElement, from = document.getElementById("f-from") as HTMLInputElement, to = document.getElementById("f-to") as HTMLInputElement;
   const facets = [...document.querySelectorAll<HTMLElement>("[data-facet]")];
   const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

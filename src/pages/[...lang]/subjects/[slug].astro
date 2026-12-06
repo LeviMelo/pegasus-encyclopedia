@@ -61,7 +61,7 @@ const yrs = (cs: any[]) => { const y = cs.flatMap((c) => [c.first_year, c.last_y
   )}
 
   <div class="section-head"><h2>{tr("What each dataset records about it", "O que cada base registra sobre ele")}</h2>
-    <span class="aside">{tr("Rows: properties. Columns: datasets. A cell is the dataset's column, coloured by where its meaning comes from; click it to open the column.", "Linhas: propriedades. Colunas: bases. Uma célula é a coluna da base, colorida pela origem do seu significado; clique para abrir a coluna.")}</span></div>
+    <span class="aside">{tr("Rows: properties. Columns: datasets. A cell is the dataset's column, coloured by where its meaning comes from; a number says how many columns; click to open.", "Linhas: propriedades. Colunas: bases. Uma célula é a coluna da base, colorida pela origem do seu significado; um número diz quantas colunas; clique para abrir.")}</span></div>
   <div class="filter-row">
     <input type="search" id="sg-q" placeholder={tr("Filter properties", "Filtrar propriedades")} aria-label={tr("Filter properties", "Filtrar propriedades")} />
     <select id="sg-s" aria-label={tr("System", "Sistema")}><option value="">{tr("Every system", "Todos os sistemas")}</option>{sysOrder.map((sy) => <option value={sy}>{sy} ({bySys.get(sy)!.length})</option>)}</select>
