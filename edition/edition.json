@@ -1,16 +1,18 @@
 {
-  "edition": "edition-2026-12-06.2",
+  "edition": "edition-2026-12-06.3",
   "date": "2026-12-06",
-  "published_at": "2026-12-06T10:24:28+00:00",
+  "published_at": "2026-12-06T15:03:53+00:00",
+  "content_sha256": "3eef966a0649c1c431b90852ce3576a6b8c8e97801dd62ce44734bb8c45191a0",
+  "previous": "edition-2026-12-06.2",
   "pegasus_data": {
     "repository": "https://github.com/LeviMelo/pegasus_data",
-    "commit": "c77058d9192f065ead81dfe83f4eb2d46f550927",
-    "uncommitted_changes": false
+    "commit": "7ca9b410f14cc68b252b857871141f346359deab",
+    "uncommitted_changes": true
   },
   "map": {
-    "generated_at": "2026-12-06T10:24:05+00:00",
+    "generated_at": "2026-12-06T15:03:17+00:00",
     "crawl_last_seen": "2026-12-06T07:00:25+00:00",
-    "fingerprint": "72e096b9745c187b1121941154411a20",
+    "fingerprint": "72bd95b5c483f2ccd1a58bffc2e69e8b",
     "options": {
       "systems": "all",
       "codes": "internal",
@@ -42,11 +44,12 @@
       ],
       "codes_excluded_count": 96
     },
-    "schema_version": "d9168aadc779",
-    "sha256": "fb232dfc37b771daa760cb9cd1224443be3e0983e45ce0f7c3daf2543d7a2c76",
-    "bytes": 40521728,
+    "schema_version": "55e8a351bcae",
+    "sha256": "505b687e612c2b9e55de8848661e1b07fd7c59ff88447fd6712adfb4211e0f27",
+    "content_sha256": "ad48c50cccb838971924e7f1a8bbf6142e3e4e1ae73890c03e9c7d0e7b24dcec",
+    "bytes": 40529920,
     "asset": "map.sqlite.gz",
-    "asset_bytes": 7653202,
+    "asset_bytes": 7653632,
     "tables": {
       "aggregates": 60,
       "aliases": 23,
@@ -98,6 +101,7 @@
     "asset": "codes.sqlite.gz",
     "bytes": 62898176,
     "asset_bytes": 12481979,
-    "sha256": "261b1508cbaeeef0a7afb8bcd4385ce7ad0290b1cdad11d1523b3640c57cded2"
+    "sha256": "261b1508cbaeeef0a7afb8bcd4385ce7ad0290b1cdad11d1523b3640c57cded2",
+    "content_sha256": "1065007bae1044fe92c6752154dbfa54aa8c6b6a1a12e86c35b3ad9d21fb9a53"
   }
 }
