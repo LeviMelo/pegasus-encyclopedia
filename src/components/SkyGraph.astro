@@ -9,14 +9,14 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 {data ? (
   <div class="skygraph" data-base={BASE}>
-    <div class="sky-canvas" id="sky-canvas" role="img" aria-label="The connection graph: datasets as stars, the subjects they observe as bright hubs, record-level joins as lines. Select a star or a hub to open its page."></div>
+    <div class="sky-canvas" id="sky-canvas" role="img" aria-label="The connection graph: each system a constellation of its datasets, subjects as bright hubs placed among the systems that observe them, record-level joins as lines between systems. Point at a star or a hub to see its connections; select it to open its page."></div>
     <noscript><Sky /></noscript>
     <script is:inline type="application/json" id="sky-data" set:html={JSON.stringify(data)}></script>
-    <div class="sky-legend">
-      <span><i style="background:#f1e7d2"></i>dataset</span>
-      <span><i style="background:#e0b562;width:10px;height:10px"></i>subject it observes</span>
-      <span><i style="background:#3cc3b2;height:2px;width:14px;border-radius:1px"></i>records joined</span>
-    </div>
+    <form class="sky-controls" onsubmit="return false">
+      <label><input type="checkbox" data-show="subject" checked /> subjects</label>
+      <label><input type="checkbox" data-show="systems" checked /> <i class="sw-rec"></i>records joined between systems</label>
+      <label><input type="checkbox" data-show="vocabulary" /> <i class="sw-agg"></i>shared classifications and places (aggregates only)</label>
+    </form>
   </div>
 ) : <Sky />}
 <script>
@@ -26,43 +26,91 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
   const raw = document.getElementById("sky-data");
   if (host && raw) {
     const base = (host.parentElement as HTMLElement).dataset.base ?? "";
+    const show: Record<string, boolean> = { subject: true, systems: true, vocabulary: false };
     try {
       const g = Graph.from(JSON.parse(raw.textContent || "{}"));
+      // the hubs named without pointing: the subjects and vocabularies observed by the most datasets
+      const top = new Set<string>();
+      const rank = (kind: string, n: number) => g.filterNodes((_, a) => a.kind === kind).sort((a, b) => g.getNodeAttribute(b, "datasets") - g.getNodeAttribute(a, "datasets")).slice(0, n).forEach((x) => top.add(x));
+      rank("subject", 8); rank("vocabulary", 9);
+      const maxPairs = Math.max(1, ...g.mapEdges((_, a) => a.pairs ?? 0));
       g.forEachNode((n, a) => {
-        g.mergeNodeAttributes(n, a.kind === "subject"
-          ? { color: "#e0b562", forceLabel: a.size > 5.5 }
+        g.mergeNodeAttributes(n, a.kind === "subject" ? { color: "#e0b562", forceLabel: top.has(n) }
+          : a.kind === "vocabulary" ? { color: a.place ? "#c9a3e6" : "#e6a36f", forceLabel: top.has(n) }
+          : a.kind === "system" ? { color: "rgba(0,0,0,0)", label: "" }
+          : a.kind === "sysname" ? { color: "rgba(0,0,0,0)", forceLabel: true }
           : { color: "#f1e7d2" });
       });
       g.forEachEdge((e, a) => {
-        g.mergeEdgeAttributes(e, a.kind === "record" ? { color: "rgba(60,195,178,0.55)", size: 1.2 }
-          : a.kind === "observes" ? { color: "rgba(224,181,98,0.07)", size: 0.4 }
-          : { color: "rgba(125,141,179,0.22)", size: 0.5 });
+        g.mergeEdgeAttributes(e, a.kind === "systems" ? { color: "rgba(60,195,178,0.45)", size: 0.6 + 2.2 * Math.sqrt(a.pairs / maxPairs) }
+          : a.kind === "record" ? { color: "rgba(60,195,178,0.9)", size: 1.3 }
+          : a.kind === "observes" ? { color: "rgba(224,181,98,0.7)", size: 0.8 }
+          : { color: "rgba(230,163,111,0.6)", size: 0.7 });
       });
       let hovered: string | null = null;
+      const taken: number[][] = [];
       const near = new Set<string>();
+      const ink = (k: string) => k === "sysname" ? "#8fa0c4" : k === "subject" ? "#f0cf8a" : k === "vocabulary" ? "#f0c3a0" : "#cdd5e4";
       const sigma = new Sigma(g, host, {
-        labelColor: { color: "#cdd5e4" }, labelFont: "IBM Plex Sans, sans-serif", labelSize: 11, labelWeight: "500",
+        labelFont: "IBM Plex Sans, sans-serif", labelSize: 11, labelWeight: "500",
+        defaultDrawNodeLabel: (ctx: CanvasRenderingContext2D, d: any) => {
+          if (!d.label) return;
+          const sys = d.kind === "sysname";
+          ctx.font = sys ? "600 12px IBM Plex Sans, sans-serif" : d.kind === "dataset" ? "500 10px IBM Plex Sans, sans-serif" : "500 11.5px IBM Plex Sans, sans-serif";
+          ctx.fillStyle = ink(d.kind);
+          if (sys) { ctx.textAlign = d.align ?? "center"; ctx.fillText(d.label, d.x, d.y + 4); ctx.textAlign = "start"; return; }
+          // a label is drawn only where no label of this frame already is
+          const w = ctx.measureText(d.label).width, x = d.x + d.size + 3, box = [x - 1, d.y - 7, x + w + 1, d.y + 6];
+          if (!(d.kind === "dataset" && d.key === hovered) && taken.some((b) => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3])) return;
+          taken.push(box);
+          ctx.fillText(d.label, x, d.y + 4);
+        },
         defaultDrawNodeHover: (ctx: CanvasRenderingContext2D, d: any) => {
-          const text = d.kind === "dataset" && d.name ? `${d.label}  ${d.name}` : d.label;
+          const text = d.kind === "dataset" && d.name ? `${d.label}  ${d.name}` : d.kind === "sysname" ? `${d.label}  ${d.name ?? ""}`
+            : `${d.label}  ${d.kind === "subject" ? "observed by" : "used by"} ${d.datasets} datasets`;
           ctx.font = "500 12px IBM Plex Sans, sans-serif";
           const w = ctx.measureText(text).width, h = 20, x = d.x + d.size + 4, y = d.y - h / 2;
           ctx.fillStyle = "rgba(16,26,54,0.94)"; ctx.strokeStyle = "rgba(224,181,98,0.6)";
           ctx.beginPath(); ctx.roundRect(x, y, w + 14, h, 4); ctx.fill(); ctx.stroke();
-          ctx.beginPath(); ctx.arc(d.x, d.y, d.size + 2, 0, Math.PI * 2); ctx.strokeStyle = "#e0b562"; ctx.stroke();
+          if (d.kind !== "sysname") { ctx.beginPath(); ctx.arc(d.x, d.y, d.size + 2, 0, Math.PI * 2); ctx.strokeStyle = "#e0b562"; ctx.stroke(); }
           ctx.fillStyle = "#f4efe4"; ctx.fillText(text, x + 7, d.y + 4);
         },
-        labelRenderedSizeThreshold: 7, labelDensity: 0.6, labelGridCellSize: 90, defaultEdgeType: "line", zIndex: true, minCameraRatio: 0.2, maxCameraRatio: 2,
+        labelRenderedSizeThreshold: 7, labelDensity: 0.5, labelGridCellSize: 110, defaultEdgeType: "line", zIndex: true, minCameraRatio: 0.15, maxCameraRatio: 2,
         nodeReducer: (n, d) => {
+          if ((d.kind === "subject" && !show.subject) || (d.kind === "vocabulary" && !show.vocabulary)) return { ...d, hidden: true };
           if (!hovered) return d;
-          return n === hovered || near.has(n) ? { ...d, zIndex: 2, forceLabel: true } : { ...d, color: "rgba(150,160,190,0.18)", label: "" };
+          if (n === hovered || near.has(n)) return { ...d, zIndex: 2, forceLabel: d.kind !== "system" };
+          return d.kind === "system" || d.kind === "sysname" ? d : { ...d, color: "rgba(150,160,190,0.16)", label: "" };
         },
-        edgeReducer: (e, d) => (!hovered ? d : g.hasExtremity(e, hovered) ? { ...d, size: 1.6, color: d.color.replace(/0\.\d+\)$/, "0.9)") } : { ...d, hidden: true }),
+        edgeReducer: (e, d) => {
+          const [s, t] = g.extremities(e);
+          const hiddenEnd = [s, t].some((n) => { const k = g.getNodeAttribute(n, "kind"); return (k === "subject" && !show.subject) || (k === "vocabulary" && !show.vocabulary); });
+          if (hiddenEnd) return { ...d, hidden: true };
+          if (!hovered) return d.kind === "systems" && show.systems ? d : { ...d, hidden: true };
+          if (d.kind === "systems") return { ...d, hidden: true };
+          return s === hovered || t === hovered ? d : { ...d, hidden: true };
+        },
       });
-      sigma.on("enterNode", ({ node }) => { hovered = node; near.clear(); g.forEachNeighbor(node, (m) => near.add(m)); host.style.cursor = "pointer"; sigma.refresh(); });
+      // fit once the canvas has its final size (measured too early, the sky is drawn off-centre)
+      sigma.on("beforeRender", () => { taken.length = 0; });
+      const fit = () => { sigma.resize(); sigma.getCamera().setState({ x: 0.5, y: 0.5, ratio: 1.02, angle: 0 }); };
+      fit();
+      requestAnimationFrame(fit);
+      window.addEventListener("load", fit);
+      sigma.on("enterNode", ({ node }) => {
+        hovered = node; near.clear();
+        g.forEachNeighbor(node, (m) => near.add(m));
+        host.style.cursor = "pointer"; sigma.refresh();
+      });
       sigma.on("leaveNode", () => { hovered = null; near.clear(); host.style.cursor = ""; sigma.refresh(); });
       sigma.on("clickNode", ({ node }) => {
         const a = g.getNodeAttributes(node);
-        location.href = a.kind === "subject" ? `${base}/subjects/${a.slug}/` : `${base}/datasets/${node}/`;
+        location.href = a.kind === "subject" ? `${base}/subjects/${a.slug}/` : a.kind === "vocabulary" ? `${base}/vocabularies/${a.slug}/`
+          : a.kind === "system" || a.kind === "sysname" ? `${base}/systems/${node.split(":")[1]}/` : `${base}/datasets/${node}/`;
+      });
+      document.querySelectorAll<HTMLInputElement>(".sky-controls input").forEach((box) => {
+        show[box.dataset.show!] = box.checked;
+        box.addEventListener("change", () => { show[box.dataset.show!] = box.checked; sigma.refresh(); });
       });
     } catch (err) {
       host.innerHTML = '<p style="color:#b9c3d8;padding:1rem;font-family:var(--sans)">The interactive sky needs WebGL, which this browser does not offer. Browse <a style="color:#e0b562" href="' + base + '/systems/">systems</a> or <a style="color:#e0b562" href="' + base + '/subjects/">subjects</a>.</p>';
@@ -71,8 +119,12 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 </script>
 <style>
   .skygraph { position: relative; }
-  .sky-canvas { width: 100%; height: min(70vh, 600px); }
-  .sky-legend { position: absolute; right: 1rem; bottom: 0.8rem; display: flex; gap: 1rem; font-family: var(--sans); font-size: 0.76rem; color: #b9c3d8; }
-  .sky-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 0.35rem; vertical-align: 0.05rem; }
-  @media (max-width: 640px) { .sky-legend { position: static; padding: 0 1rem 0.8rem; flex-wrap: wrap; } .sky-canvas { height: 420px; } }
+  .sky-canvas { width: 100%; height: min(72vh, 620px); }
+  .sky-controls { display: flex; flex-wrap: wrap; gap: 0.4rem 1.3rem; padding: 0.4rem 1.2rem 1rem; font-family: var(--sans); font-size: 0.8rem; color: #b9c3d8; }
+  .sky-controls label { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+  .sky-controls input { accent-color: #e0b562; }
+  .sky-controls i { display: inline-block; width: 16px; height: 0; vertical-align: middle; }
+  .sky-controls .sw-rec { border-top: 2px solid #3cc3b2; }
+  .sky-controls .sw-agg { border-top: 2px dashed #e6a36f; }
+  @media (max-width: 640px) { .sky-canvas { height: 440px; } }
 </style>

@@ -1,0 +1,69 @@
+---
+import Base from "../../layouts/Base.astro";
+import Conn from "../../components/Conn.astro";
+import { LADDER } from "../../lib/ladder";
+import { optional, md, fmt, links } from "../../lib/data";
+const keys = optional<any[]>("join_keys.json", []);
+const bands = optional<any[]>("verdict_bands.json", []);
+const viable = bands.find((b) => b.band === "viable"), caution = bands.find((b) => b.band === "caution");
+const methods: Record<string, number> = {};
+for (const l of links()) {
+  const full = optional<any>(`links/${l.slug}.json`, null);
+  for (const r of full?.runs ?? []) methods[r.method ?? "not recorded"] = (methods[r.method ?? "not recorded"] ?? 0) + 1;
+}
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+<Base title="Guide: reading the encyclopedia" nav="guide" index kind="Guide">
+  <h1>Guide</h1>
+  <p class="lede">Five short explanations of what the pages assume: how datasets connect, where a meaning comes from, what one row is, why a join has a date, and how records are linked when nothing is shared.</p>
+  <nav class="toc sans small" aria-label="On this page"><a href="#connections">Five kinds of connection</a> <a href="#provenance">Where a meaning comes from</a> <a href="#grain">Grain</a> <a href="#as-of">Joins with a date</a> <a href="#linkage">Linking records</a></nav>
+
+  <h2 id="connections">Five kinds of connection</h2>
+  <p>Two datasets can be connected in five different ways, and each decides what a study can do with them. Three join records: they say this row and that row are about the same thing. Two only let you compare counts: they say these rows and those rows can be grouped by the same categories.</p>
+  <dl class="guide-list">
+    <dt><Conn level="record" /> A shared identifier</dt>
+    <dd>Both datasets carry the same number for the same thing: an admission's AIH, a treatment's APAC, a facility's CNES. Rows join on equality. Check what the number identifies (an AIH is a billing episode, not a patient) and how many rows carry each value. <a href={`${BASE}/routes/`}>Routes</a> list them per pair of datasets.</dd>
+    <dt><Conn level="record" /> A crosswalk</dt>
+    <dd>A table that turns one identifier into another, such as a facility's CNES into its company's CNPJ. Rows join through the table, so the join is as good as its coverage and its dates. <a href={`${BASE}/crosswalks/`}>Crosswalks</a></dd>
+    <dt><Conn level="record" /> A record linkage</dt>
+    <dd>Nothing is shared, but both records state facts about the same person or event (birth date, sex, residence, a date). Records are matched on those facts, and the match has a measured error. <a href={`${BASE}/links/`}>Record linkages</a></dd>
+    <dt><Conn level="aggregate" /> A shared vocabulary</dt>
+    <dd>Both use the same classification: ICD-10 for a diagnosis or a cause of death, CBO for an occupation. Counts can be put side by side by category. No record is joined: deaths from I21 and admissions for I21 are different people unless something else links them. <a href={`${BASE}/vocabularies/`}>Vocabularies</a></dd>
+    <dt><Conn level="aggregate" /> A spatial relation</dt>
+    <dd>Both say where something happened or where someone lives, in the same municipality codes, or in regions built from them. Rates can be computed per place. A result about places is not a result about the people in them. <a href={`${BASE}/context/#geography`}>Geographic levels</a></dd>
+  </dl>
+  <p class="note">A route that mixes the two levels compares aggregates wherever a hop is not at record level. Treating such a route as a record join is an ecological inference passed off as an individual one.</p>
+
+  <h2 id="provenance">Where a meaning comes from</h2>
+  <p>Every column's description carries the source it came from, from the strongest to the weakest. When sources disagree, the stronger one is shown. A column no document defines is shown as undocumented, never given a guessed meaning, because a wrong meaning is worse than none.</p>
+  <ul class="plain entry-list">{LADDER.map((r) => <li><span class={`ev ev-${r.key}`}><i aria-hidden="true"></i>{r.label}</span> <span class="sub">The meaning comes from {r.long}.</span></li>)}</ul>
+  <p>Code labels have a source too: the publisher's own tables for each system, read in the period each label was valid. The same code can mean different things in two systems, or in two years of one system. <a href={`${BASE}/codes/`}>Find a code</a> shows every reading.</p>
+
+  <h2 id="grain">Grain: what one row is</h2>
+  <p>Every dataset entry says what one row is: one admission, one death certificate, one procedure line of a monthly bill. Counting rows counts that and nothing else. An admission with three procedures can be three rows of one dataset and one row of another.</p>
+  <p>A shared identifier has a grain on each side: one row per value, or many. Joining a side with many rows per value repeats the other side's rows. Join first, then count the wrong thing, and every admission with ten procedures is counted ten times. Where the map has measured the grain of a key, the routes page says so on each hop; where it has not, it says the grain is not measured.</p>
+
+  <h2 id="as-of">Joins with a date</h2>
+  <p>Some identifiers name something that changes. A facility's register entry is republished every month: its beds, its services, even its owner change, while its CNES code stays the same. A join on such a key has to say which month it means.</p>
+  {keys.length > 0 && (
+    <ul class="plain entry-list">{keys.map((k) => (
+      <li>
+        <p class="q-text"><span class="mono">{k.name}</span>{k.as_of ? <> joins as of the record's <strong>{k.as_of}</strong></> : <> needs no date</>}.</p>
+        {k.caveats.length > 0 && <ul class="small">{k.caveats.map((c: string) => <li><Fragment set:html={md(c)} /></li>)}</ul>}
+      </li>))}
+    </ul>
+  )}
+  <p>Joining a 2015 admission to today's facility register answers what the facility is now, not what it was when the patient was treated, and nothing in the result says so.</p>
+
+  <h2 id="linkage">Linking records: deterministic and probabilistic</h2>
+  <p>When two datasets share no identifier, their records can still be linked on what both state. A <strong>deterministic</strong> linkage accepts a pair when chosen facts agree exactly, in passes from the strictest set of facts to looser ones; a record matched in one pass is not offered to the next. A <strong>probabilistic</strong> linkage scores how much each agreeing or disagreeing fact counts and accepts pairs above a threshold, so it can match records with a typo or a missing field.</p>
+  <p>Either way, a linkage makes two kinds of error: it misses true pairs, and it joins records that are not the same. Every linkage here is judged on two measures taken on the run itself. The <em>chance rate</em> is how often it matches records that cannot be a true pair (the same matching on a shifted copy, where no true pair exists). The <em>held-out agreement</em> is how often the matched pairs agree on facts that were not used to match them.</p>
+  {viable && caution && <p>A run is viable when its chance rate's 95% upper bound is at most {viable.chance_upper95_max}% and its held-out agreement at least {viable.held_out_min}%; to be used with caution, at most {caution.chance_upper95_max}% and at least {caution.held_out_min}%. Below that it is not viable.{viable.min_compared ? ` A held-out check counts only when it compares at least ${fmt(viable.min_compared)} pairs.` : ""}</p>}
+  {Object.keys(methods).length > 0 && <p class="sub">This edition's map holds {Object.entries(methods).map(([m, n], i) => <>{i ? " and " : ""}{fmt(n)} {m} runs</>)} across {links().length} linkages.</p>}
+  <style>
+    .toc { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0 0 1rem; }
+    .guide-list dt { font-family: var(--sans); font-weight: 600; margin-top: 1rem; }
+    .guide-list dd { margin: 0.25rem 0 0 0; max-width: 46rem; }
+    .q-text { margin: 0 0 0.2rem; }
+  </style>
+</Base>

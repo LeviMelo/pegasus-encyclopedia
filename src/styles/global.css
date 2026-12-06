@@ -215,3 +215,10 @@ svg text { font-family: var(--sans); fill: var(--ink-3); }
 .verdict-none { color: var(--ink-3); border-color: var(--rule); }
 .flag-personal { font-family: var(--sans); font-size: 0.72rem; color: var(--ink-2); border: 1px dashed var(--rule-strong); border-radius: 4px; padding: 0 0.3rem; white-space: nowrap; }
 .tag { font-family: var(--sans); font-size: 0.74rem; color: var(--ink-2); background: var(--sunk); border-radius: 4px; padding: 0.05rem 0.35rem; white-space: nowrap; }
+
+/* a plain section block: a rule above, no card chrome */
+.card-flat { border-top: 1px solid var(--rule); padding: 0.6rem 0 1rem; }
+.card-flat h3 { margin: 0.4rem 0 0; }
+/* long calls and identifiers in prose wrap rather than widen the page */
+p code, li code, dd code, td code { overflow-wrap: anywhere; }
+main p, main li, main dd { overflow-wrap: break-word; }

@@ -7,6 +7,7 @@ Runs on the author's machine, in the ``pegasus`` conda env (it imports pegasus_d
 1. builds the map through pegasus_data (``_compendium.compendium(out, codes="internal")``): the home's default map plus
    DATASUS's own small code lists with their labels (the large external classifications stay out; +0.5 MB, ~4 min);
 2. gzips it;
+   and the codes behind the code lookup, through pegasus_data's own readers (``export_codes.py``, ``codes.sqlite.gz``);
 3. writes ``edition/edition.json`` (pegasus_data commit, map build time, schema version, table row counts, digest);
 4. commits that file, tags ``edition-YYYY-MM-DD``, pushes, and creates the release with ``map.sqlite.gz`` attached.
 
@@ -80,6 +81,14 @@ def main() -> None:
     version = schema_version(db)
     db.close()
 
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from export_codes import export
+    codes = work / "codes.sqlite"
+    codes_summary = export(snapshot, codes)
+    codes_archive = work / "codes.sqlite.gz"
+    with codes.open("rb") as f, gzip.open(codes_archive, "wb", compresslevel=9) as g:
+        shutil.copyfileobj(f, g)
+
     archive = work / "map.sqlite.gz"
     with snapshot.open("rb") as f, gzip.open(archive, "wb", compresslevel=9) as g:
         shutil.copyfileobj(f, g)
@@ -106,6 +115,9 @@ def main() -> None:
             "asset_bytes": archive.stat().st_size,
             "tables": tables,
         },
+        "codes": {**codes_summary, "asset": "codes.sqlite.gz", "bytes": codes.stat().st_size,
+                  "asset_bytes": codes_archive.stat().st_size,
+                  "sha256": hashlib.sha256(codes.read_bytes()).hexdigest()},
     }
     EDITION_DIR.mkdir(exist_ok=True)
     (EDITION_DIR / "edition.json").write_text(json.dumps(edition, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -129,10 +141,10 @@ def main() -> None:
              f"{tables.get('dataset_variables', 0)} dataset columns.")
     exists = run("gh", "release", "view", tag, check=False)
     if exists:
-        run("gh", "release", "upload", tag, str(archive), str(EDITION_DIR / "edition.json"), "--clobber")
+        run("gh", "release", "upload", tag, str(archive), str(codes_archive), str(EDITION_DIR / "edition.json"), "--clobber")
         run("gh", "release", "edit", tag, "--notes", notes)
     else:
-        run("gh", "release", "create", tag, str(archive), str(EDITION_DIR / "edition.json"),
+        run("gh", "release", "create", tag, str(archive), str(codes_archive), str(EDITION_DIR / "edition.json"),
             "--title", f"Edition {tag[8:]}", "--notes", notes, "--latest")
     print(run("gh", "release", "view", tag, "--json", "url", "-q", ".url"))
 

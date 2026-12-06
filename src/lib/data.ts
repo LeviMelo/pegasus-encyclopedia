@@ -46,3 +46,9 @@ export const VERDICT: Record<string, { label: string; tone: string }> = {
 };
 export const verdictOf = (v: string | null | undefined) =>
   !v ? null : VERDICT[v] ?? (v.startsWith("stratified") ? VERDICT.stratified : { label: v, tone: "none" });
+
+/** The map's prose uses **bold** and `code`; rendered as HTML, everything else escaped. */
+export function md(s: string | null | undefined): string {
+  const esc = String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  return esc.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, '<code>$1</code>');
+}

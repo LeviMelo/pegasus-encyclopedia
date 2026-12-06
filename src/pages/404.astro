@@ -1,0 +1,12 @@
+---
+import Base from "../layouts/Base.astro";
+import { u } from "../lib/data";
+const doors = [["systems", "Systems"], ["datasets", "Datasets"], ["subjects", "Subjects"], ["variables", "Columns"], ["vocabularies", "Vocabularies"],
+  ["codes", "Find a code"], ["links", "Record linkages"], ["routes", "Connect two datasets"], ["guide", "Guide"], ["search", "Search"]];
+---
+<Base title="Page not found">
+  <h1>No page at this address</h1>
+  <p class="lede">The address may be mistyped, or the page may belong to an earlier edition. Search for what you were looking for, or start from one of the sections.</p>
+  <form action={u("/search/")} method="get" class="filter-row"><input name="q" type="search" placeholder="A dataset, a column, a code" aria-label="Search" /><button type="submit">Search</button></form>
+  <ul class="plain entry-list">{doors.map(([p, t]) => <li><a href={u(`/${p}/`)}>{t}</a></li>)}</ul>
+</Base>

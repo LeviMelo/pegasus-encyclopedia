@@ -1,0 +1,164 @@
+---
+import Base from "../../layouts/Base.astro";
+import { optional, fmt } from "../../lib/data";
+const c = optional<any>("codes.json", { present: false });
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+<Base title="Find a code" nav="codes">
+  <h1>Find a code</h1>
+  <p class="lede">Type a code to see what it means in every vocabulary that holds it: its label in each period the label was valid, where it sits in its hierarchy, and the columns that carry it. A code means nothing without its vocabulary: <span class="mono">01</span> is a group of procedures in SIGTAP, a group of occupations in CBO 2002, and something else again in some two hundred other tables.</p>
+  {!c.present ? (
+    <p class="note">{c.reason === "map" ? "This edition's map does not hold vocabularies (its vocabularies table is absent)" : "This edition was published without its code tables"}, so codes cannot be looked up here. Every vocabulary's page still says which columns use it.</p>
+  ) : (
+    <>
+      <form class="filter-row code-form" id="code-form">
+        <label class="sans small" for="code-q">Code</label>
+        <input id="code-q" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="e.g. I21, 0303010010, 2211" />
+        <label class="sans small" for="code-v">in</label>
+        <select id="code-v" name="v"><option value="">any vocabulary</option></select>
+        <label class="sans small" for="code-y">year</label>
+        <input id="code-y" name="y" type="number" min="1970" max="2100" placeholder="any" style="width:6.5rem" />
+        <button type="submit">Look up</button>
+      </form>
+      <p class="figcap">{fmt(c.codes)} codes in {fmt(c.vocabularies)} vocabularies, plus {fmt(c.ranges)} code ranges; labels as pegasus_data reads them in this edition. {c.unlabelled} code tables have no labels pegasus_data can use; choosing one of them here says why.</p>
+      <div id="code-out" aria-live="polite"></div>
+      <script is:inline define:vars={{ BASE }}>
+        (function () {
+          var D = BASE + "/codes-data/";
+          var cache = {};
+          function get(p) { return cache[p] || (cache[p] = fetch(D + p).then(function (r) { return r.ok ? r.json() : null; })); }
+          var form = document.getElementById("code-form"), q = document.getElementById("code-q"), vs = document.getElementById("code-v"), y = document.getElementById("code-y"), out = document.getElementById("code-out");
+          var SCOPE = { canonical: "classification", system: "code table", column: "list for one column" };
+          function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+          function ym(s) { s = String(s || ""); return s.length >= 6 ? s.slice(0, 4) + "-" + s.slice(4, 6) : s; }
+          function win(f, t) { return !f && !t ? "" : (f ? "from " + ym(f) : "until") + (t ? " to " + ym(t) : f ? " on" : ""); }
+          function inYear(r, yr) { if (!yr) return true; var f = r[3] ? +String(r[3]).slice(0, 4) : -1e9, t = r[4] ? +String(r[4]).slice(0, 4) : 1e9; return f <= yr && yr <= t; }
+          function key(code) { var k = code.toUpperCase().slice(0, 2).replace(/[^A-Z0-9]/g, "_"); while (k.length < 2) k += "_"; return k; }
+          function forms(s) { s = s.trim(); var u = s.toUpperCase(), bare = u.replace(/[.\-\s]/g, ""); return Array.from(new Set([s, u, bare])).filter(Boolean); }
+          function inRange(c, lo, hi) { return c.length === lo.length && c.length === hi.length && lo <= c && c <= hi; }
+          function dsLink(d, col, known) { return known === false ? '<span class="mono">' + esc(d) + "." + esc(col) + "</span>" : '<a class="mono" href="' + BASE + "/datasets/" + encodeURIComponent(d) + '/#columns">' + esc(d) + "." + esc(col) + "</a>"; }
+          var listing = null, openAt = new URLSearchParams(location.search).get("open");
+          get("vocabularies.json").then(function (l) {
+            listing = l;
+            var opts = l.map(function (v, i) { return [i, v]; }).filter(function (x) { return x[1][2] !== "column" && x[1][5] > 0; })
+              .sort(function (a, b) { return (a[1][2] === "canonical" ? 0 : 1) - (b[1][2] === "canonical" ? 0 : 1) || String(a[1][3] || "").localeCompare(String(b[1][3] || "")) || a[1][1].localeCompare(b[1][1]); });
+            vs.insertAdjacentHTML("beforeend", opts.map(function (x) { var v = x[1]; return '<option value="' + esc(v[0]) + '">' + esc((v[3] ? v[3] + ": " : "") + v[1]) + "</option>"; }).join(""));
+            var p = new URLSearchParams(location.search);
+            if (p.get("q")) q.value = p.get("q");
+            if (p.get("v")) vs.value = p.get("v");
+            if (p.get("y")) y.value = p.get("y");
+            run();
+          });
+          function ancestry(tree, code) {
+            var chain = [], c = tree[code], guard = 0;
+            while (c && c[2] && guard++ < 12) { var p = tree[c[2]]; if (!p) break; chain.unshift([c[2], p[0], p[1]]); c = p; }
+            return chain;
+          }
+          function vocabBlock(i, shard, codes, yr) {
+            var v = listing[i];
+            var hits = shard.rows.filter(function (r) { return codes.some(function (c) { return r[0] === r[1] ? r[0] === c : inRange(c, r[0], r[1]); }); });
+            var now = hits.filter(function (r) { return inYear(r, yr); });
+            var title = (v[2] === "column" ? "" : '<a href="' + BASE + "/vocabularies/" + v[0] + '/">') + esc((v[3] ? v[3] + ": " : "") + v[1]) + (v[2] === "column" ? "" : "</a>");
+            var h = '<li class="code-hit"><div class="code-head"><span class="sans">' + title + '</span> <span class="tag">' + esc(SCOPE[v[2]] || v[2]) + "</span></div>";
+            var shown = (yr ? now : hits);
+            shown.forEach(function (r) {
+              h += '<p class="code-label"><span class="mono">' + esc(r[0] === r[1] ? r[0] : r[0] + "–" + r[1]) + "</span> " + esc(r[2]) + (win(r[3], r[4]) ? ' <span class="sub-inline">' + esc(win(r[3], r[4])) + "</span>" : "") + "</p>";
+            });
+            if (yr && hits.length > now.length) h += '<p class="sub">' + (now.length ? "Other labels in other years: " : "No label valid in " + yr + ". In other years: ") + hits.filter(function (r) { return !inYear(r, yr); }).map(function (r) { return esc(r[2]) + " (" + esc(win(r[3], r[4])) + ")"; }).join("; ") + "</p>";
+            return h;
+          }
+          async function run(ev) {
+            if (ev) ev.preventDefault();
+            var s = q.value.trim(), vf = vs.value, yr = +y.value || 0;
+            var params = new URLSearchParams(); if (s) params.set("q", s); if (vf) params.set("v", vf); if (yr) params.set("y", yr);
+            history.replaceState(null, "", params.toString() ? "?" + params : location.pathname);
+            if (!s) { if (vf) { if (openAt) { params.set("open", openAt); history.replaceState(null, "", "?" + params); } return browse(vf); } out.innerHTML = ""; return; }
+            out.innerHTML = '<p class="sub">Looking up…</p>';
+            var codes = forms(s);
+            var idx = await Promise.all(Array.from(new Set(codes.map(key))).map(function (k) { return get("index/" + k + ".json"); }));
+            var found = new Set();
+            idx.forEach(function (ix) { if (ix) codes.forEach(function (c) { (ix[c] || []).forEach(function (i) { found.add(i); }); }); });
+            var ranges = await get("ranges.json");
+            (ranges || []).forEach(function (r) { if (codes.some(function (c) { return inRange(c, r[1], r[2]); })) found.add(r[0]); });
+            var hits = Array.from(found);
+            if (vf) hits = hits.filter(function (i) { return listing[i][0] === vf; });
+            if (!hits.length) {
+              out.innerHTML = '<p class="note">No vocabulary ' + (vf ? "of that name " : "") + "in this edition holds the code <span class=\"mono\">" + esc(s) + "</span>" + (vf ? ". Try any vocabulary." : ". Codes are matched exactly, without dots: ICD-10 <span class=\"mono\">I21.0</span> is <span class=\"mono\">I210</span>.") + "</p>";
+              return;
+            }
+            hits.sort(function (a, b) { var A = listing[a], B = listing[b]; return (A[2] === "canonical" ? 0 : A[2] === "system" ? 1 : 2) - (B[2] === "canonical" ? 0 : B[2] === "system" ? 1 : 2) || B[7] - A[7]; });
+            var MAX = 30, shownIdx = hits.slice(0, MAX);
+            var shards = await Promise.all(shownIdx.map(function (i) { return get("v/" + listing[i][0] + ".json"); }));
+            var trees = {};
+            await Promise.all(shards.filter(function (sh) { return sh && sh.tree; }).map(function (sh) { return get("tree/" + sh.tree + ".json").then(function (t) { trees[sh.tree] = t; }); }));
+            var h = '<p class="section-intro">' + hits.length + " vocabular" + (hits.length > 1 ? "ies hold" : "y holds") + ' <span class="mono">' + esc(s) + "</span>" + (hits.length > MAX ? "; the first " + MAX + " are shown (classifications first, then the most used). Choose a vocabulary to narrow it." : ".") + '</p><ul class="plain entry-list codes-found">';
+            shownIdx.forEach(function (i, n) {
+              var sh = shards[n]; if (!sh) return;
+              h += vocabBlock(i, sh, codes, yr);
+              if (sh.tree && trees[sh.tree]) {
+                var t = trees[sh.tree], code = codes.find(function (c) { return t[c]; });
+                if (code) {
+                  var chain = ancestry(t, code);
+                  if (!sh.rows.some(function (r) { return r[0] === code; })) h += '<p class="code-label"><span class="mono">' + esc(code) + "</span> " + esc(t[code][0]) + ' <span class="sub-inline">' + esc(t[code][1] || "") + "</span></p>";
+                  if (chain.length) h += '<ol class="plain code-chain">' + chain.map(function (c) { return '<li><span class="mono">' + esc(c[0]) + "</span> " + esc(c[1]) + ' <span class="sub-inline">' + esc(c[2] || "") + "</span></li>"; }).join("") + "</ol>";
+                  h += '<p class="sub"><a href="?v=' + encodeURIComponent(listing[i][0]) + "&open=" + encodeURIComponent(code) + '">Browse this part of the hierarchy</a></p>';
+                }
+              }
+              var cols = sh.columns || [];
+              if (cols.length) h += '<p class="sub">Carried by ' + cols.slice(0, 8).map(function (c) { return dsLink(c[0], c[1], c[4]) + (c[2] ? " (" + c[2] + (c[3] && c[3] !== c[2] ? "–" + c[3] : "") + ")" : ""); }).join(", ") + (cols.length > 8 ? " and " + (cols.length - 8) + " more columns" : "") + ".</p>";
+              else h += '<p class="sub">No column in this edition is declared to carry it.</p>';
+              h += "</li>";
+            });
+            out.innerHTML = h + "</ul>";
+          }
+          async function browse(slug) {
+            var sh = await get("v/" + slug + ".json");
+            if (!sh) { out.innerHTML = ""; return; }
+            var head = '<h2>' + esc((sh.system ? sh.system + ": " : "") + sh.label) + "</h2>";
+            if (sh.unlabelled) { out.innerHTML = head + '<p class="note">No labels: ' + esc(sh.unlabelled) + ".</p>"; return; }
+            if (!sh.tree) {
+              var rows = sh.rows;
+              out.innerHTML = head + '<p class="section-intro">' + rows.length + " labelled code" + (rows.length === 1 ? "" : "s") + (rows.length > 500 ? "; the first 500 are listed. Type a code to find any other." : ".") + '</p><table class="data"><thead><tr><th>Code</th><th>Label</th><th>Valid</th></tr></thead><tbody>' +
+                rows.slice(0, 500).map(function (r) { return '<tr><td class="mono">' + esc(r[0] === r[1] ? r[0] : r[0] + "–" + r[1]) + "</td><td>" + esc(r[2]) + "</td><td class=\"sub-inline\">" + esc(win(r[3], r[4]) || "every year") + "</td></tr>"; }).join("") + "</tbody></table>";
+              return;
+            }
+            var t = await get("tree/" + sh.tree + ".json");
+            var kids = {};
+            Object.keys(t).forEach(function (c) { var p = t[c][2] || ""; (kids[p] = kids[p] || []).push(c); });
+            Object.values(kids).forEach(function (l) { l.sort(); });
+            var open = openAt; openAt = null;
+            var path = open && t[open] ? ancestry(t, open).map(function (c) { return c[0]; }).concat([open]) : [];
+            function node(c) {
+              var k = kids[c] || [], lab = '<span class="mono">' + esc(c) + "</span> " + esc(t[c][0]) + ' <span class="sub-inline">' + esc(t[c][1] || "") + (k.length ? ", " + k.length + " below" : "") + "</span>";
+              if (!k.length) return '<li class="leaf' + (c === open ? " here" : "") + '">' + lab + "</li>";
+              return '<li><details data-code="' + esc(c) + '"' + (path.indexOf(c) >= 0 ? " open" : "") + "><summary>" + lab + "</summary>" + (path.indexOf(c) >= 0 ? '<ul class="plain tree">' + k.map(node).join("") + "</ul>" : "") + "</details></li>";
+            }
+            out.innerHTML = head + '<p class="section-intro">The hierarchy as pegasus_data ships it. Open a branch to see what lies below.</p><ul class="plain tree">' + (kids[""] || []).map(node).join("") + "</ul>";
+            out.addEventListener("toggle", function (e) {
+              var d = e.target; if (d.tagName !== "DETAILS" || !d.open || d.querySelector("ul")) return;
+              d.insertAdjacentHTML("beforeend", '<ul class="plain tree">' + (kids[d.dataset.code] || []).map(node).join("") + "</ul>");
+            }, true);
+            var here = out.querySelector(".here"); if (here) here.scrollIntoView({ block: "center" });
+          }
+          form.addEventListener("submit", run);
+          vs.addEventListener("change", function () { run(); });
+        })();
+      </script>
+    </>
+  )}
+  <style is:global>
+    .code-form input[type="search"] { font: inherit; font-family: var(--mono); padding: 0.38rem 0.5rem; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--surface); color: var(--ink); width: 14rem; max-width: 100%; }
+    .code-form input[type="number"] { font: inherit; padding: 0.38rem 0.5rem; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--surface); color: var(--ink); }
+    .code-form select { max-width: 22rem; width: 100%; }
+    .code-form button { font: inherit; font-family: var(--sans); padding: 0.38rem 0.9rem; border-radius: 6px; border: 1px solid var(--rule-strong); background: var(--ink); color: var(--paper); cursor: pointer; }
+    .code-head { margin-bottom: 0.2rem; }
+    .code-label { margin: 0.15rem 0; }
+    .sub-inline { font-family: var(--sans); font-size: 0.8rem; color: var(--ink-3); }
+    .code-chain { margin: 0.2rem 0 0.3rem; padding-left: 0.8rem; border-left: 2px solid var(--rule); font-size: 0.92rem; }
+    .code-chain li { margin: 0.1rem 0; }
+    ul.tree { padding-left: 1.1rem; }
+    ul.tree > li { margin: 0.15rem 0; }
+    ul.tree summary { cursor: pointer; }
+    ul.tree li.here { background: var(--highlight, rgba(224,181,98,0.18)); border-radius: 4px; }
+  </style>
+</Base>

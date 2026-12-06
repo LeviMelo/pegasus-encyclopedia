@@ -10,6 +10,7 @@ for (const v of vs.filter((v) => v.scope === "system")) (bySys.get(v.system) ?? 
 <Base title="Vocabularies" nav="vocabularies">
   <h1>Vocabularies</h1>
   <p class="lede">The code systems columns are written in. A shared classification such as ICD-10 lets datasets be compared in aggregate; it does not join their records.</p>
+  <p class="sub">Old codes converted to new ones, and identifiers translated into others, are on <a href={`${import.meta.env.BASE_URL}crosswalks/`}>crosswalks and code bridges</a>. Any code can be looked up in <a href={`${import.meta.env.BASE_URL}codes/`}>find a code</a>.</p>
   {!connected() ? <Missing what="vocabularies" table="vocabularies" /> : (
     <>
       <h2>Shared classifications</h2>

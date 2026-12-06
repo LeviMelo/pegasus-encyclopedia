@@ -1,10 +1,21 @@
 ---
 import Base from "../layouts/Base.astro";
-import { edition, editions, u } from "../lib/data";
+import { edition, editions, u, optional, fmt } from "../lib/data";
 const ed = edition();
 const list = editions();
 const cur = ed.edition;
 const mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
+const d = optional<any>("edition_diff.json", { previous: null });
+const cnt = (o: any) => (Array.isArray(o) ? o.length : Object.values(o ?? {}).reduce((a: number, v: any) => a + v.length, 0));
+const lines = d.previous ? [
+  ["datasets added", d.datasets_added], ["datasets removed", d.datasets_removed], ["datasets given an English name", d.datasets_named],
+  ["columns added", d.columns_added], ["columns removed", d.columns_removed],
+  ["column names described for the first time", d.variables_described], ["column names no longer described", d.variables_undescribed],
+  ["column names given an English name", d.variables_named], ["column names that lost their English name", d.variables_unnamed],
+  ["column names whose meaning now comes from another source", d.variables_source_changed],
+].filter(([, v]) => cnt(v) > 0) : [];
+const show = (v: any) => Array.isArray(v) ? v.map((x: any) => Array.isArray(x) ? `${x[0]}.${x[1]}${x[2] ? ` (${x[2]} to ${x[3]})` : ""}` : x)
+  : Object.entries(v).map(([k, xs]: any) => `${k}: ${xs.join(", ")}`);
 ---
 <Base title="Editions" nav="editions">
   <h1>Editions</h1>
@@ -23,6 +34,25 @@ const mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
       <p class="small sans muted" style="margin-top:1rem">SHA-256 of the map: <span class="mono" style="word-break:break-all">{cur.map.sha256}</span></p>
     </>
   ) : <p class="note">This build was made from a local map and is not a published edition.</p>}
+  <h2 id="changes">What changed</h2>
+  {!d.previous ? <p class="section-intro">This is the first edition, so there is nothing to compare it with.</p> : (
+    <>
+      <p class="section-intro">Compared with <span class="mono">{d.previous}</span>, map against map.</p>
+      {lines.length === 0 && Object.keys(d.tables).length === 0 ? <p>Nothing that the encyclopedia shows has changed.</p> : (
+        <ul class="plain entry-list">{lines.map(([label, v]: any) => {
+          const items = show(v);
+          return <li><strong>{fmt(cnt(v))}</strong> {label}{items.length <= 12 ? <span class="sub mono small">{items.join("; ")}</span>
+            : <details><summary class="sub">List them</summary><p class="mono small">{items.join("; ")}</p></details>}</li>;
+        })}</ul>
+      )}
+      {Object.keys(d.tables).length > 0 && (
+        <details><summary class="sub">Rows in each table of the map that changed</summary>
+          <div class="table-wrap"><table class="data"><thead><tr><th>Table</th><th class="num">Before</th><th class="num">Now</th></tr></thead>
+            <tbody>{Object.entries(d.tables).map(([t, [a, b]]: any) => <tr><td class="mono">{t}</td><td class="num">{a == null ? "absent" : fmt(a)}</td><td class="num">{b == null ? "absent" : fmt(b)}</td></tr>)}</tbody></table></div>
+        </details>
+      )}
+    </>
+  )}
   {ed.missing.length > 0 && <p class="note">Tables this site reads that this edition's map does not have: {ed.missing.map((t: string) => <code>{t} </code>)}. The pages that need them say so.</p>}
 
   <h2>All editions</h2>

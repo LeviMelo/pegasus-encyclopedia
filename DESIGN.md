@@ -125,7 +125,10 @@ pegasus_data (repo)                       pegasus-encyclopedia (this repo)
   30 MB map per edition would bloat the history and a release is citable (a Zenodo DOI later).
 - **The link between the repos is the edition.** `edition/edition.json` names the pegasus_data commit, the map's build
   time and its schema version. Code labels are read from pegasus_data's committed `resources/` at that same commit.
-  An edition is reproducible from those two facts.
+  An edition is reproducible from those two facts. The code lookup's rows are exported at publication through
+  pegasus_data's own readers (`tools/export_codes.py`: the canonical tables, each system's label-pack rows with their
+  windows, the code trees) and attached to the release as `codes.sqlite.gz`, so the site never re-reads the resources
+  by rules of its own.
 - **Static, no server.** Astro (content from JSON, interactive islands only where needed); graphs with
   graphology + sigma.js (the sky) and a lighter renderer for ego-graphs; charts drawn as SVG at build time (coverage, column lifetimes, timelines: static, themable, readable without
   JavaScript; Observable Plot where a chart needs client-side interaction); search with

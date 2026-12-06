@@ -2,7 +2,8 @@
 import Base from "../../layouts/Base.astro";
 import Missing from "../../components/Missing.astro";
 import Conn from "../../components/Conn.astro";
-import { connected, datasets, optional } from "../../lib/data";
+import { connected, datasets, optional, md } from "../../lib/data";
+const ne = optional<any>("context.json", { not_established: [] }).not_established ?? [];
 const g = optional<any>("graph.json", null);
 const ds = datasets();
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -67,8 +68,9 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
           function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
           function dsLink(c) { return '<a class="mono" href="' + BASE + "/datasets/" + c + '/">' + c + "</a>"; }
           function hop(e) {
+            var what = e.href ? '<a href="' + e.href + '">' + esc(e.label) + "</a>" : esc(e.label);
             return '<li class="hop hop-' + e.level + '"><span class="conn conn-' + e.level + '"><i></i></span> ' + dsLink(e.from) + " to " + dsLink(e.to) +
-              '<span class="sub">' + (e.href ? '<a href="' + e.href + '">' + esc(e.label) + "</a>" : esc(e.label)) + ". " + esc(e.detail) + "</span></li>";
+              ' <span class="hop-what">by ' + what + '</span><span class="sub">' + esc(e.detail) + "</span></li>";
           }
           var from = document.getElementById("from"), to = document.getElementById("to"), out = document.getElementById("route-out");
           function run() {
@@ -96,10 +98,22 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
       </script>
     </>
   )}
+  {ne.length > 0 && (
+    <>
+      <h2 id="not-joins">Joins that do not exist</h2>
+      <p class="section-intro">Connections a study often wants and the data do not provide, with what was found.</p>
+      <ul class="plain entry-list">{ne.map((n: any) => (
+        <li><p style="margin:0 0 0.2rem"><strong>{n.want}</strong>{n.proposed_key && <span class="sub-inline"> proposed key: <span class="mono">{n.proposed_key}</span></span>}</p>
+          <p class="sub"><Fragment set:html={md(n.finding)} /></p></li>))}
+      </ul>
+    </>
+  )}
   <style is:global>
+    .sub-inline { font-family: var(--sans); font-size: 0.8rem; color: var(--ink-3); }
     .route .hop { padding-left: 0.2rem; }
     .route .hop-record { border-left: 3px solid var(--conn-record); padding-left: 0.8rem; }
     .route .hop-aggregate { border-left: 3px dashed var(--conn-aggregate); padding-left: 0.8rem; }
+    .route .hop-what { font-family: var(--sans); font-size: 0.95rem; }
     #route-form select { width: 100%; max-width: 24rem; }
   </style>
 </Base>

@@ -8,7 +8,8 @@ const ed = edition();
 const tag = ed.edition?.edition ?? null;
 const links = [
   ["systems", "Systems"], ["datasets", "Datasets"], ["subjects", "Subjects"], ["variables", "Columns"],
-  ["vocabularies", "Vocabularies"], ["links", "Linkages"], ["routes", "Routes"], ["about", "About"],
+  ["vocabularies", "Vocabularies"], ["codes", "Codes"], ["links", "Linkages"], ["routes", "Routes"],
+  ["context", "Context"], ["guide", "Guide"], ["about", "About"],
 ];
 ---
 <!doctype html>
@@ -56,7 +57,7 @@ const links = [
         {tag ? <>Edition <a href={u("/editions/")}>{tag.replace("edition-", "")}</a>, generated from the map of{" "}
           <a href={`https://github.com/LeviMelo/pegasus_data/tree/${ed.edition.pegasus_data.commit}`}>pegasus_data {ed.edition.pegasus_data.commit.slice(0, 8)}</a>.</>
           : <>Unpublished build from a local map.</>}
-        {" "}<a href={u("/editions/")}>All editions</a>. <a href={u("/about/")}>How to cite</a>.
+        {" "}<a href={u("/editions/")}>All editions</a>. <a href={u("/questions/")}>Open questions</a>. <a href={u("/about/")}>How to cite</a>.
       </p>
       <p>The data described are public data of the Brazilian Ministry of Health (DATASUS), IBGE and the other publishers named on each page.</p>
     </div>

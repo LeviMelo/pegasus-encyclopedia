@@ -24,6 +24,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from connections import Connections  # noqa: E402
+import codes as codes_mod  # noqa: E402
+import context as context_mod  # noqa: E402
+import diff as diff_mod  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "src" / "data" / "generated"
@@ -66,27 +69,71 @@ def releases() -> list[dict]:
                   key=lambda r: r["tag_name"], reverse=True)
 
 
+def download(url: str, target: Path) -> None:
+    print(f"downloading {target.name}")
+    req = urllib.request.Request(url, headers={"Accept": "application/octet-stream", "User-Agent": "pegasus-encyclopedia-build"})
+    if token():
+        req.add_header("Authorization", f"Bearer {token()}")
+    with urllib.request.urlopen(req, timeout=600) as r, target.open("wb") as f:
+        shutil.copyfileobj(r, f)
+
+
+def plain(path: Path) -> Path:
+    """A .gz unpacked beside itself in the cache (once); a plain file as it is."""
+    if path.suffix != ".gz":
+        return path
+    CACHE.mkdir(exist_ok=True)
+    out = CACHE / path.name[:-3]
+    if not out.is_file() or out.stat().st_mtime < path.stat().st_mtime:
+        with gzip.open(path, "rb") as g, out.open("wb") as f:
+            shutil.copyfileobj(g, f)
+    return out
+
+
+def edition_diff(m: Map, edition: dict | None, found: list[dict], previous: Path | None) -> dict:
+    """What changed since the edition before this one (the newest release older than this edition's tag)."""
+    tag = (edition or {}).get("edition")
+    older = [r for r in found if tag and r["tag_name"] < tag]
+    prev_tag = older[0]["tag_name"] if older else None
+    if previous is None and older:
+        assets = {a["name"]: a for a in older[0]["assets"]}
+        if "map.sqlite.gz" in assets:
+            target = CACHE / f"{prev_tag}-{assets['map.sqlite.gz']['id']}.sqlite.gz"
+            CACHE.mkdir(exist_ok=True)
+            if not target.is_file():
+                download(assets["map.sqlite.gz"]["url"], target)
+            previous = plain(target)
+    if previous is None:
+        return {"current": tag, "previous": None}
+    prev = sqlite3.connect(previous)
+    try:
+        return {"current": tag, "previous": prev_tag or previous.name, **diff_mod.diff(m.db, prev)}
+    finally:
+        prev.close()
+
+
 def fetch_latest(found: list[dict]) -> tuple[Path, dict | None]:
     if not found:
         sys.exit("no edition release found; publish one with tools/publish_edition.py or pass --map")
     rel = found[0]
     assets = {a["name"]: a for a in rel["assets"]}
     CACHE.mkdir(exist_ok=True)
-    target = CACHE / f"{rel['tag_name']}.sqlite.gz"
+    # keyed by the asset's id: a re-published edition keeps its tag but gets a new asset
+    target = CACHE / f"{rel['tag_name']}-{assets['map.sqlite.gz']['id']}.sqlite.gz"
     if not target.is_file():
-        print(f"downloading {rel['tag_name']} map.sqlite.gz")
-        req = urllib.request.Request(assets["map.sqlite.gz"]["url"],
-                                     headers={"Accept": "application/octet-stream", "User-Agent": "pegasus-encyclopedia-build"})
-        if token():
-            req.add_header("Authorization", f"Bearer {token()}")
-        with urllib.request.urlopen(req, timeout=600) as r, target.open("wb") as f:
-            shutil.copyfileobj(r, f)
+        download(assets["map.sqlite.gz"]["url"], target)
+    codes_db = None
+    if "codes.sqlite.gz" in assets:
+        ctarget = CACHE / f"{rel['tag_name']}-{assets['codes.sqlite.gz']['id']}.codes.sqlite.gz"
+        if not ctarget.is_file():
+            download(assets["codes.sqlite.gz"]["url"], ctarget)
+        codes_db = plain(ctarget)
     edition = None
     if "edition.json" in assets:
         req = urllib.request.Request(assets["edition.json"]["browser_download_url"], headers={"User-Agent": "pegasus-encyclopedia-build"})
         with urllib.request.urlopen(req, timeout=60) as r:
             edition = json.loads(r.read())
-    return target, edition
+    return target, edition, codes_db
 
 
 def open_map(path: Path) -> sqlite3.Connection:
@@ -149,7 +196,7 @@ class Map:
         return [dict(r) for r in self.db.execute(sql or f'SELECT * FROM "{table}"', args)]
 
 
-def build(m: Map, edition: dict | None, found: list[dict]) -> None:
+def build(m: Map, edition: dict | None, found: list[dict], codes_db: Path | None = None, previous: Path | None = None) -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
@@ -285,6 +332,10 @@ def build(m: Map, edition: dict | None, found: list[dict]) -> None:
     }
     meta = dict((r["key"], r["value"]) for r in m.rows("meta"))
     counts["connections"] = conn_counts
+    write("edition_diff.json", edition_diff(m, edition, found, previous))
+    write("join_keys.json", [{**k, "members": members.get(n, [])} for n, k in sorted(keys.items())])
+    counts["codes"] = codes_mod.build(m, codes_db, write)
+    counts["context"] = context_mod.build(m, write)
     write("edition.json", {"edition": edition, "map_meta": meta, "counts": counts, "missing": sorted(m.missing),
                            "tables": sorted(m.tables)})
     write("editions.json", [{"tag": r["tag_name"], "name": r["name"], "published_at": r["published_at"],
@@ -297,7 +348,10 @@ def build(m: Map, edition: dict | None, found: list[dict]) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--map", type=Path, help="a local map (.sqlite or .sqlite.gz) instead of the latest release")
+    ap.add_argument("--previous", type=Path, help="a local map to compare against instead of the previous release")
+    ap.add_argument("--codes", type=Path, help="a local codes.sqlite(.gz) (tools/export_codes.py) to go with --map")
     args = ap.parse_args()
+    codes_db = None
     found = releases()
     edition = None
     local = REPO / "edition" / "edition.json"
@@ -305,9 +359,11 @@ def main() -> None:
         path = args.map
         if local.is_file():
             edition = json.loads(local.read_text(encoding="utf-8"))
+        if args.codes:
+            codes_db = plain(args.codes)
     else:
-        path, edition = fetch_latest(found)
-    build(Map(open_map(path)), edition, found)
+        path, edition, codes_db = fetch_latest(found)
+    build(Map(open_map(path)), edition, found, codes_db, plain(args.previous) if args.previous else None)
 
 
 if __name__ == "__main__":
