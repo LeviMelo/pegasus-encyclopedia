@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.astro/
+public/data/
+src/data/generated/
+__pycache__/
+.claude/
+.DS_Store
