@@ -28,6 +28,8 @@ CACHE = REPO / ".cache"
 GH_REPO = os.environ.get("GITHUB_REPOSITORY", "LeviMelo/pegasus-encyclopedia")
 
 # The order of the evidence ladder shown on the site, strongest first (DESIGN §1, §5).
+MAX_INLINE = 400
+
 LADDER = ["layout_doc", "def", "manual", "web", "inferred", "undocumented"]
 
 
@@ -176,6 +178,16 @@ def build(m: Map, edition: dict | None, found: list[dict]) -> None:
         members[r["key"]].append(r)
     how = {(e["kind"], e["name"]): e["how"] for e in m.rows("entries", "SELECT kind, name, how FROM entries WHERE kind IN ('dataset','variable')")}
 
+    # code -> label lists, when the edition's map carries them (the map's optional `codes` table); lists longer than
+    # MAX_INLINE are classifications too large to print on a page.
+    code_lists: dict[str, list] = defaultdict(list)
+    if "codes" in m.tables:
+        for r in m.db.execute("SELECT codelist, code, label, valid_from, valid_to FROM codes ORDER BY codelist, code, valid_from"):
+            code_lists[r[0]].append([r[1], r[2], r[3], r[4]])
+
+    def inline(ids) -> dict:
+        return {i: code_lists[i] for i in sorted({x for x in ids if x}) if 0 < len(code_lists.get(i, ())) <= MAX_INLINE}
+
     names = sorted({n for (_, n) in variables})
     slugs = slugify(names)
 
@@ -208,7 +220,8 @@ def build(m: Map, edition: dict | None, found: list[dict]) -> None:
             sources[c["source"]] += 1
         entry = {**d, "columns": cols, "coverage": coverage.get(code, []), "layouts": generations.get(code, []),
                  "validity": validity.get(code, {}), "join_keys": keyed, "how": how.get(("dataset", code)),
-                 "sources": dict(sources)}
+                 "sources": dict(sources),
+                 "codes": inline(i for c in cols for i in (c["codelists"] or (c["codelist"] or "").split(",")))}
         write(f"datasets/{code}.json", entry)
         index.append({k: d.get(k) for k in ("code", "system", "short_code", "official_name", "translated_name",
                                             "what_one_row_is", "status", "confidence", "files", "year_min", "year_max",
@@ -241,7 +254,9 @@ def build(m: Map, edition: dict | None, found: list[dict]) -> None:
                             "filled": r.get("filled"), "codelists": r.get("codelists"),
                             "years": validity.get(code, {}).get(name, [])})
         write(f"variables/{slugs[name]}.json", {"name": name, "slug": slugs[name], "definitions": defs,
-                                                  "occurrences": occ, "how": how.get(("variable", name))})
+                                                  "occurrences": occ, "how": how.get(("variable", name)),
+                                                  "codes": inline([*(i for v in defs for i in (v["codelist"] or "").split(",")),
+                                                                   *(i for o in occ for i in (o["codelists"] or []))])})
         best = min(defs, key=lambda v: LADDER.index(v["source"]) if v["source"] in LADDER else 99)
         vindex.append({"name": name, "slug": slugs[name], "title": best.get("translated_name") or best.get("official_name"),
                        "source": best.get("source"), "datasets": len(occ), "systems": sorted({v["system"] for v in defs})})

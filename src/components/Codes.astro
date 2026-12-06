@@ -1,0 +1,35 @@
+---
+// A column's codes, in the reader's terms. Internal code-table ids are not shown as the answer:
+// a list carried by the map is shown inline (expandable); a list defined for this column but absent from the map is
+// named as such; other code tables keep their id as secondary mono text until the map names their vocabulary.
+interface Props { ids: string[] | null | undefined; codes?: Record<string, [string, string | null, string | null, string | null][]> }
+const ids = (Astro.props.ids ?? []).filter(Boolean);
+const codes = Astro.props.codes ?? {};
+const listed = ids.filter((i) => codes[i]?.length);
+const curatedMissing = ids.filter((i) => i.startsWith("CURATED.") && !codes[i]?.length);
+const others = ids.filter((i) => !i.startsWith("CURATED.") && !codes[i]?.length);
+const win = (f: string | null, t: string | null) => (f || t ? `${f ?? "…"}–${t ?? "now"}` : "");
+const shown = others.slice(0, 3);
+---
+{ids.length === 0 ? <span class="faint">—</span> : (
+  <div class="codes-cell">
+    {listed.map((id) => (
+      <details>
+        <summary>{codes[id].length} code{codes[id].length > 1 ? "s" : ""}</summary>
+        <table class="codes-list">
+          {codes[id].map(([code, label, f, t]) => (
+            <tr><td class="mono">{code}</td><td>{label ?? <em class="faint">no label</em>}{win(f, t) && <span class="faint"> ({win(f, t)})</span>}</td></tr>
+          ))}
+        </table>
+      </details>
+    ))}
+    {curatedMissing.length > 0 && listed.length === 0 && (
+      <span title="The code list is kept with this column's documentation and is not yet in this edition's map.">Codes defined for this column</span>
+    )}
+    {others.length > 0 && (
+      <span class="mono faint" title="Code tables used to label this column">
+        {shown.join(", ")}{others.length > 3 && <> and {others.length - 3} more</>}
+      </span>
+    )}
+  </div>
+)}

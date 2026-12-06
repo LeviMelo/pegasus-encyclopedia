@@ -1,9 +1,10 @@
 ---
 import Badge from "./Badge.astro";
+import Codes from "./Codes.astro";
 import { LADDER, rung } from "../lib/ladder";
 import { u } from "../lib/data";
-interface Props { columns: any[]; validity: Record<string, [number, number, number, number[]][]>; id?: string }
-const { columns, validity, id = "cols" } = Astro.props;
+interface Props { columns: any[]; validity: Record<string, [number, number, number, number[]][]>; id?: string; codes?: Record<string, any[]> }
+const { columns, validity, id = "cols", codes = {} } = Astro.props;
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const yearsOf = (name: string) => (validity[name] ?? []).map((r) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`)).join(", ");
 const present = LADDER.filter((r) => columns.some((c) => rung(c.source).key === r.key));
@@ -46,7 +47,7 @@ const present = LADDER.filter((r) => columns.some((c) => rung(c.source).key === 
               )}
             </td>
             <td><Badge source={c.source} /></td>
-            <td class="small codes">{c.codelists?.length ? <span class="mono">{c.codelists.join(", ")}</span> : c.code_system === "external" || c.code_system === "internal" ? <span class="mono">{c.codelist}</span> : <span class="faint">—</span>}</td>
+            <td class="small codes"><Codes ids={c.codelists?.length ? c.codelists : c.codelist ? c.codelist.split(",") : []} codes={codes} /></td>
             <td class="small" style="white-space:nowrap">{yearsOf(c.name) || <span class="faint">—</span>}</td>
           </tr>
         );

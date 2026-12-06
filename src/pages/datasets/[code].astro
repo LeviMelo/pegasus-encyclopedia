@@ -53,7 +53,7 @@ const allDescribed = d.columns_total != null && d.columns_described === d.column
     {allDescribed ? " Every column is described." : undocumented ? ` ${undocumented} column${undocumented > 1 ? "s are" : " is"} undocumented: no document defines ${undocumented > 1 ? "them" : "it"}, and none is guessed.` : ""}
   </p>
   {d.columns.length > 0 && <Ladder sources={d.sources} />}
-  {d.columns.length ? <ColumnsTable columns={d.columns} validity={d.validity} /> : <p class="note">This edition's map lists no columns for this dataset.</p>}
+  {d.columns.length ? <ColumnsTable columns={d.columns} validity={d.validity} codes={d.codes ?? {}} /> : <p class="note">This edition's map lists no columns for this dataset.</p>}
 
   <h2 id="connections">Connections</h2>
   {missing("join_key_members") ? <Missing what="Shared identifiers" table="join_key_members" /> :

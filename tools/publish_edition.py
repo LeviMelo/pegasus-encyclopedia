@@ -4,8 +4,9 @@ Runs on the author's machine, in the ``pegasus`` conda env (it imports pegasus_d
 
     C:/Users/Galaxy/miniconda3/envs/pegasus/python.exe tools/publish_edition.py [--dry-run] [--replace]
 
-1. obtains the home's current map through pegasus_data (``_compendium.current(wait=True)``: rebuilt here if stale);
-2. copies it with SQLite's backup API (a consistent snapshot while other readers hold it) and gzips it;
+1. builds the map through pegasus_data (``_compendium.compendium(out, codes="internal")``): the home's default map plus
+   DATASUS's own small code lists with their labels (the large external classifications stay out; +0.5 MB, ~4 min);
+2. gzips it;
 3. writes ``edition/edition.json`` (pegasus_data commit, map build time, schema version, table row counts, digest);
 4. commits that file, tags ``edition-YYYY-MM-DD``, pushes, and creates the release with ``map.sqlite.gz`` attached.
 
@@ -56,9 +57,7 @@ def main() -> None:
     args = ap.parse_args()
 
     import pegasus_data
-    from pegasus_data._compendium import current
-
-    source = current(wait=True)
+    from pegasus_data._compendium import compendium
     pkg_root = Path(pegasus_data.__file__).resolve().parents[2]
     commit = run("git", "rev-parse", "HEAD", cwd=pkg_root)
     dirty = bool(run("git", "status", "--porcelain", "--untracked-files=no", cwd=pkg_root))
@@ -69,8 +68,7 @@ def main() -> None:
 
     work = Path(tempfile.mkdtemp(prefix="pegasus-edition-"))
     snapshot = work / "map.sqlite"
-    with sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True) as src, sqlite3.connect(snapshot) as dst:
-        src.backup(dst)
+    compendium(snapshot, codes="internal")
     db = sqlite3.connect(snapshot)
     meta = dict(db.execute("SELECT key, value FROM meta"))
     tables = {
@@ -111,7 +109,7 @@ def main() -> None:
     }
     EDITION_DIR.mkdir(exist_ok=True)
     (EDITION_DIR / "edition.json").write_text(json.dumps(edition, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"{tag}: map {source.name} ({snapshot.stat().st_size / 1e6:.1f} MB, gz {archive.stat().st_size / 1e6:.1f} MB),"
+    print(f"{tag}: map ({snapshot.stat().st_size / 1e6:.1f} MB, gz {archive.stat().st_size / 1e6:.1f} MB),"
           f" pegasus_data {commit[:8]}{' + uncommitted changes' if dirty else ''}, schema {version}")
     print(f"archive: {archive}")
     if args.dry_run:

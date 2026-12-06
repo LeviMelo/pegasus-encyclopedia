@@ -1,6 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import Badge from "../../components/Badge.astro";
+import Codes from "../../components/Codes.astro";
 import { rung } from "../../lib/ladder";
 import { variables, loadFresh, u } from "../../lib/data";
 
@@ -33,7 +34,7 @@ const allYears = v.occurrences.flatMap((o: any) => o.years.flatMap((r: any) => [
         <a href={u(`/systems/${d.system}/`)} class="mono">{d.system}</a>
         <Badge source={d.source} />
         {d.physical_type && <span class="faint">{d.physical_type === "C" ? "text" : d.physical_type === "N" ? "number" : d.physical_type === "D" ? "date" : d.physical_type}{d.width ? `, ${d.width} wide` : ""}</span>}
-        {d.codelist && <span class="faint">codes: <span class="mono">{d.codelist.split(",").join(", ")}</span></span>}
+        {d.codelist && <span class="faint">codes: <Codes ids={d.codelist.split(",")} codes={v.codes ?? {}} /></span>}
       </div>
       {rung(d.source).key === "undocumented" ? (
         <>
@@ -61,7 +62,7 @@ const allYears = v.occurrences.flatMap((o: any) => o.years.flatMap((r: any) => [
             <td><a class="mono" href={u(`/datasets/${o.dataset}/#columns`)}>{o.dataset}</a> <span class="faint">{o.dataset_name}</span></td>
             <td class="mono">{o.system}</td>
             <td>{o.years.length ? span(o.years) : <span class="faint">not recorded</span>}</td>
-            <td class="mono small">{o.codelists?.join(", ") ?? <span class="faint">—</span>}</td>
+            <td class="small"><Codes ids={o.codelists} codes={v.codes ?? {}} /></td>
           </tr>
         ))}
       </tbody>
