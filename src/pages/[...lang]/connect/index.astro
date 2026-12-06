@@ -34,7 +34,7 @@ const jmEx = jmRow && jmDs ? { key: jmRow.label, ds: jmDs, col: jmRow.cells[jmDs
 ---
 <Base title={tr("Join matrix", "Matriz de ligação")} nav="connect" description={tr("Which identifiers and places each dataset carries, so you can see what joins to what.", "Quais identificadores e lugares cada base carrega, para ver o que se liga a quê.")}>
   <div class="page-head"><h1>{tr("Join matrix", "Matriz de ligação")}</h1></div>
-  <Shows>{tr("This page shows, for every identifier (AIH, CNES, CNS…) and every place code, the datasets that carry it, so you can see which datasets can be joined through it.", "Esta página mostra, para cada identificador (AIH, CNES, CNS…) e cada código de lugar, as bases que o trazem, para ver quais bases podem ser ligadas por ele.")}</Shows>
+  <Shows>{tr("For every identifier (AIH, CNES, CNS…) and every place code, the datasets that carry it, so you can see which datasets can be joined through it.", "Para cada identificador (AIH, CNES, CNS…) e cada código de lugar, as bases que o trazem, para ver quais bases podem ser ligadas por ele.")}</Shows>
   <p class="lede">{tr("Across a row: every dataset you can join through that identifier. Down a column: everything a dataset can be joined by. Record keys join records; places only let you compare aggregates.", "Ao longo de uma linha: todas as bases que se ligam por aquele identificador. Ao longo de uma coluna: tudo pelo que uma base pode ser ligada. Chaves de registro unem registros; lugares só permitem comparar agregados.")}</p>
   <div class="filter-row">
     <button class="btn" type="button" id="jm-toggle" aria-pressed="false">{tr("Collapse to systems", "Agrupar por sistema")}</button>

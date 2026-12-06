@@ -14,7 +14,7 @@ const ym = (s: string | null) => (s && s.length >= 6 ? `${s.slice(0, 4)}-${s.sli
 ---
 <Base title={tr("Crosswalks and code bridges", "Tabelas de equivalência e pontes de códigos")} nav="crosswalks" index kind={tr("Crosswalk", "Equivalência")}>
   <div class="page-head"><h1>{tr("Crosswalks and code bridges", "Tabelas de equivalência e pontes de códigos")}</h1></div>
-  <Shows>{tr("This page lists the tables that turn one identifier into another, or an old code into its new one, with their coverage and dates.", "Esta página lista as tabelas que convertem um identificador em outro, ou um código antigo no novo, com sua cobertura e datas.")}</Shows>
+  <Shows>{tr("The tables that turn one identifier into another, or an old code into its new one, with their coverage and dates.", "As tabelas que convertem um identificador em outro, ou um código antigo no novo, com sua cobertura e datas.")}</Shows>
   <p class="lede">{tr("A crosswalk turns one identifier into another (a facility's CNES into its company's CNPJ); a code bridge turns a code of an old classification into the new one (CBO 1994 into CBO 2002). Both are tables of pairs with their own coverage and validity, and neither is a shared identifier: a join through one is only as good as the table.", "Uma tabela de equivalência converte um identificador em outro (o CNES de um estabelecimento no CNPJ da sua empresa); uma ponte de códigos converte um código de uma classificação antiga na nova (CBO 1994 em CBO 2002). Ambas são tabelas de pares, com cobertura e validade próprias, e nenhuma é um identificador compartilhado: uma ligação por meio de uma vale tanto quanto a tabela.")}</p>
   {!connected() ? <Missing what={tr("crosswalks", "as tabelas de equivalência")} table="crosswalks" /> : (
     <>

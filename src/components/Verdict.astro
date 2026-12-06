@@ -1,9 +1,10 @@
 ---
 import { verdictOf } from "../lib/data";
 import { i18n } from "../lib/i18n";
-interface Props { v: string | null | undefined }
-const v = Astro.props.v;
+// stale: every run behind this verdict was made on an earlier version of the data (no run on today's data)
+interface Props { v: string | null | undefined; stale?: boolean }
+const { v, stale } = Astro.props;
 const { pt, tr } = i18n(Astro.url);
 const d = verdictOf(v, pt) ?? { label: tr("No run judged", "Nenhuma execução avaliada"), tone: "none" };
 ---
-<span class={`verdict verdict-${d.tone}`}>{d.label}</span>
+<span class={`verdict verdict-${d.tone}${stale ? " verdict-stale" : ""}`} title={stale ? tr("Judged on an earlier version of the data; recomputed before use", "Avaliado numa versão anterior dos dados; recalculado antes do uso") : undefined}>{d.label}</span>{stale && <span class="tiny muted"> {tr("(earlier data)", "(dados anteriores)")}</span>}

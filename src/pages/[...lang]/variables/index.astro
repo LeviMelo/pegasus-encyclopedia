@@ -19,7 +19,7 @@ const c = edition().counts;
 <Base title={tr("Columns", "Colunas")} nav="variables">
   <div class="page-head"><h1>{tr("Columns", "Colunas")}</h1>
   </div>
-  <Shows>{tr(`This page lists all ${fmt(c.variable_names)} column names, by first letter. Open a name to see what it means in each system that has it; the same name can mean different things in different systems.`, `Esta página lista todos os ${fmt(c.variable_names)} nomes de coluna, pela letra inicial. Abra um nome para ver o que ele significa em cada sistema que o tem; o mesmo nome pode significar coisas diferentes em sistemas diferentes.`)}</Shows>
+  <Shows>{tr(`All ${fmt(c.variable_names)} column names, by first letter. Open a name to see what it means in each system that has it; the same name can mean different things in different systems.`, `Todos os ${fmt(c.variable_names)} nomes de coluna, pela letra inicial. Abra um nome para ver o que ele significa em cada sistema que o tem; o mesmo nome pode significar coisas diferentes em sistemas diferentes.`)}</Shows>
   <p class="small muted">{tr("Type a column name in the search box at the top of the page, or choose a first letter:", "Digite um nome de coluna na caixa de busca no topo da página, ou escolha uma letra inicial:")}</p>
   <nav class="letters" aria-label={tr("By first letter", "Por letra inicial")}>
     {[...groups.keys()].sort().map((l) => <a href={h(`/variables/letter/${l === "#" ? "0" : l}/`)}>{l}<span class="faint tiny"> {fmt(groups.get(l))}</span></a>)}

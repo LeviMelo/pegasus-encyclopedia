@@ -16,7 +16,7 @@ const SCOPE: Record<string, string> = {
 ---
 <Base title={v.label} description={v.what ?? undefined} index kind={tr("Vocabulary", "Vocabulário")} nav="vocabularies" crumb={v.label}>
   <div class="page-head"><h1 data-pagefind-meta="title" data-pagefind-weight="8">{v.label}</h1></div>
-  <Shows>{tr(`This page shows the code system ${v.label}: who maintains it, how many codes it has, and which datasets and columns use it.`, `Esta página mostra o sistema de códigos ${v.label}: quem o mantém, quantos códigos tem, e quais bases e colunas o usam.`)}</Shows>
+  <Shows>{tr(`The code system ${v.label}: who maintains it, how many codes it has, and which datasets and columns use it.`, `O sistema de códigos ${v.label}: quem o mantém, quantos códigos tem, e quais bases e colunas o usam.`)}</Shows>
   {v.what && <p class="lede" {...en()}>{v.what}</p>}
   <dl class="facts" data-pagefind-ignore>
     <div><dt>{tr("Kind", "Tipo")}</dt><dd>{SCOPE[v.scope] ?? v.scope}</dd></div>

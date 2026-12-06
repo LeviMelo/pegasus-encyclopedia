@@ -15,6 +15,8 @@ const vb = bands.find((b) => b.band === "viable"), cb = bands.find((b) => b.band
 const runs: any[] = l.runs ?? [];
 const stale = runs.length > 0 && runs.every((r: any) => !r.current);
 const nowCurrent = runs.filter((r: any) => r.current).length;
+// the "on today's data" column and filter tell something only when some runs are and some are not
+const mixed = nowCurrent > 0 && nowCurrent < runs.length;
 // a role, or a range of two roles (a date compared against an interval: [start, end])
 const role = (r: any): string => (Array.isArray(r) ? `${role(r[0])} … ${role(r[r.length - 1])}` : String(r ?? "").replace(".", " ").replace(/_/g, " "));
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${v}%`);
@@ -36,10 +38,17 @@ const verdictsHere = [...new Set(runs.map((r) => r.verdict).filter(Boolean))].so
 const title = linkTitle(l.name);
 const tally = Object.entries(l.tally ?? {}).sort((a: any, b: any) => rank(b[0]) - rank(a[0]));
 const n = (x: number | null | undefined) => (x == null ? "" : String(x));
+// a study's choices, as nested lists in words (never raw JSON); keys are shown as the map names them
+const escH = (x: any) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const paramHtml = (v: any): string => v == null ? "—" : Array.isArray(v) ? v.map(paramHtml).join(", ")
+  : typeof v === "object" ? `<ul class="plain-ul">${Object.entries(v).map(([k, x]) => `<li><span class="mono">${escH(k)}</span>: ${paramHtml(x)}</li>`).join("")}</ul>`
+  : escH(role(v));
+// the best verdict may come from a small run: the largest run is shown beside it
+const largest = runs.filter((r: any) => !r.selected_nothing && r.pairs).sort((a: any, b: any) => b.pairs - a.pairs)[0];
 ---
 <Base title={title} description={undefined} index kind={tr("Linkage", "Vinculação")} nav="links" crumb={title}>
   <h1 data-pagefind-meta="title" data-pagefind-weight="8"><span {...en()}>{title}</span> <span class="mono muted" style="font-size:0.9rem;font-weight:400">{l.name}</span></h1>
-  <Shows>{tr("This page shows one record linkage: which records of the two datasets it pairs, on what facts, and how reliable each of its runs was.", "Esta página mostra uma vinculação de registros: quais registros das duas bases ela pareia, por quais fatos, e quão confiável foi cada uma de suas execuções.")}</Shows>
+  <Shows>{tr("Which records of the two datasets it pairs, on what facts, and how reliable each of its runs was.", "Quais registros das duas bases ela pareia, por quais fatos, e quão confiável foi cada uma de suas execuções.")}</Shows>
   <div class="in-short">
     <p><b>{tr("Summary", "Resumo")}:</b> {pt ? <>{l.left ?? l.left_dataset} e {l.right ?? l.right_dataset} não compartilham identificador; esta <Term k="linkage">vinculação</Term> pareia {l.same_event ? "registros do mesmo evento" : "dois eventos da mesma pessoa"} pelos fatos que os dois declaram.</> : <>{l.left ?? l.left_dataset} and {l.right ?? l.right_dataset} share no identifier; this <Term k="linkage" /> pairs {l.same_event ? "records of the same event" : "two events of the same person"} on facts both state.</>}{" "}
       {runs.length > 0 ? <>{tr(`It has been tried in ${runs.length} `, `Foi testada em ${runs.length} `)}<Term k="run">{tr(runs.length === 1 ? "run" : "runs", runs.length === 1 ? "execução" : "execuções")}</Term>{tally.length > 0 && <> ({tally.map(([k, c], i) => <>{i > 0 && ", "}{c} <Verdict v={k} /></>)})</>}. {tr("Whether you can rely on it depends on your state and years: find them in the runs below.", "Se você pode confiar nela depende do seu estado e dos seus anos: procure-os nas execuções abaixo.")}</> : tr("No run of it is stored, so its reliability is unknown.", "Nenhuma execução está guardada, então sua confiabilidade é desconhecida.")}</p>
@@ -50,6 +59,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
     <div><dt>{tr("To", "Para")}</dt><dd>{l.right ? <a class="mono" href={h(`/datasets/${l.right}/`)}>{l.right}</a> : l.right_dataset} <span class="muted">{dsName(l.right, l.right_name)}</span></dd></div>
     <div><dt>{tr("Joins", "Liga")}</dt><dd>{l.same_event ? tr("the same event on both sides", "o mesmo evento nos dois lados") : tr("the same person, in two events", "a mesma pessoa, em dois eventos")}</dd></div>
     <div><dt><Term k="verdict">{tr("Best verdict", "Melhor veredito")}</Term></dt><dd style={stale ? "opacity:0.7" : undefined}><Verdict v={l.best} />{stale && <span class="small muted"> {tr("on an earlier version of the data", "numa versão anterior dos dados")}</span>}</dd></div>
+    {largest && runs.length > 1 && <div><dt>{tr("Largest run", "Maior execução")}</dt><dd><Verdict v={largest.verdict} /> <span class="small">{placeOf(largest)} {yearsOf(largest)}{codesOf(largest).length > 0 && `, ${codesOf(largest).slice(0, 3).join(", ")}${codesOf(largest).length > 3 ? "…" : ""}`}; {fmt(largest.pairs)} {tr("pairs", "pares")}</span></dd></div>}
     <div><dt>{tr("Runs", "Execuções")}</dt><dd>{runs.length}{nowCurrent > 0 && nowCurrent < runs.length && <>, {nowCurrent} {tr("on today's data", "sobre os dados de hoje")}</>}{tally.length > 0 && <span class="small muted"> ({tally.map(([k, c]) => `${c} ${verdictOf(k, pt)?.label.toLowerCase()}`).join(", ")})</span>}</dd></div>
   </dl>
   {vb && cb && (
@@ -87,7 +97,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
         <input id="rn-q" type="search" placeholder={tr("Filter by period, place or code", "Filtrar por período, lugar ou código")} aria-label={tr("Filter runs", "Filtrar execuções")} />
         <select id="rn-v" aria-label={tr("Verdict", "Veredito")}><option value="">{tr("Any verdict", "Qualquer veredito")}</option>{verdictsHere.map((v) => <option value={v}>{verdictOf(v, pt)?.label}</option>)}</select>
         <select id="rn-g" aria-label={tr("Geography", "Geografia")}><option value="">{tr("Any geography", "Qualquer geografia")}</option>{geos.map((g) => <option value={g}>{g}</option>)}</select>
-        <label class="small"><input id="rn-c" type="checkbox" /> {tr("on today's data only", "apenas sobre os dados de hoje")}</label>
+        <label class="small" hidden={!mixed}><input id="rn-c" type="checkbox" /> {tr("on today's data only", "apenas sobre os dados de hoje")}</label>
         <span class="count" id="rn-n"></span>
         <span class="spacer"></span>
         <button type="button" class="btn" data-csv="rn-table" data-name={l.name + "-runs"}>{tr("Export CSV", "Exportar CSV")}</button>
@@ -104,8 +114,8 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
             <th class="num" data-sort="num"><Term k="chance-rate">{tr("Chance (upper 95%)", "Acaso (limite 95%)")}</Term></th>
             <th class="num" data-sort="num"><Term k="held-out">{tr("Held-out agreement", "Concordância reservada")}</Term></th>
             <th class="num" data-sort="num">{tr("Pairs compared", "Pares comparados")}</th>
-            <th class="num" data-sort="num">{tr("Linked share", "Parcela vinculada")}</th>
-            <th data-sort>{tr("On today's data", "Dados de hoje")}</th>
+            <th class="num" data-sort="num"><Term k="linked-share">{tr("Linked share", "Parcela vinculada")}</Term></th>
+            <th data-sort hidden={!mixed}>{tr("On today's data", "Dados de hoje")}</th>
           </tr></thead>
           <tbody>{[...runs].sort((a: any, b: any) => (a.selected_nothing ? 1 : 0) - (b.selected_nothing ? 1 : 0) || (b.current ? 1 : 0) - (a.current ? 1 : 0) || rank(b.verdict) - rank(a.verdict) || (b.pairs ?? 0) - (a.pairs ?? 0)).map((r: any) => (
             <tr data-v={r.selected_nothing ? "" : r.verdict ?? ""} data-g={geoKey(r) ?? ""} data-cur={r.current ? "1" : "0"} data-f={`${yearsOf(r)} ${placeOf(r)} ${codesOf(r).join(" ")} ${r.method ?? ""}`.toLowerCase()}>
@@ -119,7 +129,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
               <td class="num" data-label={tr("Held-out agreement", "Concordância reservada")} data-v={n(r.held_out_percent)} data-csv={n(r.held_out_percent)}>{pct(r.held_out_percent)}</td>
               <td data-label={tr("Pairs compared", "Pares comparados")} class="num" data-v={n(r.pairs)} data-csv={n(r.pairs)}>{fmt(r.pairs)}</td>
               <td class="num" data-label={tr("Linked share", "Parcela vinculada")} data-v={n(r.linked_share)} data-csv={n(r.linked_share == null ? null : Math.round(r.linked_share * 1000) / 10)}>{r.linked_share == null ? "—" : `${Math.round(r.linked_share * 1000) / 10}%`}</td>
-              <td class="opt-sm small" data-label={tr("On today's data", "Dados de hoje")} data-csv={r.current ? "yes" : "no"}>{r.current ? tr("yes", "sim") : tr("no", "não")}</td>
+              <td class="opt-sm small" hidden={!mixed} data-label={tr("On today's data", "Dados de hoje")} data-csv={r.current ? "yes" : "no"}>{r.current ? tr("yes", "sim") : tr("no", "não")}</td>
             </tr>
           ))}</tbody>
         </table>
@@ -140,7 +150,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
   {l.parameters !== undefined && l.parameters && Object.keys(l.parameters).length > 0 && (
     <details style="margin-top:1rem">
       <summary class="small">{tr("What a study chooses for this linkage", "O que um estudo escolhe para esta vinculação")}</summary>
-      <dl class="facts small">{Object.entries(l.parameters).map(([k, v]: any) => <div><dt class="mono">{k}</dt><dd {...en()}>{typeof v === "object" ? JSON.stringify(v) : String(v)}</dd></div>)}</dl>
+      <dl class="facts small">{Object.entries(l.parameters).map(([k, v]: any) => <div><dt class="mono">{k}</dt><dd {...en()}><Fragment set:html={paramHtml(v)} /></dd></div>)}</dl>
     </details>
   )}
   {l.description && "parameters" in l ? <></> : l.description && (

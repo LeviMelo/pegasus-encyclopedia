@@ -14,7 +14,7 @@ const ss = [...systems()].sort((a, b) => ORDER.indexOf(a.kind ?? "") - ORDER.ind
 <Base title={tr("Systems", "Sistemas")} nav="systems">
   <div class="page-head"><h1>{tr("Systems", "Sistemas")}</h1>
   </div>
-  <Shows>{tr(`This page lists the ${ss.length} information systems and publishers whose datasets are described here: the systems of Brazil's public health service (SUS), IBGE and others. Open one for its datasets.`, `Esta página lista os ${ss.length} sistemas de informação e órgãos cujas bases estão descritas aqui: os sistemas do SUS, o IBGE e outros. Abra um para ver suas bases.`)}</Shows>
+  <Shows>{tr(`The ${ss.length} information systems and publishers whose datasets are described here: the systems of Brazil's public health service (SUS), IBGE and others. Open one for its datasets.`, `Os ${ss.length} sistemas de informação e órgãos cujas bases estão descritas aqui: os sistemas do SUS, o IBGE e outros. Abra um para ver suas bases.`)}</Shows>
   <div class="filter-row">
     <a class="btn" href={h("/combine/#systems")}>{tr("How the systems connect", "Como os sistemas se conectam")}</a>
     <span class="spacer"></span>

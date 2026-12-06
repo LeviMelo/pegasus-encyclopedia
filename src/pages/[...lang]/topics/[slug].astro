@@ -20,7 +20,7 @@ const title = pt ? t.pt : t.en;
 ---
 <Base title={title} nav="topics" crumb={title} description={pt ? t.ptIntro : t.enIntro}>
   <div class="page-head"><h1>{title}</h1></div>
-  <Shows>{tr(`This page shows the datasets about ${t.en.toLowerCase()}: for each, what one record is and which years exist. Open a dataset for its columns, coverage and pitfalls.`, `Esta página mostra as bases sobre ${t.pt.toLowerCase()}: para cada uma, o que é um registro e quais anos existem. Abra uma base para ver colunas, cobertura e armadilhas.`)}</Shows>
+  <Shows>{tr(`The datasets about ${t.en.toLowerCase()}: for each, what one record is and which years exist. Open a dataset for its columns, coverage and pitfalls.`, `As bases sobre ${t.pt.toLowerCase()}: para cada uma, o que é um registro e quais anos existem. Abra uma base para ver colunas, cobertura e armadilhas.`)}</Shows>
   <p class="lede">{pt ? t.ptIntro : t.enIntro}</p>
   <div class="filter-row">
     <input type="search" id="t-q" placeholder={t.byDisease ? tr("Filter: type a disease, a name or a year", "Filtrar: digite uma doença, um nome ou um ano") : tr("Filter: type a name or a year", "Filtrar: digite um nome ou um ano")} aria-label={tr("Filter the datasets on this page", "Filtrar as bases desta página")} />

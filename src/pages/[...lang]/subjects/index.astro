@@ -14,7 +14,7 @@ const kinds = [...new Set(ss.map((s) => s.kind ?? "other"))].sort((a, b) => Obje
 <Base title={tr("Subjects", "Entidades")} nav="subjects">
   <div class="page-head"><h1>{tr("Subjects", "Entidades")}</h1>
   </div>
-  <Shows>{tr("This page lists every subject the records describe (people, events, institutions, places) with how many datasets record each. Open one for a grid of what every dataset records about it.", "Esta página lista cada entidade que os registros descrevem (pessoas, eventos, instituições, lugares) com quantas bases registram cada uma. Abra uma para ver uma grade do que cada base registra sobre ela.")}</Shows>
+  <Shows>{tr("Every subject the records describe (people, events, institutions, places) with how many datasets record each. Open one for a grid of what every dataset records about it.", "Cada entidade que os registros descrevem (pessoas, eventos, instituições, lugares) com quantas bases registram cada uma. Abra uma para ver uma grade do que cada base registra sobre ela.")}</Shows>
   <p class="small muted" style="max-width:var(--measure)">{pt ? <>Uma <Term k="subject">entidade</Term> é aquilo de que uma coluna trata. Os nomes são os do mapa, em inglês. Para navegar por assunto de pesquisa, use os <a href={h("/topics/")}>temas</a>.</> : <>A <Term k="subject" /> is what a column is about. The names are the map's own. To browse by research theme, use <a href={h("/topics/")}>Topics</a>.</>}</p>
   {!connected() ? <Missing what={tr("subjects", "as entidades")} table="subjects" /> : kinds.map((k) => (
     <>

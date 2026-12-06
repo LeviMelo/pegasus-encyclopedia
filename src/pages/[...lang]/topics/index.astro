@@ -12,7 +12,7 @@ const rows = TOPICS.map((t) => { const all = topicDatasets(t); return { t, main:
 ---
 <Base title={tr("Topics", "Temas")} nav="topics" description={tr("Brazil's public health datasets grouped by what researchers study: deaths, births, hospital admissions, diseases, facilities, population and more.", "As bases públicas de saúde do Brasil agrupadas pelo que os pesquisadores estudam: óbitos, nascimentos, internações, doenças, estabelecimentos, população e mais.")}>
   <div class="page-head"><h1>{tr("Topics", "Temas")}</h1></div>
-  <Shows>{tr("This page shows the datasets grouped by what researchers study. Open a topic to see which datasets record it, for which years, and what one record of each is.", "Esta página mostra as bases agrupadas pelo que os pesquisadores estudam. Abra um tema para ver quais bases o registram, em quais anos, e o que é um registro de cada uma.")}</Shows>
+  <Shows>{tr("The datasets grouped by what researchers study. Open a topic to see which datasets record it, for which years, and what one record of each is.", "As bases agrupadas pelo que os pesquisadores estudam. Abra um tema para ver quais bases o registram, em quais anos, e o que é um registro de cada uma.")}</Shows>
   <p class="small muted" style="max-width:var(--measure)">{pt
     ? <>Uma base pode aparecer em mais de um tema. Para um agrupamento mais fino, pelo que cada coluna registra (o paciente, a internação, o óbito…), veja as <a href={h("/subjects/")}>entidades</a>.</>
     : <>A dataset can appear under more than one topic. For a finer grouping, by what each column records (the patient, the admission, the death…), see <a href={h("/subjects/")}>subjects</a>.</>}</p>

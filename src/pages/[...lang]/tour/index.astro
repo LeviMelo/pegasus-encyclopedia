@@ -22,7 +22,7 @@ const icdCols = (d: any) => (d?.columns ?? []).filter((c: any) => (c.vocab ?? []
 const diag = col(rd, "DIAG_PRINC"), morte = col(rd, "MORTE"), cidMorte = col(rd, "CID_MORTE"), causabas = col(doc, "CAUSABAS");
 // step 1: the admissions and deaths topics, their main datasets
 const tAdm = TOPICS.find((t) => t.slug === "hospital-admissions")!, tDeath = TOPICS.find((t) => t.slug === "deaths")!;
-const adm = topicDatasets(tAdm).filter((x) => x.main && x.d.system === "SIH");
+const adm = topicDatasets(tAdm).filter((x) => x.main && x.d.system === "SIH").sort((a, b) => Number(b.d.code === "SIH.RD") - Number(a.d.code === "SIH.RD"));
 const dth = topicDatasets(tDeath).filter((x) => x.main);
 // step 3: I21 and its subcategories, as the ICD-10 table holds them
 const i21 = ["I21", "I210", "I211", "I212", "I213", "I214", "I219"].map((c) => ({ c, r: codeRows(c, "icd10")[0] ?? null }));
@@ -44,13 +44,15 @@ const alI21 = (al?.runs ?? []).filter((r: any) => (r.codes ?? []).some((c: strin
 const pct = (x: number | null | undefined) => (x == null ? "—" : `${x.toLocaleString(pt ? "pt-BR" : "en-US", { maximumFractionDigits: 1 })}%`);
 const share = (x: number | null | undefined) => (x == null ? "—" : pct(x * 100));
 const yearsNoI21 = Array.from({ length: Y1 - Y0 + 1 }, (_, i) => Y0 + i).filter((y) => !alI21.some((r: any) => r.left_year_from <= y && y <= r.left_year_to));
+const i21Tally = Object.entries(alI21.reduce((m: Record<string, number>, r: any) => ((m[r.verdict] = (m[r.verdict] ?? 0) + 1), m), {})).sort((a, b) => b[1] - a[1]);
+const otherViable = (al?.runs ?? []).filter((r: any) => r.verdict === "viable" && !alI21.includes(r)).length;
 const notViableI21 = alI21.filter((r: any) => r.verdict === "not viable");
 const geo = (g: string) => (g === "BR" ? tr("Brazil", "Brasil") : g === "XX" ? tr("unknown state", "estado ignorado") : g);
 const gotchaPatient = (rd?.gotchas ?? []).find((g: string) => /patient key|readmitted/i.test(g));
 ---
 <Base title={tr("Tour: one question from start to finish", "Roteiro: uma pergunta do começo ao fim")} nav="tour" index kind={tr("Guide", "Guia")}>
   <div class="page-head"><h1>{tr("Tour: one question from start to finish", "Roteiro: uma pergunta do começo ao fim")}</h1></div>
-  <Shows>{tr("This page follows one real research question through the encyclopedia in six steps, with a link at each step to the page that answers it.", "Esta página segue uma pergunta de pesquisa real pela enciclopédia em seis passos, com um link em cada passo para a página que a responde.")}</Shows>
+  <Shows>{tr("One real research question followed through the encyclopedia in six steps, each linked to the page that answers it.", "Uma pergunta de pesquisa real seguida pela enciclopédia em seis passos, com um link em cada passo para a página que a responde.")}</Shows>
   <div class="tour-q">
     <p class="small muted">{tr("Question", "Pergunta")}</p>
     <p class="q">{tr(`How many patients admitted to SUS hospitals for an acute myocardial infarction died in hospital, ${Y0} to ${Y1}?`, `Quantos pacientes internados em hospitais do SUS por infarto agudo do miocárdio morreram no hospital, de ${Y0} a ${Y1}?`)}</p>
@@ -68,7 +70,7 @@ const gotchaPatient = (rd?.gotchas ?? []).find((g: string) => /patient key|readm
     <li id="step-2">
       <h2>{tr("What one row of SIH.RD is, and its pitfalls", "O que é uma linha da SIH.RD, e suas armadilhas")}</h2>
       {rd ? <>
-        <p><Term k="one-row">{tr("One row is", "Uma linha é")}</Term> <span {...en()}>{rd.what_one_row_is}</span>.</p>
+        <p><Term k="one-row">{tr("One row is", "Uma linha é")}</Term>{pt && ":"} <span {...en()}>{rd.what_one_row_is}</span>{!pt && "."}</p>
         {rd.known_biases && <blockquote class="map-quote" {...en()}>{rd.known_biases}</blockquote>}
         {rd.gotchas?.length > 0 && <><p>{tr("The first pitfalls the map records:", "As primeiras armadilhas que o mapa registra:")}</p><ul {...en()}>{rd.gotchas.slice(0, 3).map((g: string) => <li>{g}</li>)}</ul></>}
         <p>{tr("So the question counts admissions (AIHs), not patients, unless a patient can be followed across them. ", "Então a pergunta conta internações (AIHs), não pacientes, a menos que um paciente possa ser seguido entre elas. ")}<a href={h("/datasets/SIH.RD/#pitfalls")}>{tr(`All ${rd.gotchas?.length ?? 0} pitfalls of SIH.RD`, `Todas as ${rd.gotchas?.length ?? 0} armadilhas da SIH.RD`)}</a></p>
@@ -104,7 +106,7 @@ const gotchaPatient = (rd?.gotchas ?? []).find((g: string) => /patient key|readm
       <h2>{tr("Can admissions be linked to death certificates, and how well?", "As internações podem ser ligadas às declarações de óbito, e quão bem?")}</h2>
       <p>{pt ? <>SIH.RD e SIM.DO não compartilham identificador, então os registros só se ligam por uma <Term k="linkage">vinculação de registros</Term>. O mapa guarda duas que servem a esta pergunta. Ligar à declaração acrescenta a causa básica do óbito ({causabas ? <a class="mono" href={h("/variables/causabas/")}>CAUSABAS</a> : "CAUSABAS"}) e, na segunda, óbitos depois da alta.</> : <>SIH.RD and SIM.DO share no identifier, so their records join only through a <Term k="linkage" />. The map holds two that serve this question. Linking to the certificate adds its underlying cause of death ({causabas ? <a class="mono" href={h("/variables/causabas/")}>CAUSABAS</a> : "CAUSABAS"}) and, with the second, deaths after discharge.</>}</p>
       {dl && <>
-        <h3><a href={h(`/links/${dl.slug}/`)}>{linkTitle(dl.name)}</a> <Verdict v={dl.best} /></h3>
+        <h3><a href={h(`/links/${dl.slug}/`)}>{linkTitle(dl.name)}</a> <Verdict v={dl.best} stale={dlRuns.length > 0 && dlRuns.every((r: any) => !r.current)} /></h3>
         <p class="small" {...en()}>{dl.description}</p>
         {dlRuns.length > 0 ? <>
           <table class="data compact"><thead><tr><th>{tr("Place", "Lugar")}</th><th class="num">{tr("Year", "Ano")}</th><th><Term k="verdict">{tr("Verdict", "Veredito")}</Term></th><th class="num"><Term k="chance-rate">{tr("Chance rate (upper 95%)", "Taxa de acaso (limite 95%)")}</Term></th><th class="num"><Term k="held-out">{tr("Held-out check", "Verificação reservada")}</Term></th><th class="num">{tr("Deaths in hospital linked", "Óbitos hospitalares ligados")}</th></tr></thead>
@@ -113,10 +115,10 @@ const gotchaPatient = (rd?.gotchas ?? []).find((g: string) => /patient key|readm
         </> : <p class="note">{tr(`No run of this linkage covers ${Y0}–${Y1}.`, `Nenhuma execução desta vinculação cobre ${Y0}–${Y1}.`)}</p>}
       </>}
       {al && <>
-        <h3><a href={h(`/links/${al.slug}/`)}>{linkTitle(al.name)}</a> <Verdict v={al.best} /></h3>
+        <h3><a href={h(`/links/${al.slug}/`)}>{linkTitle(al.name)}</a></h3>
         <p class="small" {...en()}>{al.description}</p>
         {alI21.length > 0 ? <>
-          <p>{tr(`Runs judged for I21 admissions: ${alI21.length}.`, `Execuções avaliadas para internações por I21: ${alI21.length}.`)}</p>
+          <p>{tr(`Runs judged for I21 admissions: ${alI21.length}: `, `Execuções avaliadas para internações por I21: ${alI21.length}: `)}{i21Tally.map(([v, c], i) => <>{i > 0 && ", "}{c} <Verdict v={v} /></>)}. {otherViable > 0 && tr(`The linkage's ${otherViable} viable runs are for other codes, listed on its page.`, `As ${otherViable} execuções viáveis da vinculação são de outros códigos, listadas na sua página.`)}{alI21.every((r: any) => !r.current) && <> {tr("All were judged on an earlier version of the data.", "Todas foram avaliadas numa versão anterior dos dados.")}</>}</p>
           <table class="data compact"><thead><tr><th>{tr("State", "Estado")}</th><th class="num">{tr("Admissions in", "Internações em")}</th><th>{tr("Verdict", "Veredito")}</th><th>{tr("Why", "Por quê")}</th></tr></thead>
             <tbody>{alI21.map((r: any) => <tr><td>{geo(r.left_geography)}</td><td class="num">{r.left_year_from === r.left_year_to ? r.left_year_from : `${r.left_year_from}–${r.left_year_to}`}</td><td><Verdict v={r.verdict} /></td><td class="small" {...en()}>{(r.verdict_reasons ?? []).join("; ") || "—"}</td></tr>)}</tbody></table>
         </> : <p class="note">{tr("No run of this linkage has been judged for I21 admissions.", "Nenhuma execução desta vinculação foi avaliada para internações por I21.")}</p>}

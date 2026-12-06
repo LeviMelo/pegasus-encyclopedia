@@ -79,7 +79,7 @@ const aggEx = pairsAll.find(([a, b]) => a !== b && !aggOnly.has(a) && !aggOnly.h
               const lvl = c?.level ?? "none";
               const tip = lvl === "none" ? `${a} × ${b}: ${tr("no declared connection", "nenhuma conexão declarada")}`
                 : `${a} × ${b}: ${lvl === "key" ? L.key : lvl === "link" ? L.link : L.agg}${n ? `; ${n} ${tr("record-level dataset pairs", "pares de bases no nível de registro")}` : ""}${c?.vocab.length ? `; ${tr("shared", "compartilham")}: ${c.vocab.join(", ")}` : ""}`;
-              return <td class={`c ${cls(c, a === b)}`} data-agg-only={aggOnly.has(b) ? "" : undefined} hidden={aggOnly.has(b)} data-tip={tip}>{lvl !== "none" && <button type="button" data-cell={key} style="all:unset;display:block;width:100%;height:100%;line-height:1.6rem;cursor:pointer">{n ? <b class="n">{n}</b> : ""}</button>}</td>;
+              return <td class={`c ${cls(c, a === b)}`} data-agg-only={aggOnly.has(b) ? "" : undefined} hidden={aggOnly.has(b)} data-tip={tip}>{lvl !== "none" && <button type="button" data-cell={key} aria-label={tip} style="all:unset;display:block;width:100%;height:100%;line-height:1.6rem;cursor:pointer">{n ? <b class="n">{n}</b> : ""}</button>}</td>;
             })}
           </tr>
         ))}

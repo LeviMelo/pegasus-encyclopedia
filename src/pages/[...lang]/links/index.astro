@@ -17,7 +17,7 @@ const verdicts = [...new Set(ls.map((l: any) => l.best).filter(Boolean))].sort((
 ---
 <Base title={tr("Record linkages", "Vinculações de registros")} nav="links">
   <div class="page-head"><h1>{tr("Record linkages", "Vinculações de registros")}</h1></div>
-  <Shows>{tr("This page lists every record linkage: a way to pair the records of two datasets that share no identifier, with how reliable it was when tried.", "Esta página lista cada vinculação de registros: uma maneira de parear os registros de duas bases que não compartilham identificador, com quão confiável ela foi quando testada.")}</Shows>
+  <Shows>{tr("Every record linkage: a way to pair the records of two datasets that share no identifier, with how reliable it was when tried.", "Cada vinculação de registros: uma maneira de parear os registros de duas bases que não compartilham identificador, com quão confiável ela foi quando testada.")}</Shows>
   <p class="small muted" style="max-width:var(--measure)">{pt ? <>Cada vinculação foi testada em <Term k="run">execuções</Term> por estado e período. Cada execução recebe um <Term k="verdict">veredito</Term> pela sua <Term k="chance-rate">taxa de acaso</Term> e pela sua <Term k="held-out">verificação reservada</Term>.</> : <>Each linkage was tried in <Term k="run">runs</Term> by state and period. Each run gets a <Term k="verdict" /> from its <Term k="chance-rate" /> and its <Term k="held-out" />.</>}</p>
   <p class="small muted">{tr("Where no identifier is shared, records of two datasets can be linked on what both state about the same person or event. Each linkage is judged by how often it matches by chance and how well its matches agree on facts held out of the matching. Open one to see the keys and every stored run.", "Onde não há identificador em comum, os registros de duas bases podem ser vinculados pelo que ambas declaram sobre a mesma pessoa ou o mesmo evento. Cada vinculação é julgada por quão frequentemente acerta por acaso e por quanto seus pares concordam em fatos deixados de fora do pareamento. Abra uma para ver as chaves e todas as execuções guardadas.")}</p>
   {!connected() ? <Missing what={tr("record linkages", "as vinculações de registros")} table="links" /> : (
@@ -53,7 +53,7 @@ const verdicts = [...new Set(ls.map((l: any) => l.best).filter(Boolean))].sort((
               <td data-csv={l.left ?? ""}>{l.left ? <><a class="mono" href={h(`/datasets/${l.left}/`)}>{l.left}</a><div class="tiny muted">{dsName(l.left, l.left_name)}</div></> : "—"}</td>
               <td data-csv={l.right ?? ""}>{l.right ? <><a class="mono" href={h(`/datasets/${l.right}/`)}>{l.right}</a><div class="tiny muted">{dsName(l.right, l.right_name)}</div></> : "—"}</td>
               <td class="small" data-v={l.same_event ? "a" : "b"}>{l.same_event ? tr("same event", "mesmo evento") : tr("same person", "mesma pessoa")}</td>
-              <td data-v={rank(l.best)} data-csv={l.best ?? ""}><Verdict v={l.best} /></td>
+              <td data-v={rank(l.best)} data-csv={l.best ?? ""}><Verdict v={l.best} stale={l.runs > 0 && !l.current_runs} /></td>
               <td class="num">{l.runs}</td>
               <td class="num">{l.current_runs ?? 0}</td>
             </tr>

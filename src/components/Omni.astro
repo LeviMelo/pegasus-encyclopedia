@@ -35,6 +35,7 @@ const id = size === "head" ? "omni-h" : "omni-b";
     return loading;
   }
 
+  let topScore = 0;
   function rank(q: string) {
     const qf = fold(q.trim()), qk = qf.replace(/[.\s-]/g, "");
     if (!qf || !rows) return [];
@@ -43,7 +44,11 @@ const id = size === "head" ? "omni-h" : "omni-b";
     for (const r of rows) {
       const key = fold(r[0] === "t" && PT ? String(r[4]) : r[1]), keyk = key.replace(/[.\s-]/g, "");
       let s = -1;
-      if (key === qf || keyk === qk) s = 100;
+      // a dataset, system or topic is also found by its name: a name equal to the words outranks a column of that name
+      const names = r[0] === "d" || r[0] === "s" || r[0] === "t" ? [fold(String(r[2] ?? "")), fold(String(r[4] ?? ""))].filter(Boolean) : [];
+      if (key === qf || keyk === qk) s = r[0] === "c" || r[0] === "u" ? 85 : 100;
+      else if (names.some((n) => n === qf)) s = 96;
+      else if (names.some((n) => n.startsWith(qf + " ") || n.startsWith(qf + ","))) s = 80;
       else if (key.startsWith(qf) || (qk.length > 1 && keyk.startsWith(qk))) s = 70 - Math.min(20, key.length - qf.length);
       else if (words.every((w) => (r as any).f.includes(w))) s = 30 + (words.some((w) => new RegExp(`\\b${w.replace(/[^a-z0-9]/g, "")}`).test((r as any).f)) ? 10 : 0);
       if (s < 0) continue;
@@ -51,7 +56,9 @@ const id = size === "head" ? "omni-h" : "omni-b";
       if (r[0] === "i" && r[4] === 1) s -= 2;
       out.push({ r, s: s - ORDER[r[0]] * 0.5 });
     }
-    return out.sort((a, b) => b.s - a.s).slice(0, 9).map((x) => x.r);
+    out.sort((a, b) => b.s - a.s);
+    topScore = out[0]?.s ?? 0;
+    return out.slice(0, 9).map((x) => x.r);
   }
 
   for (const form of document.querySelectorAll<HTMLFormElement>("form[data-omni]")) {
@@ -83,7 +90,10 @@ const id = size === "head" ? "omni-h" : "omni-b";
         sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + it.length) % it.length;
         it.forEach((a, i) => a.classList.toggle("sel", i === sel));
       } else if (e.key === "Enter") {
-        const target = it[sel >= 0 ? sel : 0];
+        // Enter opens the highlighted suggestion; with none highlighted, the first one only when it is an exact
+        // match (a code, a dataset's name or code), else every result for the words
+        const exact = /\d/.test(input.value) || topScore >= 95;
+        const target = sel >= 0 ? it[sel] : exact ? it[0] : list.querySelector<HTMLAnchorElement>("a.more-a");
         if (target) { e.preventDefault(); location.href = target.href; }
       } else if (e.key === "Escape") { list.classList.remove("on"); }
     });

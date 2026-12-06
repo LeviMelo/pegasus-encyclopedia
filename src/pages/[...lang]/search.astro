@@ -9,7 +9,7 @@ const T = { placeholder: tr("Search datasets, columns, systems", "Buscar bases, 
 ---
 <Base title={tr("Search", "Busca")} nav="search">
   <div class="page-head"><h1>{tr("Search", "Busca")}</h1></div>
-  <Shows>{tr("This page searches the full text of every page: datasets, columns, systems, subjects, linkages and the guide. Portuguese and English words both match, with or without accents. To look up a code, use Find a code.", "Esta página busca no texto completo de todas as páginas: bases, colunas, sistemas, entidades, vinculações e o guia. Palavras em português e em inglês correspondem, com ou sem acentos. Para consultar um código, use Buscar um código.")}</Shows>
+  <Shows>{tr("Search the full text of every page: datasets, columns, systems, subjects, linkages and the guide. Portuguese and English words both match, with or without accents. To look up a code, use Find a code.", "Busque no texto completo de todas as páginas: bases, colunas, sistemas, entidades, vinculações e o guia. Palavras em português e em inglês correspondem, com ou sem acentos. Para consultar um código, use Buscar um código.")}</Shows>
   <div id="search"></div>
   <noscript><p class="note">{tr("Search needs JavaScript. Browse", "A busca precisa de JavaScript. Explore as")} <a href={h("/datasets/")}>{tr("datasets", "bases")}</a> {tr("or", "ou as")} <a href={h("/variables/")}>{tr("columns", "colunas")}</a> {tr("instead.", "no lugar dela.")}</p></noscript>
   <link href={`${root}/pagefind/pagefind-ui.css`} rel="stylesheet" />

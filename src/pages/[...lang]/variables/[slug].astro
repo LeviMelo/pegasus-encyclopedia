@@ -30,7 +30,7 @@ const TYPE = (t: string) => (t === "C" ? tr("text", "texto") : t === "N" ? tr("n
     <h1 class="mono" style="font-weight:600;font-size:1.75rem" data-pagefind-weight="8" data-pagefind-meta={`title:${v.name}${head?.translated_name ? " — " + head.translated_name : ""}`}>{v.name}</h1>
     {head && <span class="muted"><span {...(head.translated_name ? en() : {})}>{pt ? head.official_name ?? head.translated_name : head.translated_name ?? head.official_name}</span></span>}
   </div>
-  <Shows>{tr(`This page shows what the column ${v.name} means in each system that has it, where each meaning comes from, and which datasets have it in which years.`, `Esta página mostra o que a coluna ${v.name} significa em cada sistema que a tem, de onde vem cada significado, e quais bases a têm em quais anos.`)}</Shows>
+  <Shows>{tr(`What the column ${v.name} means in each system that has it, where each meaning comes from, and which datasets have it in which years.`, `O que a coluna ${v.name} significa em cada sistema que a tem, de onde vem cada significado, e quais bases a têm em quais anos.`)}</Shows>
   <dl class="facts" data-pagefind-ignore>
     <div><dt>{tr("Datasets carrying it", "Bases que a contêm")}</dt><dd>{fmt(v.occurrences.length)}</dd></div>
     <div><dt>{tr("Defined by", "Definida por")}</dt><dd>{v.definitions.map((d: any) => d.system).join(", ")}</dd></div>

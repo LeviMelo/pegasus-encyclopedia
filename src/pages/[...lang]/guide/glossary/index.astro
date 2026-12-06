@@ -10,7 +10,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 ---
 <Base title={tr("Glossary", "Glossário")} nav="glossary" index kind={tr("Guide", "Guia")}>
   <div class="page-head"><h1>{tr("Glossary", "Glossário")}</h1></div>
-  <Shows>{tr("This page defines every term the encyclopedia uses, in plain words. On other pages, a term with a dotted underline shows its definition when you point at it or tap it once.", "Esta página define cada termo que a enciclopédia usa, em palavras simples. Nas outras páginas, um termo com sublinhado pontilhado mostra a definição quando você aponta para ele ou toca uma vez.")}</Shows>
+  <Shows>{tr("Every term the encyclopedia uses, in plain words. On other pages, a term with a dotted underline shows its definition when you point at it or tap it once.", "Cada termo que a enciclopédia usa, em palavras simples. Nas outras páginas, um termo com sublinhado pontilhado mostra a definição quando você aponta para ele ou toca uma vez.")}</Shows>
   <div class="filter-row"><input type="search" id="g-q" placeholder={tr("Filter terms", "Filtrar termos")} aria-label={tr("Filter terms", "Filtrar termos")} /></div>
   {Object.entries(GROUPS).map(([g, [en, p]]) => (
     <section class="gl-group">

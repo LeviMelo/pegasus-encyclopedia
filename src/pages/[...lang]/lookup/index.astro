@@ -15,7 +15,7 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 <Base title={tr("Codes and columns", "Códigos e colunas")} nav="lookup">
   <div class="page-head"><h1>{tr("Codes and columns", "Códigos e colunas")}</h1></div>
-  <Shows>{tr("This page is where you look up what a code means (a diagnosis, a procedure, an occupation, a municipality) or what a column name means in each dataset that has it.", "Esta página é onde você consulta o que um código significa (um diagnóstico, um procedimento, uma ocupação, um município) ou o que um nome de coluna significa em cada base que o tem.")}</Shows>
+  <Shows>{tr("Look up what a code means (a diagnosis, a procedure, an occupation, a municipality) or what a column name means in each dataset that has it.", "O que um código significa (um diagnóstico, um procedimento, uma ocupação, um município) ou o que um nome de coluna significa em cada base que o tem.")}</Shows>
   <p class="lede">{pt ? <>Um código só tem significado dentro do seu <Term k="vocabulary">vocabulário</Term> e do seu <Term k="validity">período de validade</Term>: o mesmo código pode significar coisas diferentes em duas tabelas de códigos ou em dois períodos. Um nome de coluna só tem significado dentro da sua base: o mesmo nome pode significar coisas diferentes em dois sistemas.</> : <>A code means something only inside its <Term k="vocabulary" /> and its <Term k="validity" />: the same code can mean different things in two code tables or two periods. A column name means something only inside its dataset: the same name can mean different things in two systems.</>}</p>
 
   <div class="two-col">

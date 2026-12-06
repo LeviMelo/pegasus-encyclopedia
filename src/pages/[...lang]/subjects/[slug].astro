@@ -53,7 +53,7 @@ const exCs = exD ? rows[0][1].cells.get(exD.dataset)! : [];
 ---
 <Base title={s.subject} description={s.what ?? undefined} index kind={tr("Subject", "Entidade")} nav="subjects" crumb={s.subject}>
   <div class="page-head"><h1 data-pagefind-meta="title" data-pagefind-weight="8">{s.subject}</h1><span class="faint">{kindName}</span></div>
-  <Shows>{tr(`This page shows everything the datasets record about the subject "${s.subject}": which datasets, which columns, for which years, and where each column's meaning comes from.`, `Esta página mostra tudo o que as bases registram sobre a entidade "${s.subject}": quais bases, quais colunas, em quais anos, e de onde vem o significado de cada coluna.`)}</Shows>
+  <Shows>{tr(`Everything the datasets record about the subject "${s.subject}": which datasets, which columns, for which years, and where each column's meaning comes from.`, `Tudo o que as bases registram sobre a entidade "${s.subject}": quais bases, quais colunas, em quais anos, e de onde vem o significado de cada coluna.`)}</Shows>
   {s.what ? <p class="lede" {...en()}>{s.what}</p> : <p class="note">{tr("The map does not define this subject yet.", "O mapa ainda não define esta entidade.")}</p>}
   {inTopics.length > 0 && <p class="small">{tr("Listed under the topics", "Listada nos temas")}: {inTopics.map((t, i) => <>{i > 0 && ", "}<a href={h(`/topics/${t.slug}/`)}>{pt ? t.pt : t.en}</a></>)}</p>}
   {s.same_as && <p class="note">{tr("The same thing appears under another name: ", "A mesma coisa aparece sob outro nome: ")}{twin ? <a href={h(`/subjects/${twin.slug}/`)}>{twin.subject}</a> : <span class="mono">{s.same_as}</span>}{twin && ` (${n(twin.datasets ?? 0, "dataset", "base")})`}{tr(". Read both pages for every dataset that records it.", ". Leia as duas páginas para ver todas as bases que a registram.")}</p>}
@@ -108,7 +108,7 @@ const exCs = exD ? rows[0][1].cells.get(exD.dataset)! : [];
       <div class="section-head"><h2>{tr("Record linkages about it", "Vinculações de registros sobre ele")}</h2></div>
       <table class="data table-wrap">
         <thead><tr><th>{tr("Linkage", "Vinculação")}</th><th>{tr("From → to", "De → para")}</th><th>{tr("Best verdict", "Melhor veredito")}</th></tr></thead>
-        <tbody>{rel.map((l) => <tr><td><a href={h(`/links/${l.slug}/`)} {...en()}>{linkTitle(l.name)}</a> <span class="mono faint tiny">{l.name}</span></td><td class="code">{l.left} → {l.right}</td><td><Verdict v={l.best} /></td></tr>)}</tbody>
+        <tbody>{rel.map((l) => <tr><td><a href={h(`/links/${l.slug}/`)} {...en()}>{linkTitle(l.name)}</a> <span class="mono faint tiny">{l.name}</span></td><td class="code">{l.left} → {l.right}</td><td><Verdict v={l.best} stale={l.runs > 0 && !l.current_runs} /></td></tr>)}</tbody>
       </table>
     </>
   )}

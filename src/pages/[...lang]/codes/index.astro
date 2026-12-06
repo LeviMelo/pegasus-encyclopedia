@@ -11,7 +11,7 @@ const CHUNK = c.chunk ?? 256;
 ---
 <Base title={tr("Find a code", "Buscar um código")} nav="codes">
   <div class="page-head"><h1>{tr("Find a code", "Buscar um código")}</h1></div>
-  <Shows>{tr("This page looks up a code (a diagnosis, a procedure, an occupation, a place) and shows what it means in every code table that has it, in which years, and the columns that carry it.", "Esta página consulta um código (um diagnóstico, um procedimento, uma ocupação, um lugar) e mostra o que ele significa em cada tabela de códigos que o tem, em quais anos, e as colunas que o contêm.")}</Shows>
+  <Shows>{tr("What a code (a diagnosis, a procedure, an occupation, a place) means in every code table that has it, in which years, and the columns that carry it.", "O que um código (um diagnóstico, um procedimento, uma ocupação, um lugar) significa em cada tabela de códigos que o tem, em quais anos, e as colunas que o contêm.")}</Shows>
   {!c.present ? (
     <p class="note">{c.reason === "map" ? tr("This edition's map does not hold vocabularies (its vocabularies table is absent)", "O mapa desta edição não contém vocabulários (a sua tabela de vocabulários está ausente)") : tr("This edition was published without its code tables", "Esta edição foi publicada sem as suas tabelas de códigos")}{tr(", so codes cannot be looked up here. Every vocabulary's page still says which columns use it.", ", portanto os códigos não podem ser consultados aqui. A página de cada vocabulário ainda diz quais colunas o usam.")}</p>
   ) : (
@@ -245,13 +245,23 @@ const CHUNK = c.chunk ?? 256;
             if (d.classList.contains("code-cols")) {
               var sh = await get("v/" + listing[+d.dataset.vi][0] + ".json"), by = {};
               (sh.columns || []).forEach(function (c) { (by[c[0]] = by[c[0]] || []).push(c); });
-              d.insertAdjacentHTML("beforeend", '<div class="code-cols-list">' + Object.keys(by).sort().map(function (ds) {
+              var sysOf = function (ds) { return ds.split(".")[0]; }, lastSys = "";
+              var nCols = (sh.columns || []).length;
+              d.insertAdjacentHTML("beforeend", (nCols > 20 ? '<input class="code-cols-q" type="search" placeholder="' + T("Filter: a system or dataset (SIM, SIH.RD) or a column", "Filtrar: um sistema ou base (SIM, SIH.RD) ou uma coluna") + '" />' : "") + '<div class="code-cols-list">' + Object.keys(by).sort().map(function (ds) {
+                var head = sysOf(ds) !== lastSys ? '<h4 data-sys="' + esc(sysOf(ds)) + '">' + esc(sysOf(ds)) + "</h4>" : ""; lastSys = sysOf(ds);
                 var known = by[ds][0][4] !== false, dl = BASE + P + "/datasets/" + encodeURIComponent(ds) + "/";
-                return '<div><span class="mono">' + (known ? '<a href="' + dl + '">' + esc(ds) + "</a>" : esc(ds)) + "</span>: " + by[ds].map(function (c) {
-                  var yrs = c[2] ? " <span class=\"faint\">" + c[2] + (c[3] && c[3] !== c[2] ? "–" + c[3] : "") + "</span>" : "";
+                return head + '<div data-f="' + esc(fold(ds + " " + by[ds].map(function (c) { return c[1]; }).join(" "))) + '" data-sys="' + esc(sysOf(ds)) + '"><span class="mono">' + (known ? '<a href="' + dl + '">' + esc(ds) + "</a>" : esc(ds)) + "</span>: " + by[ds].map(function (c) {
+                  // the years of the column are on its dataset's page (the curated role's years here can differ from the files')
+                  var yrs = "";
                   return (known ? '<a class="mono" href="' + dl + "#col-" + encodeURIComponent(c[1]) + '">' + esc(c[1]) + "</a>" : '<span class="mono">' + esc(c[1]) + "</span>") + yrs;
                 }).join(", ") + "</div>";
               }).join("") + "</div>");
+              var cq = d.querySelector(".code-cols-q");
+              if (cq) cq.addEventListener("input", function () {
+                var w = fold(cq.value).split(/\s+/).filter(Boolean), seenSys = {};
+                d.querySelectorAll(".code-cols-list > div").forEach(function (row) { var ok = w.every(function (x) { return row.dataset.f.indexOf(x) >= 0; }); row.hidden = !ok; if (ok) seenSys[row.dataset.sys] = 1; });
+                d.querySelectorAll(".code-cols-list > h4").forEach(function (hh) { hh.hidden = !seenSys[hh.dataset.sys]; });
+              });
             } else if (d.classList.contains("code-hier")) {
               var t = await get("tree/" + d.dataset.tree + ".json"), code = d.dataset.code, node = t && t[code];
               var html = "";
@@ -321,6 +331,8 @@ const CHUNK = c.chunk ?? 256;
     .code-chain { margin: 0.2rem 0; padding-left: 0.8rem; border-left: 2px solid var(--rule); font-size: 12px; }
     .code-cols-list { margin-top: 0.25rem; font-size: 12px; max-height: 18rem; overflow: auto; min-width: 16rem; }
     .code-cols-list > div { margin: 0.15rem 0; }
+    .code-cols-list > h4 { margin: 0.5rem 0 0.1rem; font-size: 12px; }
+    .code-cols-q { margin: 0.3rem 0; width: 100%; max-width: 22rem; font-size: 13px; }
     ul.tree { padding-left: 1.1rem; }
     ul.tree > li { margin: 0.15rem 0; }
     ul.tree summary { cursor: pointer; }

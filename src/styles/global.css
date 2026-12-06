@@ -145,7 +145,8 @@ p code, li code, dd code, td code { overflow-wrap: anywhere; }
   .site-head { position: static; }
   .site-head .wrap { flex-wrap: wrap; height: auto; padding-top: 0.45rem; padding-bottom: 0.45rem; row-gap: 0.4rem; }
   .omni-head { order: 3; flex-basis: 100%; max-width: none; }
-  .doors { order: 4; flex-basis: 100%; overflow-x: auto; }
+  .doors { order: 4; flex-basis: 100%; flex-wrap: wrap; row-gap: 0.15rem; }
+  .doors a { padding: 0.3rem 0.5rem; }
   .head-tools { margin-left: auto; }
   :root { --head-h: 0rem; }
 }
@@ -288,6 +289,7 @@ table.data tr.hl td { background: #fff6d6; }
 .verdict-caution { color: var(--caution); }
 .verdict-bad { color: var(--bad); }
 .verdict-none { color: var(--ink-3); }
+.verdict-stale { border-style: dashed; opacity: 0.8; }
 .flag-personal { display: inline-block; font-size: 0.68rem; font-weight: 600; color: var(--personal); border: 1px solid currentColor; border-radius: 3px; padding: 0 0.3rem; white-space: nowrap; line-height: 1.45; }
 .tag { display: inline-block; font-size: 0.72rem; color: var(--ink-2); background: var(--sunk); border-radius: 3px; padding: 0 0.35rem; white-space: nowrap; }
 
@@ -526,3 +528,4 @@ a.term:hover { text-decoration-color: var(--link); color: var(--link); }
 .tour-list li.pick { background: var(--sunk); }
 .map-quote { margin: 0.4rem 0 0.6rem; padding: 0.4rem 0.8rem; border-left: 3px solid var(--ev-layout_doc); color: var(--ink-2); max-width: 70ch; font-size: 0.93rem; }
 table.compact { width: auto; margin: 0.3rem 0 0.5rem; }
+.plain-ul { list-style: none; margin: 0.1rem 0 0; padding-left: 0.8rem; }

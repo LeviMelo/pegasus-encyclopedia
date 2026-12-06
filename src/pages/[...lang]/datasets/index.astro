@@ -71,7 +71,7 @@ const facets = [
     </aside>
     <div>
       <div class="page-head"><h1>{tr("Datasets", "Bases de dados")}</h1></div>
-      <Shows>{tr(`This page lists all ${ds.length} datasets described here. Type in the box to filter by name or code, or narrow the list with the filters on the left (topic, years, system…). Click a dataset to open its full entry.`, `Esta página lista todas as ${ds.length} bases descritas aqui. Digite na caixa para filtrar por nome ou código, ou estreite a lista com os filtros à esquerda (tema, anos, sistema…). Clique numa base para abrir sua entrada completa.`)}</Shows>
+      <Shows>{tr(`All ${ds.length} datasets described here. Type in the box to filter by name or code, or narrow the list with the filters on the left (topic, years, system…). Click a dataset to open its full entry.`, `Todas as ${ds.length} bases descritas aqui. Digite na caixa para filtrar por nome ou código, ou estreite a lista com os filtros à esquerda (tema, anos, sistema…). Clique numa base para abrir sua entrada completa.`)}</Shows>
       <p class="small muted" style="max-width:var(--measure);margin:0 0 0.6rem">{pt ? <>Também por <a href={h("/topics/")}>tema</a> ou por <a href={h("/systems/")}>sistema de informação</a>. A coluna “Uma linha é” diz <Term k="one-row">o que cada registro representa</Term>; “Registros individuais ou tabelas agregadas” separa <Term k="record-aggregate">microdados de contagens já somadas</Term>.</> : <>Also by <a href={h("/topics/")}>topic</a> or by <a href={h("/systems/")}>information system</a>. The “One row is” column says <Term k="one-row">what each record stands for</Term>; “Individual records or aggregate tables” separates <Term k="record-aggregate">microdata from counts already summed</Term>.</>}</p>
       <div class="filter-row">
         <input type="search" id="f-q" placeholder={tr("Filter: dengue, maternal, SIH, hospital…", "Filtrar: dengue, materno, SIH, hospital…")} aria-label={tr("Filter datasets", "Filtrar bases")} />
@@ -81,6 +81,7 @@ const facets = [
         <button class="btn" type="button" data-csv="finder" data-name="datasets">{tr("Download CSV", "Baixar CSV")}</button>
       </div>
       <div class="table-wrap">
+        <p class="note" id="f-codes" hidden style="margin:0 0 0.6rem">{tr("A disease or cause is also recorded as a code in other datasets: death certificates, hospital admissions and outpatient care write diagnoses and causes in ICD-10 columns, whatever the dataset's name.", "Uma doença ou causa também é registrada como código em outras bases: declarações de óbito, internações e atendimento ambulatorial escrevem diagnósticos e causas em colunas de CID-10, seja qual for o nome da base.")} <a id="f-codes-a" href={h("/codes/")}>{tr("Find the codes for", "Encontrar os códigos de")} “<span></span>”</a></p>
         <table class="data stack-sm" id="finder">
           <thead><tr>
             <th data-sort>{tr("Dataset", "Base")}</th><th data-sort>{tr("Name", "Nome")}</th><th data-sort>{tr("One row is", "Uma linha é")}</th>
@@ -137,6 +138,9 @@ const facets = [
     for (const r of rows) { const ok = match(r, sel); r.hidden = !ok; if (ok) n++; }
     document.querySelector("[data-n]")!.textContent = String(n);
     (document.getElementById("f-empty") as HTMLElement).hidden = n > 0;
+    const fc = document.getElementById("f-codes") as HTMLElement, fca = document.getElementById("f-codes-a") as HTMLAnchorElement, qq = q.value.trim();
+    fc.hidden = qq.length < 3 || /^[A-Z]{2,}(\.|$)/.test(qq);
+    if (!fc.hidden) { fca.querySelector("span")!.textContent = qq; fca.href = fca.href.split("?")[0] + "?q=" + encodeURIComponent(qq); }
     // counts: how many rows each option would show, given the other filters
     for (const f of facets) {
       const k = f.dataset.facet!;

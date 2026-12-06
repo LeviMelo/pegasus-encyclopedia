@@ -75,8 +75,8 @@ const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${t
         <span class="code-id">{d.code}</span>
         {altName(d) && <span class="alt-name" data-pagefind-weight="6" {...(pt ? en() : {})}>{altName(d)}</span>}
       </div>
-      <Shows>{tr("This page describes one dataset: what one record is, its known pitfalls, which years and states have files, every column with the source of its meaning, and how it connects to other datasets.", "Esta página descreve uma base: o que é um registro, suas armadilhas conhecidas, quais anos e estados têm arquivos, cada coluna com a origem do seu significado, e como ela se conecta a outras bases.")}</Shows>
-      {d.what_one_row_is ? <p class="lede"><b style="color:var(--ink);font-weight:600"><Term k="one-row">{tr("One row is", "Uma linha é")}</Term></b> <span {...en()}>{d.what_one_row_is}</span></p>
+      <Shows>{tr("What one record is, its known pitfalls, which years and states have files, every column with the source of its meaning, and how it connects to other datasets.", "O que é um registro, suas armadilhas conhecidas, quais anos e estados têm arquivos, cada coluna com a origem do seu significado, e como ela se conecta a outras bases.")}</Shows>
+      {d.what_one_row_is ? <p class="lede"><b style="color:var(--ink);font-weight:600"><Term k="one-row">{tr("One row is", "Uma linha é")}</Term>{pt && ":"}</b> <span {...en()}>{d.what_one_row_is}</span></p>
         : d.what_it_is && <p class="lede" {...en()}>{d.what_it_is}</p>}
       <dl class="facts" data-pagefind-ignore>
         <div><dt>{tr("System", "Sistema")}</dt><dd><a href={h(`/systems/${d.system}/`)}>{d.system}</a> <span class="faint" style="font-weight:400">{sys?.authority}</span></dd></div>
@@ -151,7 +151,7 @@ const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${t
               <tr>
                 <td><span class="conn conn-record"><i style="background:repeating-linear-gradient(90deg,var(--conn-record) 0 3px,transparent 3px 5px)"></i><Term k="linkage">{tr("record linkage", "vinculação")}</Term></span></td>
                 <td><a href={h(`/links/${l.slug}/`)} {...en()}>{linkTitle(l.name)}</a></td>
-                <td class="small"><Verdict v={l.best} /> {l.same_event ? tr("the same event on both sides", "o mesmo evento nos dois lados") : tr("two events of one person", "dois eventos de uma pessoa")}; {fmt(l.runs)} {tr("runs", "execuções")}</td>
+                <td class="small"><Verdict v={l.best} stale={l.runs > 0 && !l.current_runs} /> {l.same_event ? tr("the same event on both sides", "o mesmo evento nos dois lados") : tr("two events of one person", "dois eventos de uma pessoa")}; {fmt(l.runs)} {tr("runs", "execuções")}</td>
                 <td class="small"><a class="mono" href={h(`/datasets/${l.left === d.code ? l.right : l.left}/`)}>{l.left === d.code ? l.right : l.left}</a></td>
               </tr>
             ))}
