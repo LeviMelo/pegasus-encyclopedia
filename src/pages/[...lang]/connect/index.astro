@@ -7,7 +7,7 @@ import Base from "../../../layouts/Base.astro";
 import HowToRead from "../../../components/HowToRead.astro";
 import Shows from "../../../components/Shows.astro";
 import { connections } from "../../../lib/connect";
-import { datasets, systems } from "../../../lib/data";
+import { datasets, systems, optional } from "../../../lib/data";
 import { i18n } from "../../../lib/i18n";
 const { pt, tr, h, name, en } = i18n(Astro.url);
 const { rows } = connections();
@@ -30,7 +30,7 @@ const tipOf = (r: any, code: string, cells: any[]) => `${r.label} · ${code}: ${
 // a worked reading: the CNES row, SIH.RD column when both exist, else the first key row's first cell
 const jmRow = rows.find((r: any) => r.kind === "key" && r.label === "CNES") ?? rows.find((r: any) => r.kind === "key");
 const jmDs = jmRow ? (jmRow.cells["SIH.RD"] ? "SIH.RD" : Object.keys(jmRow.cells)[0]) : null;
-const jmEx = jmRow && jmDs ? { key: jmRow.label, ds: jmDs, col: jmRow.cells[jmDs][0].column, n: Object.keys(jmRow.cells).length } : null;
+const jmEx = jmRow && jmDs ? { key: jmRow.label, ds: jmDs, col: jmRow.cells[jmDs][0].column, n: Object.keys(jmRow.cells).length, what: (optional<any[]>("join_keys.json", []).find((k: any) => k.name === jmRow.label)?.what ?? "").split(/(?<=\.)\s/)[0] } : null;
 ---
 <Base title={tr("Join matrix", "Matriz de ligação")} nav="connect" description={tr("Which identifiers and places each dataset carries, so you can see what joins to what.", "Quais identificadores e lugares cada base carrega, para ver o que se liga a quê.")}>
   <div class="page-head"><h1>{tr("Join matrix", "Matriz de ligação")}</h1></div>
@@ -46,7 +46,7 @@ const jmEx = jmRow && jmDs ? { key: jmRow.label, ds: jmDs, col: jmRow.cells[jmDs
       <span class="faint">·t = {tr("join as of the record's date", "unir pela data do registro")}</span>
     </span>
   </div>
-  {jmEx && <HowToRead>{tr(`the ${jmEx.key} row, ${jmEx.ds} column: ${jmEx.ds}'s column ${jmEx.col} holds the ${jmEx.key} code, so ${jmEx.ds} records can be joined to every other dataset marked in the ${jmEx.key} row (${jmEx.n} in all). Reading down a column instead lists everything one dataset can be joined by. "1" means one row per value; "n", many rows per value, so a join repeats rows.`, `a linha ${jmEx.key}, coluna ${jmEx.ds}: a coluna ${jmEx.col} da ${jmEx.ds} traz o código ${jmEx.key}, então registros da ${jmEx.ds} podem ser ligados a todas as outras bases marcadas na linha ${jmEx.key} (${jmEx.n} ao todo). Lendo uma coluna de cima a baixo, vê-se tudo pelo que uma base pode ser ligada. "1" quer dizer uma linha por valor; "n", várias linhas por valor, então a ligação repete linhas.`)}</HowToRead>}
+  {jmEx && <HowToRead>{tr(`the ${jmEx.key} row, ${jmEx.ds} column: ${jmEx.ds}'s column ${jmEx.col} holds the ${jmEx.key} code${jmEx.what ? ` (${jmEx.what.replace(/\.$/, "")})` : ""}. Each ${jmEx.ds} record can be joined to the rows of the other datasets marked in that row (${jmEx.n} in all) that carry the same code. Joined records share what the code identifies: through a facility code, the same facility, not the same patient. Reading down a column lists everything one dataset can be joined by. "1" means one row per value; "n", many rows per value, so a join repeats rows.`, `a linha ${jmEx.key}, coluna ${jmEx.ds}: a coluna ${jmEx.col} da ${jmEx.ds} traz o código ${jmEx.key}. Cada registro da ${jmEx.ds} pode ser ligado às linhas das outras bases marcadas nessa linha (${jmEx.n} ao todo) que trazem o mesmo código. Registros ligados compartilham o que o código identifica: por um código de estabelecimento, o mesmo estabelecimento, não o mesmo paciente. Lendo uma coluna de cima a baixo, vê-se tudo pelo que uma base pode ser ligada. "1" quer dizer uma linha por valor; "n", várias linhas por valor, então a ligação repete linhas.`)}</HowToRead>}
   <p class="tiny muted" style="margin:0 0 0.3rem">{tr(`${used.size} datasets in ${sysOrder.length} systems: the grid scrolls sideways; the button above groups it by system to fit one screen.`, `${used.size} bases em ${sysOrder.length} sistemas: a grade rola para o lado; o botão acima a agrupa por sistema para caber numa tela.`)}</p>
   <div class="matrix-wrap">
     <table class="matrix" id="jm">

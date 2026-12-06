@@ -77,7 +77,7 @@ const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${t
         <span class="code-id">{d.code}</span>
         {altName(d) && <span class="alt-name" data-pagefind-weight="6" {...(pt ? en() : {})}>{altName(d)}</span>}
       </div>
-      <Shows>{tr("What one record is, its known pitfalls, which years and states have files, every column with the source of its meaning, and how it connects to other datasets.", "O que é um registro, suas armadilhas conhecidas, quais anos e estados têm arquivos, cada coluna com a origem do seu significado, e como ela se conecta a outras bases.")}</Shows>
+      {!d.what_one_row_is && !d.what_it_is && <Shows>{tr("What one record is, its known pitfalls, which years and states have files, every column with the source of its meaning, and how it connects to other datasets.", "O que é um registro, suas armadilhas conhecidas, quais anos e estados têm arquivos, cada coluna com a origem do seu significado, e como ela se conecta a outras bases.")}</Shows>}
       {d.what_one_row_is ? <p class="lede"><b style="color:var(--ink);font-weight:600"><Term k="one-row">{tr("One row is", "Uma linha é")}</Term>{pt && ":"}</b> <span {...en()}>{d.what_one_row_is}</span></p>
         : d.what_it_is && <p class="lede" {...en()}>{d.what_it_is}</p>}
       <dl class="facts" data-pagefind-ignore>
@@ -173,7 +173,7 @@ const cite = `${d.translated_name ?? d.official_name ?? d.code} (${d.code}). ${t
                 <td class="small">{tr("aggregates by place; not a record join", "agregados por lugar; não une registros")}</td>
               </tr>
             ))}
-            {d.join_keys.length + links.length + canon.size === 0 && <tr><td colspan="4" class="faint">{tr("This edition's map records no connection for this dataset.", "O mapa desta edição não registra conexão para esta base.")}</td></tr>}
+            {d.join_keys.length + links.length + canon.size === 0 && <tr><td colspan="4" class="faint">{tr("No shared identifier, record linkage or shared code list is recorded for this dataset yet.", "Nenhum identificador compartilhado, vinculação ou tabela de códigos comum está registrado para esta base ainda.")}</td></tr>}
           </tbody>
         </table>
       </div>

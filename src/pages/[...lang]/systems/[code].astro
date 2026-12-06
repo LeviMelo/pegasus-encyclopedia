@@ -23,7 +23,7 @@ const title = name(s);
     <span class="code-id">{s.code}</span>
     {altName(s) && <span class="alt-name" data-pagefind-weight="6" {...(pt ? en() : {})}>{altName(s)}</span>}
   </div>
-  <Shows>{tr(`The ${s.code} information system: what it is, its datasets, the years each covers, and where the meanings of their columns come from.`, `O sistema de informação ${s.code}: o que é, suas bases, os anos que cada uma cobre e de onde vêm os significados de suas colunas.`)}</Shows>
+  {!s.what_it_is && <Shows>{tr(`The ${s.code} information system: what it is, its datasets, the years each covers, and where the meanings of their columns come from.`, `O sistema de informação ${s.code}: o que é, suas bases, os anos que cada uma cobre e de onde vêm os significados de suas colunas.`)}</Shows>}
   {s.what_it_is && <p class="lede" {...en()}>{s.what_it_is}</p>}
   <dl class="facts" data-pagefind-ignore>
     {s.authority && <div><dt>{tr("Published by", "Publicado por")}</dt><dd>{s.authority}</dd></div>}

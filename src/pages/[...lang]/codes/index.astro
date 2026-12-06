@@ -22,6 +22,7 @@ const CHUNK = c.chunk ?? 256;
         <input id="code-q" name="q" type="search" autocomplete="off" spellcheck="false" placeholder={tr("I21.0, 0303010037, infarto", "I21.0, 0303010037, infarto")} />
         <label class="small" for="code-v">{tr("Vocabulary", "Vocabulário")}</label>
         <select id="code-v" name="v"><option value="">{tr("all vocabularies", "todos os vocabulários")}</option></select>
+        <input id="code-vf" type="search" autocomplete="off" aria-label={tr("Narrow the vocabulary list", "Filtrar a lista de vocabulários")} placeholder={tr("narrow the list: ICD, SIM…", "filtrar a lista: CID, SIM…")} style="max-width:11rem" />
         <label class="small" for="code-y">{tr("Valid in", "Válido em")}</label>
         <input id="code-y" name="y" type="number" min="1970" max="2100" placeholder={tr("any year", "qualquer ano")} />
         <button type="submit" class="btn primary">{tr("Search", "Buscar")}</button>
@@ -72,6 +73,15 @@ const CHUNK = c.chunk ?? 256;
             opts.forEach(function (x) { var v = x[1], g = v[2] === "canonical" ? T("Standard classifications", "Classificações padrão") : (v[3] ? T(v[3] + "'s own tables", "Tabelas próprias do " + v[3]) : T("Other tables", "Outras tabelas"));
               if (!(g in gi)) { gi[g] = groups.length; groups.push([g, []]); } groups[gi[g]][1].push(v); });
             vs.insertAdjacentHTML("beforeend", groups.map(function (g) { return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (v) { return '<option value="' + esc(v[0]) + '">' + esc(v[1]) + "</option>"; }).join("") + "</optgroup>"; }).join(""));
+            // narrowing the 800-odd tables by name or system; the standard classifications stay first
+            var vf = document.getElementById("code-vf");
+            vf.addEventListener("input", function () {
+              var w = fold(vf.value.trim());
+              vs.querySelectorAll("optgroup").forEach(function (og) { var any = false, gl = fold(og.label);
+                og.querySelectorAll("option").forEach(function (o) { var on = !w || fold(o.textContent).indexOf(w) >= 0 || gl.indexOf(w) >= 0; o.hidden = !on; if (on) any = true; });
+                og.hidden = !any; });
+              if (vs.selectedIndex > 0 && vs.options[vs.selectedIndex].hidden) { vs.value = ""; run(); }
+            });
             var p = new URLSearchParams(location.search);
             if (p.get("q")) q.value = p.get("q");
             if (p.get("y")) y.value = p.get("y");

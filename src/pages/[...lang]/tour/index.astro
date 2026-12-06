@@ -72,7 +72,7 @@ const gotchaPatient = (rd?.gotchas ?? []).find((g: string) => /patient key|readm
       {rd ? <>
         <p><Term k="one-row">{tr("One row is", "Uma linha é")}</Term>{pt && ":"} <span {...en()}>{rd.what_one_row_is}</span>{!pt && "."}</p>
         {rd.known_biases && <blockquote class="map-quote" {...en()}>{rd.known_biases}</blockquote>}
-        {rd.gotchas?.length > 0 && <><p>{tr("The first pitfalls the map records:", "As primeiras armadilhas que o mapa registra:")}</p><ul {...en()}>{rd.gotchas.slice(0, 3).map((g: string) => <li>{g}</li>)}</ul></>}
+        {rd.gotchas?.length > 0 && <><p>{tr("Its first pitfalls:", "Suas primeiras armadilhas:")}</p><ul {...en()}>{rd.gotchas.slice(0, 3).map((g: string) => <li>{g}</li>)}</ul></>}
         <p>{tr("So the question counts admissions (AIHs), not patients, unless a patient can be followed across them. ", "Então a pergunta conta internações (AIHs), não pacientes, a menos que um paciente possa ser seguido entre elas. ")}<a href={h("/datasets/SIH.RD/#pitfalls")}>{tr(`All ${rd.gotchas?.length ?? 0} pitfalls of SIH.RD`, `Todas as ${rd.gotchas?.length ?? 0} armadilhas da SIH.RD`)}</a></p>
       </> : <p class="note">{tr("This edition's map has no entry for SIH.RD.", "O mapa desta edição não tem entrada para a SIH.RD.")}</p>}
     </li>

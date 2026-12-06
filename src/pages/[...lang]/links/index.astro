@@ -60,7 +60,7 @@ const verdicts = [...new Set(ls.map((l: any) => l.best).filter(Boolean))].sort((
           ))}</tbody>
         </table>
       </div>
-      <p class="small muted" style="margin-top:0.8rem">{tr("The best verdict is the best among a linkage's stored runs. A linkage is usually viable in some years and states and not in others, so open it and check the runs for your own states and years. A run that is not current was made under earlier inputs.", "O melhor veredito é o melhor entre as execuções guardadas da vinculação. Uma vinculação costuma ser viável em alguns anos e estados e inviável em outros; abra-a e confira as execuções dos seus estados e anos. Uma execução que não é atual foi feita com entradas anteriores.")}</p>
+      <p class="small muted" style="margin-top:0.8rem">{tr("The best verdict is the best among a linkage's stored runs. A linkage is usually viable in some years and states and not in others, so open it and check the runs for your own states and years. ", "O melhor veredito é o melhor entre as execuções guardadas da vinculação. Uma vinculação costuma ser viável em alguns anos e estados e inviável em outros; abra-a e confira as execuções dos seus estados e anos.")} <Term k="earlier-data">{tr("Earlier data", "Dados anteriores")}</Term>{tr(": a verdict judged on an earlier version of the data or of the linkage.", ": um veredito avaliado sobre uma versão anterior dos dados ou da vinculação.")}</p>
       <script is:inline>
         (function () {
           var q = document.getElementById("lk-q"), ds = document.getElementById("lk-ds"), v = document.getElementById("lk-v"), n = document.getElementById("lk-n");

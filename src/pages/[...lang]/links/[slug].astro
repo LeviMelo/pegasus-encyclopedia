@@ -3,7 +3,6 @@ import { withLangs, i18n } from "../../../lib/i18n";
 import Base from "../../../layouts/Base.astro";
 import Term from "../../../components/Term.astro";
 import HowToRead from "../../../components/HowToRead.astro";
-import Shows from "../../../components/Shows.astro";
 import Verdict from "../../../components/Verdict.astro";
 import VerdictChart from "../../../components/VerdictChart.astro";
 import { links, loadFresh, optional, linkTitle, verdictOf } from "../../../lib/data";
@@ -48,7 +47,6 @@ const largest = runs.filter((r: any) => !r.selected_nothing && r.pairs).sort((a:
 ---
 <Base title={title} description={undefined} index kind={tr("Linkage", "Vinculação")} nav="links" crumb={title}>
   <h1 data-pagefind-meta="title" data-pagefind-weight="8"><span {...en()}>{title}</span> <span class="mono muted" style="font-size:0.9rem;font-weight:400">{l.name}</span></h1>
-  <Shows>{tr("Which records of the two datasets it pairs, on what facts, and how reliable each of its runs was.", "Quais registros das duas bases ela pareia, por quais fatos, e quão confiável foi cada uma de suas execuções.")}</Shows>
   <div class="in-short">
     <p><b>{tr("Summary", "Resumo")}:</b> {pt ? <>{l.left ?? l.left_dataset} e {l.right ?? l.right_dataset} não compartilham identificador; esta <Term k="linkage">vinculação</Term> pareia {l.same_event ? "registros do mesmo evento" : "dois eventos da mesma pessoa"} pelos fatos que os dois declaram.</> : <>{l.left ?? l.left_dataset} and {l.right ?? l.right_dataset} share no identifier; this <Term k="linkage" /> pairs {l.same_event ? "records of the same event" : "two events of the same person"} on facts both state.</>}{" "}
       {runs.length > 0 ? <>{tr(`It has been tried in ${runs.length} `, `Foi testada em ${runs.length} `)}<Term k="run">{tr(runs.length === 1 ? "run" : "runs", runs.length === 1 ? "execução" : "execuções")}</Term>{tally.length > 0 && <> ({tally.map(([k, c], i) => <>{i > 0 && ", "}{c} <Verdict v={k} /></>)})</>}. {tally.length > 1 && <>{tr(`Most runs were judged `, `A maioria das execuções foi avaliada como `)}<Verdict v={tally.slice().sort((a: any, b: any) => b[1] - a[1])[0][0]} /> ({tally.slice().sort((a: any, b: any) => b[1] - a[1])[0][1]} {tr("of", "de")} {runs.length}). </>}{tr("Whether you can rely on it depends on your state, years and codes: find them in the runs below.", "Se você pode confiar nela depende do seu estado, dos seus anos e dos seus códigos: procure-os nas execuções abaixo.")}</> : tr("No run of it is stored, so its reliability is unknown.", "Nenhuma execução está guardada, então sua confiabilidade é desconhecida.")}</p>
