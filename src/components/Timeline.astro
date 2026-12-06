@@ -7,7 +7,7 @@ const items = Astro.props.items.filter((d) => d.year_min != null);
 const undated = Astro.props.items.filter((d) => d.year_min == null);
 const y0 = Math.min(...items.map((d) => d.year_min)), y1 = Math.max(...items.map((d) => d.year_max));
 const n = y1 - y0 + 1, LW = 150, RH = 20, TOP = 20;
-const W = 760, CW = Math.max(6, Math.min(22, (W - LW) / n));
+const W = 1120, CW = Math.max(6, Math.min(30, (W - LW) / n));
 const width = LW + n * CW + 8, height = TOP + items.length * RH + 4;
 const x = (y: number) => LW + (y - y0) * CW;
 const step = n > 30 ? 10 : n > 12 ? 5 : 1;
