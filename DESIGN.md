@@ -10,6 +10,22 @@ independent review agreed. §1's last paragraph, §3, §4, §5 and §8 are rewri
 rule now is: **an instrument, not a magazine.** Every visual answers a question a reader can act on; density,
 filtering and comparison beat atmosphere.
 
+**Revision 3 (2026-12-07, after the author's verdict on revision 2).** The author: "incredibly confusing, there's
+no introduction whatsoever, poor UI organization. I myself can't comprehend how to navigate it."
+
+**What went wrong.** Revision 2 was built around the *data model* (entities, identifiers, joins, vocabularies), not
+around a visitor's mental model. Its reviews compared screenshots with expert tools (IPUMS, Athena), so they rewarded
+density and never asked whether a person arriving for the first time can tell what the site is and where to go.
+Specifically:
+- the home page has no introduction;
+- the four doors ("Find data", "Look up", "Connect", "Reference") open pages whose own titles do not match them;
+- the home page's subject menu lists 59 internal entity names ("habilitation", "tanker", "beneficiaries");
+- the route form offers 198 raw dataset codes;
+- terms such as record-level, grain, as-of, verdict and held-out are used before they are explained.
+
+**§11 governs over every earlier section where they conflict.** Density stays inside the working pages; orientation
+comes first everywhere.
+
 ## 1. The idea
 
 Brazilian public health data is published as silos: an information system, a folder, a file per state and year. A
@@ -248,3 +264,101 @@ layer adds these to the map as tables (names settled in pegasus_data and documen
 - Internal file paths and ADR numbers in reader text.
 - Unrelated "joins that do not exist" on a route.
 - "Confidence in this entry" unexplained; SIH.CM showing "0 columns" unexplained.
+
+## 11. Orientation first (revision 3)
+
+### 11.1 The test every page must pass
+
+A health researcher who has never seen the site lands on any page from a search engine. Within 30 seconds they must
+be able to say:
+- what the site is;
+- what this page shows;
+- what they can do here;
+- where to go next.
+
+Any term they cannot understand without the guide is a defect.
+
+### 11.2 Home page, top to bottom
+
+1. **Introduction.**
+   - Site name, then three or four plain sentences: a guide to Brazil's public health datasets (deaths, births,
+     hospital admissions, notifiable diseases, outpatient care, health facilities, population and context data)
+     published by the Ministry of Health (DATASUS), IBGE and others.
+   - For each dataset it explains what one record is, which years and states exist, what every column and code
+     means and where that meaning comes from, and how datasets can be combined.
+   - Who it is for: researchers planning studies with this data.
+   - One line on the relation to the pegasus_data library.
+2. **Search**, labelled with what it finds.
+3. **"What do you want to do?"** Five plain entry points, each with one real example:
+   - *Find datasets on a topic* — "maternal deaths", "dengue cases";
+   - *Understand one dataset* — "SIM death certificates";
+   - *Look up a code or a column* — "I21.0, acute myocardial infarction", "DIAG_PRINC";
+   - *Combine two datasets* — "hospital admissions with death certificates";
+   - *Learn how this data works* — the guide.
+4. **What is covered.** The main information systems as a short list, each with a one-line plain description and a
+   link: SIM deaths, SINASC live births, SIH hospital admissions, SIA outpatient care, SINAN notifiable diseases,
+   CNES health facilities, IBGE population, and the rest under "all systems".
+5. **"New here? Follow one question from start to finish"**, linking to the tour (§11.5).
+6. Edition and provenance as one quiet line. The connection matrix leaves the home page for the combining section.
+
+### 11.3 Navigation
+
+- **Top navigation uses plain nouns that name the destination:** Datasets · Topics · Codes and columns · Combining
+  datasets · Guide · About. Each label opens a page whose title is that same label.
+- **Every section landing page** opens with a heading, a two- or three-sentence introduction (what is here, how to
+  use it), and the ways in (lists, filters).
+- **Breadcrumbs** on every page below a landing page.
+- **The home page's "topics"** are what researchers study: deaths, births, hospital admissions, outpatient care,
+  notifiable diseases (by disease), facilities, professionals, medicines, vaccination, population, places, money.
+  - Group the map's subjects under them in a declared mapping kept in the site's own presentation layer: this is
+    presentation, not meaning.
+  - Internal entity names appear only inside a topic, with their description.
+- **Dataset choosers** show readable names grouped by system ("SIM — death certificates (SIM.DO)"), with
+  type-to-filter. No list of raw codes.
+
+### 11.4 Every page explains itself
+
+- **A one-sentence "This page shows…"** under each title.
+- **Every chart, matrix and grid has a "How to read this" line** with one worked reading. For example: "The CNES row,
+  SIH.RD column: SIH.RD's CNES column names the hospital, so admissions can be joined to facility records."
+- **Jargon** (record-level join, aggregate comparison, rows per value, as-of, verdict, chance rate, held-out check,
+  source of meaning, edition):
+  - each term is plain words first, with the technical term after it;
+  - its first use on a page has a hover or tap definition from one glossary;
+  - the glossary is a guide page.
+- **Empty and error states** say what happened and what to try.
+
+### 11.5 The tour
+
+`/tour/` follows one real question end to end, with links into the real pages at each step: in-hospital deaths
+after acute myocardial infarction, SUS admissions, 2015–2020.
+1. Which datasets observe admissions and deaths.
+2. What one row of SIH.RD is, and its pitfalls.
+3. The diagnosis column and the I21 codes.
+4. Coverage for those years.
+5. Whether admissions can be linked to death certificates, and how good that linkage is.
+6. What cannot be done.
+
+The tour uses only what the map says.
+
+### 11.6 How revision 3 is judged
+
+Usability testing, not screenshot critique.
+
+- **Naive testers.** Fresh agents, each told only "you are a Brazilian epidemiologist who has never seen this site",
+  use the deployed site in a real browser, starting from the home page. They think aloud on every page: what they
+  expect, what they see, where they are confused. They may not type URLs.
+- **Tasks:**
+  1. Say what the site is, after the home page only.
+  2. Find which datasets record maternal deaths, and for which years.
+  3. Find out what one record of SIH.RD is and its main pitfalls.
+  4. Find what code I21.0 means and which columns carry it.
+  5. Find whether hospital admissions can be linked to death certificates, and how reliable that is.
+  6. Find which datasets cover dengue in 2020.
+  7. Find where a column's meaning comes from and how much to trust it.
+  8. Get back to the start from a deep page.
+- **Each tester reports** per task: success or failure, the clicks taken, every point of confusion, and every term not
+  understood.
+- **A separate heuristic evaluation** checks Nielsen's ten heuristics page by page.
+- **Done** when two independent testers complete every task from the home page without getting lost, and the
+  heuristic evaluation finds no severe problem. Each round's report goes in `review/<date>-usability-r<n>.md`.
