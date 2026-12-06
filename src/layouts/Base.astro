@@ -58,7 +58,7 @@ const brand = tr("Pegasus Encyclopedia", "Enciclopédia Pegasus");
     </div>
   </header>
   <main class="wrap" {...(index ? { "data-pagefind-body": "" } : {})}>
-    {kind && <span data-pagefind-filter="kind" hidden>{kind}</span>}
+    {kind && <span data-pagefind-filter={pt ? "tipo" : "kind"} hidden>{kind}</span>}
     {pt && <p class="en-note sans small" data-pagefind-ignore>As descrições vindas do mapa do pegasus_data estão em inglês, a língua em que o mapa as mantém; aparecem marcadas <span class="en-mark">EN</span> e não são traduzidas, porque um significado mal traduzido é pior que nenhum.</p>}
     <slot />
   </main>
