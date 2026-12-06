@@ -3,6 +3,9 @@
 // that say it (columns, grouped by system). A cell is the dataset's column(s), coloured by the source of its meaning.
 import { withLangs, i18n } from "../../../lib/i18n";
 import Base from "../../../layouts/Base.astro";
+import { TOPICS } from "../../../lib/topics";
+import HowToRead from "../../../components/HowToRead.astro";
+import Shows from "../../../components/Shows.astro";
 import Verdict from "../../../components/Verdict.astro";
 import { subjects, links, loadFresh, optional, datasets, KIND_LABEL, kindLabel, linkTitle } from "../../../lib/data";
 import { LADDER, rungText } from "../../../lib/ladder";
@@ -43,12 +46,16 @@ const sysFill = (sy: string) => bySys.get(sy)!.reduce((t, d) => t + filled(d), 0
 const sysOrder = [...bySys.keys()].sort((a, b) => sysFill(b) - sysFill(a) || a.localeCompare(b));
 const cols = sysOrder.flatMap((sy) => bySys.get(sy)!.sort((a, b) => filled(b) - filled(a) || a.dataset.localeCompare(b.dataset)));
 const best = (d: string, cs: any[]) => cs.map((c) => srcOf.get(`${d}|${c.column_name}`) ?? "undocumented").sort((a, b) => rank(a) - rank(b))[0];
+const inTopics = TOPICS.filter((t) => t.subjects.includes(s.subject));
 const yrs = (cs: any[]) => { const y = cs.flatMap((c) => [c.first_year, c.last_year]).filter(Boolean); return y.length ? `${Math.min(...y)}–${Math.max(...y)}` : tr("years not stated", "anos não declarados"); };
+const exD = rows.length ? cols.find((d) => rows[0][1].cells.has(d.dataset)) : null;
+const exCs = exD ? rows[0][1].cells.get(exD.dataset)! : [];
 ---
-<Base title={s.subject} description={s.what ?? undefined} index kind={tr("Subject", "Entidade")} nav="subjects">
-  <div class="crumbs" data-pagefind-ignore><a href={h("/subjects/")}>{tr("Subjects", "Entidades")}</a> / {kindName}</div>
+<Base title={s.subject} description={s.what ?? undefined} index kind={tr("Subject", "Entidade")} nav="subjects" crumb={s.subject}>
   <div class="page-head"><h1 data-pagefind-meta="title" data-pagefind-weight="8">{s.subject}</h1><span class="faint">{kindName}</span></div>
+  <Shows>{tr(`This page shows everything the datasets record about the subject "${s.subject}": which datasets, which columns, for which years, and where each column's meaning comes from.`, `Esta página mostra tudo o que as bases registram sobre a entidade "${s.subject}": quais bases, quais colunas, em quais anos, e de onde vem o significado de cada coluna.`)}</Shows>
   {s.what ? <p class="lede" {...en()}>{s.what}</p> : <p class="note">{tr("The map does not define this subject yet.", "O mapa ainda não define esta entidade.")}</p>}
+  {inTopics.length > 0 && <p class="small">{tr("Listed under the topics", "Listada nos temas")}: {inTopics.map((t, i) => <>{i > 0 && ", "}<a href={h(`/topics/${t.slug}/`)}>{pt ? t.pt : t.en}</a></>)}</p>}
   {s.same_as && <p class="note">{tr("The same thing appears under another name: ", "A mesma coisa aparece sob outro nome: ")}{twin ? <a href={h(`/subjects/${twin.slug}/`)}>{twin.subject}</a> : <span class="mono">{s.same_as}</span>}{twin && ` (${n(twin.datasets ?? 0, "dataset", "base")})`}{tr(". Read both pages for every dataset that records it.", ". Leia as duas páginas para ver todas as bases que a registram.")}</p>}
   <dl class="facts" data-pagefind-ignore>
     <div><dt>{tr("Datasets", "Bases")}</dt><dd>{fmt(s.datasets)}</dd></div>
@@ -69,6 +76,7 @@ const yrs = (cs: any[]) => { const y = cs.flatMap((c) => [c.first_year, c.last_y
     <select id="sg-s" aria-label={tr("System", "Sistema")}><option value="">{tr("Every system", "Todos os sistemas")}</option>{sysOrder.map((sy) => <option value={sy}>{sy} ({bySys.get(sy)!.length})</option>)}</select>
     <span class="legend" style="margin:0">{LADDER.map((r) => <span><span class={`sw ${r.key === "undocumented" ? "sw-undoc" : ""}`} style={r.key === "undocumented" ? "" : `background:var(--ev-${r.key})`}></span>{rungText(r.key, pt).label}</span>)}</span>
   </div>
+  {exD && <HowToRead>{tr(`the row "${rows[0][1].label}", column ${exD.dataset}: ${exD.dataset} records this in its column ${exCs[0].column_name} (${yrs(exCs)}); the cell's colour says its meaning comes from ${rungText(best(exD.dataset, exCs), false).label.toLowerCase()}. The legend above orders the colours from the most to the least trustworthy source; grey hatching is undocumented. An empty cell means that dataset does not record it.`, `a linha "${rows[0][1].label}", coluna ${exD.dataset}: a ${exD.dataset} registra isso na coluna ${exCs[0].column_name} (${yrs(exCs)}); a cor da célula diz que o significado vem de ${rungText(best(exD.dataset, exCs), true).label.toLowerCase()}. A legenda acima ordena as cores da origem mais à menos confiável; cinza hachurado é não documentado. Uma célula vazia quer dizer que a base não registra isso.`)}</HowToRead>}
   {cols.length > 24 && <p class="tiny muted" style="margin:0 0 0.3rem">{tr(`${cols.length} datasets: the grid scrolls sideways; the system filter above narrows it.`, `${cols.length} bases: a grade rola para o lado; o filtro de sistema acima a estreita.`)}</p>}
   <div class="matrix-wrap">
     <table class="matrix" id="sg">

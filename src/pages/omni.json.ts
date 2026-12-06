@@ -3,9 +3,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { datasets, systems, variables, subjects, vocabularies, links } from "../lib/data";
+import { TOPICS } from "../lib/topics";
 
 export function GET() {
   const rows: (string | number)[][] = [];
+  // a topic: [t, English name, English intro, path, Portuguese name, Portuguese intro]
+  for (const t of TOPICS) rows.push(["t", t.en, t.enIntro, `/topics/${t.slug}/`, t.pt, t.ptIntro]);
   for (const d of datasets()) rows.push(["d", d.code, d.translated_name ?? "", `/datasets/${d.code}/`, d.official_name ?? ""]);
   for (const s of systems()) rows.push(["s", s.code, s.translated_name ?? "", `/systems/${s.code}/`, s.official_name ?? ""]);
   for (const v of variables()) rows.push(["c", v.name, v.title ?? "", `/variables/${v.slug}/`, v.datasets]);

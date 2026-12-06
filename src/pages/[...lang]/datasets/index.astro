@@ -4,6 +4,9 @@
 import { bothLangs } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
+import { TOPICS, topicsOf } from "../../../lib/topics";
+import Term from "../../../components/Term.astro";
+import Shows from "../../../components/Shows.astro";
 import { datasets, systems, subjects, optional } from "../../../lib/data";
 import { i18n } from "../../../lib/i18n";
 const { pt, tr, h, fmt, name, en } = i18n(Astro.url);
@@ -15,7 +18,7 @@ const rows = ds.map((d) => {
   const subs: string[] = e?.connections?.subjects ?? [];
   const ufs = d.ufs ?? 0;
   return {
-    d, subs, unit: (e?.unit_of_analysis as string) || "",
+    d, subs, topics: topicsOf(d).map((t) => t.slug), unit: (e?.unit_of_analysis as string) || "",
     states: ufs >= 27 ? "all" : ufs >= 2 ? "some" : ufs === 1 ? "one" : "none",
     grain: subs.length === 0 ? "unknown" : subs.some((s) => aggregateSubjects.has(s)) && !subs.some((s) => !aggregateSubjects.has(s)) ? "aggregate" : "record",
   };
@@ -32,15 +35,17 @@ const stCount = count((r) => [r.states]);
 const grCount = count((r) => [r.grain]);
 const yMin = Math.min(...ds.map((d) => d.year_min ?? 9999)), yMax = Math.max(...ds.map((d) => d.year_max ?? 0));
 const facet = (key: string, items: [string, string, number][], search = false) => ({ key, items, search });
+const topCount = count((r) => r.topics);
 const facets = [
+  { id: "topic", label: tr("Topic", "Tema"), search: false, items: TOPICS.filter((t) => topCount.get(t.slug)).map((t) => [t.slug, pt ? t.pt : t.en, topCount.get(t.slug)!, ""]) },
   { id: "system", label: tr("System", "Sistema"), search: false, items: [...sysCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, `${k}`, n, sysName.get(k) ?? ""]) },
-  { id: "subject", label: tr("Observes (subject)", "Observa (entidade)"), search: true, items: [...subCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, k, n, ""]) },
-  { id: "grain", label: tr("Record or aggregate", "Registro ou agregado"), search: false, items: GRAIN.filter(([k]) => grCount.get(k)).map(([k, en, p]) => [k, pt ? p : en, grCount.get(k)!, ""]) },
+  { id: "subject", label: tr("Records something about (subject)", "Registra algo sobre (entidade)"), search: true, items: [...subCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, k, n, ""]) },
+  { id: "grain", label: tr("Individual records or aggregate tables", "Registros individuais ou tabelas agregadas"), search: false, items: GRAIN.filter(([k]) => grCount.get(k)).map(([k, en, p]) => [k, pt ? p : en, grCount.get(k)!, ""]) },
   { id: "states", label: tr("States in the file names", "Estados nos nomes dos arquivos"), search: false, items: STATES.filter(([k]) => stCount.get(k)).map(([k, en, p]) => [k, pt ? p : en, stCount.get(k)!, ""]) },
   { id: "unit", label: tr("One row is about (unit)", "Uma linha é sobre (unidade)"), search: true, items: [...unitCount].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, k, n, ""]) },
 ] as { id: string; label: string; search: boolean; items: [string, string, number, string][] }[];
 ---
-<Base title={tr("Find datasets", "Encontrar bases")} nav="datasets">
+<Base title={tr("Datasets", "Bases de dados")} nav="datasets">
   <div class="with-rail">
     <button class="btn facets-toggle" type="button" aria-expanded="false" aria-controls="facets">{tr("Filters", "Filtros")}</button>
     <aside class="rail facets" id="facets" aria-label={tr("Filters", "Filtros")} data-pagefind-ignore>
@@ -53,7 +58,7 @@ const facets = [
         <p class="tiny faint" style="margin:0.25rem 0 0">{tr("Datasets with files in any year of the range", "Bases com arquivos em algum ano do intervalo")}</p>
       </div>
       {facets.map((f) => (
-        <details class="facet" open={f.id !== "unit"} data-facet={f.id}>
+        <details class="facet" open={["topic", "grain", "states"].includes(f.id)} data-facet={f.id}>
           <summary>{f.label}</summary>
           {f.search && <input type="search" placeholder={tr("Filter this list", "Filtrar esta lista")} data-facet-q aria-label={f.label} />}
           <div class="opts">
@@ -65,10 +70,11 @@ const facets = [
       ))}
     </aside>
     <div>
-      <div class="page-head"><h1>{tr("Find datasets", "Encontrar bases")}</h1>
-        <span class="faint small">{tr("Which datasets observe what, for which years, states and grain.", "Quais bases observam o quê, em quais anos, estados e granularidade.")}</span></div>
+      <div class="page-head"><h1>{tr("Datasets", "Bases de dados")}</h1></div>
+      <Shows>{tr(`This page lists all ${ds.length} datasets described here. Type in the box to filter by name or code, or narrow the list with the filters on the left (topic, years, system…). Click a dataset to open its full entry.`, `Esta página lista todas as ${ds.length} bases descritas aqui. Digite na caixa para filtrar por nome ou código, ou estreite a lista com os filtros à esquerda (tema, anos, sistema…). Clique numa base para abrir sua entrada completa.`)}</Shows>
+      <p class="small muted" style="max-width:var(--measure);margin:0 0 0.6rem">{pt ? <>Também por <a href={h("/topics/")}>tema</a> ou por <a href={h("/systems/")}>sistema de informação</a>. A coluna “Uma linha é” diz <Term k="one-row">o que cada registro representa</Term>; “Registros individuais ou tabelas agregadas” separa <Term k="record-aggregate">microdados de contagens já somadas</Term>.</> : <>Also by <a href={h("/topics/")}>topic</a> or by <a href={h("/systems/")}>information system</a>. The “One row is” column says <Term k="one-row">what each record stands for</Term>; “Individual records or aggregate tables” separates <Term k="record-aggregate">microdata from counts already summed</Term>.</>}</p>
       <div class="filter-row">
-        <input type="search" id="f-q" placeholder={tr("Filter by code, name or what one row is", "Filtrar por código, nome ou o que é uma linha")} aria-label={tr("Filter datasets", "Filtrar bases")} />
+        <input type="search" id="f-q" placeholder={tr("Filter: dengue, maternal, SIH, hospital…", "Filtrar: dengue, materno, SIH, hospital…")} aria-label={tr("Filter datasets", "Filtrar bases")} />
         <span class="count" aria-live="polite"><b data-n>{ds.length}</b> {tr("of", "de")} {ds.length} {tr("datasets", "bases")}</span>
         <button class="btn" type="button" id="f-clear">{tr("Clear filters", "Limpar filtros")}</button>
         <span class="spacer"></span>
@@ -79,11 +85,11 @@ const facets = [
           <thead><tr>
             <th data-sort>{tr("Dataset", "Base")}</th><th data-sort>{tr("Name", "Nome")}</th><th data-sort>{tr("One row is", "Uma linha é")}</th>
             <th data-sort="num" class="num">{tr("From", "De")}</th><th data-sort="num" class="num">{tr("To", "Até")}</th><th data-sort="num" class="num"><span data-tip={tr("State codes in the file names", "Códigos de estado nos nomes dos arquivos")}>{tr("States", "Estados")}</span></th>
-            <th data-sort="num" class="num" data-tip={tr("Columns described of all columns", "Colunas descritas do total")}>{tr("Columns", "Colunas")}</th><th>{tr("Observes", "Observa")}</th>
+            <th data-sort="num" class="num" data-tip={tr("Columns described of all columns", "Colunas descritas do total")}>{tr("Columns", "Colunas")}</th><th>{tr("Records something about", "Registra algo sobre")}</th>
           </tr></thead>
           <tbody>
             {rows.sort((a, b) => a.d.code.localeCompare(b.d.code)).map((r) => (
-              <tr data-system={r.d.system} data-subject={r.subs.join("|")} data-unit={r.unit} data-states={r.states} data-grain={r.grain}
+              <tr data-system={r.d.system} data-topic={r.topics.join("|")} data-subject={r.subs.join("|")} data-unit={r.unit} data-states={r.states} data-grain={r.grain}
                 data-y0={r.d.year_min ?? ""} data-y1={r.d.year_max ?? ""}
                 data-text={fold(`${r.d.code} ${r.d.translated_name ?? ""} ${r.d.official_name ?? ""} ${r.d.what_one_row_is ?? ""}`)}>
                 <td class="code"><a href={h(`/datasets/${r.d.code}/`)}>{r.d.code}</a></td>
@@ -92,12 +98,12 @@ const facets = [
                 <td data-label={tr("Years", "Anos")} class="num" data-v={r.d.year_min ?? 0} data-csv={r.d.year_min ?? ""}><span class="lg-only">{r.d.year_min ?? "—"}</span><span class="sm-only">{r.d.year_min ?? "—"}–{r.d.year_max ?? "—"}</span></td><td data-label={tr("To", "Até")} class="num opt-sm">{r.d.year_max ?? "—"}</td>
                 <td data-label={tr("States in file names", "Estados nos arquivos")} class="num" data-v={r.d.ufs ?? 0}>{r.d.ufs || "—"}</td>
                 <td data-label={tr("Columns", "Colunas")} class="num" data-v={r.d.columns_total ?? 0}>{r.d.columns_total != null ? <span>{fmt(r.d.columns_described)}<span class="faint">/{fmt(r.d.columns_total)}</span></span> : "—"}</td>
-                <td data-label={tr("Observes", "Observa")} class="small">{r.subs.length ? <span>{r.subs.slice(0, 4).join(", ")}{r.subs.length > 4 && <span class="faint"> +{r.subs.length - 4}</span>}</span> : <span class="faint">{tr("not stated", "não declarado")}</span>}</td>
+                <td data-label={tr("Records something about", "Registra algo sobre")} class="small">{r.subs.length ? <span>{r.subs.slice(0, 4).join(", ")}{r.subs.length > 4 && <span class="faint"> +{r.subs.length - 4}</span>}</span> : <span class="faint">{tr("not stated", "não declarado")}</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p class="note" id="f-empty" hidden style="margin:0.8rem">{tr("No dataset matches every filter. Remove one to widen the search.", "Nenhuma base atende a todos os filtros. Remova um para ampliar a busca.")}</p>
+        <p class="note" id="f-empty" hidden style="margin:0.8rem">{tr("No dataset matches every filter. Remove a filter or press “Clear filters”; to search columns and codes as well, use the search box at the top of the page.", "Nenhuma base atende a todos os filtros. Remova um filtro ou clique em “Limpar filtros”; para buscar também colunas e códigos, use a caixa de busca no topo da página.")}</p>
       </div>
     </div>
   </div>
@@ -111,7 +117,7 @@ const facets = [
   const q = document.getElementById("f-q") as HTMLInputElement, from = document.getElementById("f-from") as HTMLInputElement, to = document.getElementById("f-to") as HTMLInputElement;
   const facets = [...document.querySelectorAll<HTMLElement>("[data-facet]")];
   const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const multi = new Set(["subject"]);
+  const multi = new Set(["subject", "topic"]);
   const chosen = () => Object.fromEntries(facets.map((f) => [f.dataset.facet!, [...f.querySelectorAll<HTMLInputElement>("input[type=checkbox]:checked")].map((i) => i.value)]));
   const match = (r: HTMLTableRowElement, sel: Record<string, string[]>, skip?: string) => {
     const words = fold(q.value).split(/\s+/).filter(Boolean);

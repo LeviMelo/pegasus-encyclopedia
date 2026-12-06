@@ -2,6 +2,7 @@
 import { bothLangs } from "../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../layouts/Base.astro";
+import Shows from "../../components/Shows.astro";
 import { edition, editions, optional } from "../../lib/data";
 import { i18n } from "../../lib/i18n";
 const { tr, fmt, en } = i18n(Astro.url);
@@ -25,6 +26,7 @@ const show = (v: any) => Array.isArray(v) ? v.map((x: any) => !Array.isArray(x) 
 ---
 <Base title={tr("Editions", "Edições")} nav="editions">
   <div class="page-head"><h1>{tr("Editions", "Edições")}</h1></div>
+  <Shows>{tr("This page lists every edition of the encyclopedia, the version of the map each was built from, and what changed between editions.", "Esta página lista cada edição da enciclopédia, a versão do mapa de que cada uma foi gerada, e o que mudou entre edições.")}</Shows>
   <p class="lede">{tr("Each edition is a dated, citable snapshot of the map it was built from, pinned to the version of the pegasus_data library that produced the map. The map itself is attached to each edition as a SQLite file anyone can open.", "Cada edição é um retrato datado e citável do mapa de que foi gerada, fixado na versão da biblioteca pegasus_data que produziu o mapa. O próprio mapa vai anexado a cada edição como um arquivo SQLite que qualquer pessoa pode abrir.")}</p>
   {cur ? (
     <>

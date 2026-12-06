@@ -1,0 +1,67 @@
+---
+// Combining datasets (DESIGN.md §11.3): the landing of the connection section. Two different things are meant by
+// "combining": joining records, and comparing counts. The page says which is which, lets the reader check any two
+// datasets, and shows the systems × systems matrix (moved here from the home page, §11.2).
+import { bothLangs, i18n } from "../../../lib/i18n";
+export const getStaticPaths = bothLangs;
+import Base from "../../../layouts/Base.astro";
+import Shows from "../../../components/Shows.astro";
+import Term from "../../../components/Term.astro";
+import DatasetPicker from "../../../components/DatasetPicker.astro";
+import SystemMatrix from "../../../components/SystemMatrix.astro";
+import Conn from "../../../components/Conn.astro";
+import { connected, links, optional } from "../../../lib/data";
+const { pt, tr, h } = i18n(Astro.url);
+const ls = links();
+const viable = ls.filter((l: any) => l.best === "viable").length;
+const cw = optional<any[]>("crosswalks.json", []);
+---
+<Base title={tr("Combining datasets", "Combinar bases")} nav="combine">
+  <div class="page-head"><h1>{tr("Combining datasets", "Combinar bases")}</h1></div>
+  <Shows>{tr("This page shows how two datasets can be used together: whether their records can be joined, through what, and how reliably, or whether only their counts can be compared.", "Esta página mostra como duas bases podem ser usadas juntas: se seus registros podem ser ligados, por meio de quê e com que confiabilidade, ou se só suas contagens podem ser comparadas.")}</Shows>
+
+  <div class="two-ways">
+    <div>
+      <h2><Conn level="record" label={tr("Joining records", "Ligar registros")} /></h2>
+      {pt ? <p>Seguir <b>o mesmo</b> paciente, internação, óbito ou estabelecimento de uma base para outra (<Term k="record-level">ligação em nível de registro</Term>). Possível de três maneiras: um <Term k="key">identificador compartilhado</Term> (o CNES de um hospital), uma <Term k="crosswalk">tabela de equivalência</Term>, ou uma <Term k="linkage">vinculação de registros</Term> pelos fatos que as duas bases declaram, cuja confiabilidade é medida.</p>
+        : <p>Follow <b>the same</b> patient, admission, death or facility from one dataset to another (a <Term k="record-level">record-level join</Term>). Possible in three ways: a <Term k="key">shared identifier</Term> (a hospital's CNES code), a <Term k="crosswalk" />, or a <Term k="linkage" /> on facts both datasets state, whose reliability is measured.</p>}
+    </div>
+    <div>
+      <h2><Conn level="aggregate" label={tr("Comparing counts", "Comparar contagens")} /></h2>
+      {pt ? <p>Pôr lado a lado contagens das duas bases por uma categoria comum, como um código da CID-10 ou um município (<Term k="aggregate">comparação de agregados</Term>). Nenhum registro é ligado: óbitos por infarto e internações por infarto num município são, em geral, pessoas diferentes. Um resultado sobre grupos não é um resultado sobre indivíduos.</p>
+        : <p>Put counts from the two datasets side by side by a category they share, such as an ICD-10 code or a municipality (an <Term k="aggregate">aggregate comparison</Term>). No record is joined: infarction deaths and infarction admissions in a municipality are, in general, different people. A result about groups is not a result about individuals.</p>}
+    </div>
+  </div>
+
+  {connected() && (
+    <section class="card check-two" aria-labelledby="check-h">
+      <h2 id="check-h">{tr("Check two datasets", "Verificar duas bases")}</h2>
+      <p class="small">{tr("Choose two datasets. The answer lists every way to join their records, step by step, and the categories by which their counts can be compared.", "Escolha duas bases. A resposta lista cada maneira de ligar seus registros, passo a passo, e as categorias pelas quais suas contagens podem ser comparadas.")}</p>
+      <form action={h("/routes/")} method="get" class="pick-row">
+        <DatasetPicker id="c-from" name="from" label={tr("First dataset", "Primeira base")} selected="SIH.RD" />
+        <DatasetPicker id="c-to" name="to" label={tr("Second dataset", "Segunda base")} selected="SIM.DO" />
+        <button class="btn primary" type="submit">{tr("Show how they connect", "Ver como se conectam")}</button>
+      </form>
+    </section>
+  )}
+
+  <section aria-labelledby="more-h">
+    <h2 id="more-h">{tr("Linkages, identifiers and crosswalks", "Vinculações, identificadores e equivalências")}</h2>
+    <ul class="plain entry-list">
+      <li><a href={h("/links/")} style="font-weight:500">{tr("Record linkages", "Vinculações de registros")}</a> <span class="faint small">{tr(`${ls.length} linkages, ${viable} judged viable in at least one run`, `${ls.length} vinculações, ${viable} viáveis em pelo menos uma execução`)}</span>
+        <div class="sub">{tr("Pairs of datasets that share no identifier, matched on what both records state, each with its measured reliability by state and year.", "Pares de bases sem identificador comum, pareadas pelo que os dois registros declaram, cada uma com sua confiabilidade medida por estado e ano.")}</div></li>
+      <li><a href={h("/connect/")} style="font-weight:500">{tr("Join matrix", "Matriz de ligação")}</a>
+        <div class="sub">{tr("Every identifier (AIH, CNES, CNS…) and every place code against every dataset that carries it: what can be joined to a hospital, to a patient, to a municipality.", "Cada identificador (AIH, CNES, CNS…) e cada código de lugar contra cada base que o traz: o que se liga a um hospital, a um paciente, a um município.")}</div></li>
+      <li><a href={h("/crosswalks/")} style="font-weight:500">{tr("Crosswalks and code bridges", "Tabelas de equivalência e pontes de códigos")}</a>{cw.length > 0 && <span class="faint small"> {cw.length}</span>}
+        <div class="sub">{tr("Tables that turn one identifier into another, or an old code into its new one.", "Tabelas que convertem um identificador em outro, ou um código antigo no novo.")}</div></li>
+    </ul>
+  </section>
+
+  {connected() && (
+    <section id="systems" aria-labelledby="sys-h">
+      <h2 id="sys-h">{tr("Systems × systems", "Sistemas × sistemas")}</h2>
+      <Shows>{tr("This grid shows, for every pair of information systems, the strongest connection between any of their datasets.", "Esta grade mostra, para cada par de sistemas de informação, a conexão mais forte entre quaisquer de suas bases.")}</Shows>
+      <SystemMatrix />
+    </section>
+  )}
+</Base>

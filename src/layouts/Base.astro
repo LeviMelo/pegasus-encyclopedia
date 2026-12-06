@@ -5,28 +5,27 @@ import { i18n, alternate } from "../lib/i18n";
 import Tip from "../components/Tip.astro";
 import Omni from "../components/Omni.astro";
 import TableTools from "../components/TableTools.astro";
-interface Props { title: string; description?: string; index?: boolean; kind?: string; nav?: string; home?: boolean }
-const { title, description, index = false, kind, nav, home = false } = Astro.props;
+import { SECTIONS, locate } from "../lib/sections";
+interface Props { title: string; description?: string; index?: boolean; kind?: string; nav?: string; home?: boolean; crumb?: string; trail?: [string, string][] }
+const { title, description, index = false, kind, nav, home = false, crumb, trail = [] } = Astro.props;
 const { pt, tr, h, root } = i18n(Astro.url);
 const alt = alternate(Astro.url);
 const site = Astro.site ? Astro.site.origin : "";
 const ed = edition();
 const tag = ed.edition?.edition ?? null;
 
-// four doors, each with its own pages (DESIGN.md §3); `nav` names the page, the door follows from it
-const DOORS: { key: string; en: string; pt: string; href: string; pages: [string, string, string, string][] }[] = [
-  { key: "find", en: "Find data", pt: "Encontrar dados", href: "/datasets/", pages: [
-    ["datasets", "Datasets", "Bases", "/datasets/"], ["subjects", "Subjects", "Entidades", "/subjects/"], ["systems", "Systems", "Sistemas", "/systems/"]] },
-  { key: "lookup", en: "Look up", pt: "Consultar", href: "/codes/", pages: [
-    ["codes", "Codes", "Códigos", "/codes/"], ["variables", "Columns", "Colunas", "/variables/"], ["search", "Full-text search", "Busca no texto", "/search/"]] },
-  { key: "connect", en: "Connect", pt: "Conectar", href: "/connect/", pages: [
-    ["connect", "Join matrix", "Matriz de ligação", "/connect/"], ["systems-matrix", "Systems × systems", "Sistemas × sistemas", "/connect/systems/"],
-    ["routes", "Route between two datasets", "Rota entre duas bases", "/routes/"], ["links", "Record linkages", "Vinculações de registros", "/links/"]] },
-  { key: "reference", en: "Reference", pt: "Referência", href: "/vocabularies/", pages: [
-    ["vocabularies", "Vocabularies", "Vocabulários", "/vocabularies/"], ["crosswalks", "Crosswalks", "Equivalências", "/crosswalks/"],
-    ["context", "Context data", "Dados de contexto", "/context/"], ["guide", "Guide", "Guia", "/guide/"], ["questions", "Open questions", "Questões em aberto", "/questions/"]] },
-];
-const door = DOORS.find((d) => d.pages.some((p) => p[0] === nav));
+// six sections named by plain nouns (DESIGN.md §11.3); `nav` names the page, the section and the breadcrumbs follow
+const here = locate(nav);
+const sec = here?.section ?? null;
+const L = (x: { en: string; pt: string }) => (pt ? x.pt : x.en);
+// Home › section › page › trail… › this entry (only below a landing page)
+const crumbs: [string, string | null][] = [];
+if (sec && (here!.page || crumb)) {
+  crumbs.push([tr("Home", "Início"), h("/")], [L(sec), h(sec.href)]);
+  if (here!.page) crumbs.push([L(here!.page), crumb ? h(here!.page.href) : null]);
+  for (const [label, href] of trail) crumbs.push([label, h(href)]);
+  if (crumb) crumbs.push([crumb, null]);
+}
 const brand = tr("Pegasus Encyclopedia", "Enciclopédia Pegasus");
 ---
 <!doctype html>
@@ -55,10 +54,10 @@ const brand = tr("Pegasus Encyclopedia", "Enciclopédia Pegasus");
         <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 L11.6 8.4 L20 10 L11.6 11.6 L10 20 L8.4 11.6 L0 10 L8.4 8.4 Z" fill="currentColor"/></svg>
         {brand}
       </a>
-      {home ? <span class="omni-head" aria-hidden="true"></span> : <Omni size="head" />}
       <nav class="doors" aria-label={tr("Sections", "Seções")}>
-        {DOORS.map((d) => <a href={h(d.href)} aria-current={door?.key === d.key ? "page" : undefined}>{pt ? d.pt : d.en}</a>)}
+        {SECTIONS.map((d) => <a href={h(d.href)} aria-current={sec?.key === d.key ? "page" : undefined}>{L(d)}</a>)}
       </nav>
+      {home ? <span class="omni-head" aria-hidden="true"></span> : <Omni size="head" />}
       <div class="head-tools">
         <a class="lang-switch" id="lang-switch" href={pt ? alt.en : alt.pt} hreflang={pt ? "en" : "pt-BR"} lang={pt ? "en" : "pt-BR"}
           title={pt ? "Read this page in English" : "Ler esta página em português"}>{pt ? "EN" : "PT"}</a>
@@ -68,9 +67,15 @@ const brand = tr("Pegasus Encyclopedia", "Enciclopédia Pegasus");
   </header>
   <main class="wrap" {...(index ? { "data-pagefind-body": "" } : {})}>
     {kind && <span data-pagefind-filter={pt ? "tipo" : "kind"} hidden>{kind}</span>}
-    {door && (
-      <nav class="subnav" aria-label={pt ? door.pt : door.en} data-pagefind-ignore>
-        {door.pages.map(([k, en, ptl, href]) => <a href={h(href)} aria-current={nav === k ? "page" : undefined}>{pt ? ptl : en}</a>)}
+    {crumbs.length > 0 && (
+      <nav class="crumbs" aria-label={tr("You are here", "Você está aqui")} data-pagefind-ignore>
+        <ol>{crumbs.map(([label, href]) => <li>{href ? <a href={href}>{label}</a> : <span aria-current="page">{label}</span>}</li>)}</ol>
+      </nav>
+    )}
+    {sec && (
+      <nav class="subnav" aria-label={tr(`Pages in ${sec.en}`, `Páginas em ${sec.pt}`)} data-pagefind-ignore>
+        <a href={h(sec.href)} aria-current={!here!.page && !crumb ? "page" : undefined}>{L(sec)}</a>
+        {sec.pages.map((p) => <a href={h(p.href)} aria-current={here!.page?.key === p.key ? (crumb ? "true" : "page") : undefined}>{L(p)}</a>)}
       </nav>
     )}
     {pt && <p class="en-note" data-pagefind-ignore>Descrições vindas do mapa aparecem em inglês, como o mapa as mantém, marcadas <span class="en-mark">EN</span>; não são traduzidas automaticamente.</p>}
@@ -84,9 +89,11 @@ const brand = tr("Pegasus Encyclopedia", "Enciclopédia Pegasus");
           : <>{tr("Unpublished build from a local map.", "Versão não publicada, de um mapa local.")}</>}
       </p>
       <nav aria-label={tr("About this site", "Sobre este site")}>
-        <a href={h("/about/")}>{tr("About and citation", "Sobre e citação")}</a>
+        <a href={h("/about/")}>{tr("About", "Sobre")}</a>
         <a href={h("/editions/")}>{tr("Editions", "Edições")}</a>
         <a href={h("/guide/")}>{tr("Guide", "Guia")}</a>
+        <a href={h("/guide/glossary/")}>{tr("Glossary", "Glossário")}</a>
+        <a href={h("/tour/")}>{tr("Tour", "Roteiro")}</a>
       </nav>
       <p>{tr("Describes public data of the Ministry of Health (DATASUS), IBGE and the other publishers named on each page.",
         "Descreve dados públicos do Ministério da Saúde (DATASUS), do IBGE e dos demais publicadores citados em cada página.")}</p>

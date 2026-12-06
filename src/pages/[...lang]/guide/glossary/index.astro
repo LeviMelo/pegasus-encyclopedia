@@ -1,0 +1,38 @@
+---
+// The one glossary (DESIGN.md §11.4): every term the site uses, plain words first. Term links land on #<key>.
+import { bothLangs, i18n } from "../../../../lib/i18n";
+export const getStaticPaths = bothLangs;
+import Base from "../../../../layouts/Base.astro";
+import Shows from "../../../../components/Shows.astro";
+import { GLOSSARY, GROUPS } from "../../../../lib/glossary";
+const { pt, tr } = i18n(Astro.url);
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+---
+<Base title={tr("Glossary", "Glossário")} nav="glossary" index kind={tr("Guide", "Guia")}>
+  <div class="page-head"><h1>{tr("Glossary", "Glossário")}</h1></div>
+  <Shows>{tr("This page defines every term the encyclopedia uses, in plain words. On other pages, a term with a dotted underline shows its definition when you point at it or tap it once.", "Esta página define cada termo que a enciclopédia usa, em palavras simples. Nas outras páginas, um termo com sublinhado pontilhado mostra a definição quando você aponta para ele ou toca uma vez.")}</Shows>
+  <div class="filter-row"><input type="search" id="g-q" placeholder={tr("Filter terms", "Filtrar termos")} aria-label={tr("Filter terms", "Filtrar termos")} /></div>
+  {Object.entries(GROUPS).map(([g, [en, p]]) => (
+    <section class="gl-group">
+      <h2>{pt ? p : en}</h2>
+      <dl class="glossary">{GLOSSARY.filter((e) => e.group === g).map((e) => (
+        <div id={e.k} data-text={fold(`${e.en} ${e.pt} ${e.enDef} ${e.ptDef}`)}>
+          <dt>{pt ? e.pt : e.en}{!pt && e.pt !== e.en && <span class="faint small" lang="pt-BR"> · {e.pt}</span>}{pt && e.pt !== e.en && <span class="faint small" lang="en"> · {e.en}</span>}</dt>
+          <dd>{pt ? e.ptDef : e.enDef}</dd>
+        </div>))}
+      </dl>
+    </section>
+  ))}
+  <p class="note" id="g-empty" hidden>{tr("No term matches. Clear the box to see them all.", "Nenhum termo corresponde. Limpe a caixa para ver todos.")}</p>
+</Base>
+<script>
+  const q = document.getElementById("g-q") as HTMLInputElement;
+  const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  q.addEventListener("input", () => {
+    const w = fold(q.value.trim()); let n = 0;
+    for (const d of document.querySelectorAll<HTMLElement>(".glossary > div")) { const ok = !w || d.dataset.text!.includes(w); d.hidden = !ok; if (ok) n++; }
+    for (const s of document.querySelectorAll<HTMLElement>(".gl-group")) s.hidden = ![...s.querySelectorAll<HTMLElement>(".glossary > div")].some((d) => !d.hidden);
+    (document.getElementById("g-empty") as HTMLElement).hidden = n > 0;
+  });
+  if (location.hash) document.querySelector(location.hash)?.classList.add("hl");
+</script>

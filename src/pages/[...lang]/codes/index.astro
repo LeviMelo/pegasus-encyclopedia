@@ -2,6 +2,7 @@
 import { bothLangs, i18n } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
+import Shows from "../../../components/Shows.astro";
 import { optional } from "../../../lib/data";
 const { pt, tr, fmt } = i18n(Astro.url);
 const c = optional<any>("codes.json", { present: false });
@@ -9,7 +10,8 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const CHUNK = c.chunk ?? 256;
 ---
 <Base title={tr("Find a code", "Buscar um código")} nav="codes">
-  <h1>{tr("Find a code", "Buscar um código")}</h1>
+  <div class="page-head"><h1>{tr("Find a code", "Buscar um código")}</h1></div>
+  <Shows>{tr("This page looks up a code (a diagnosis, a procedure, an occupation, a place) and shows what it means in every code table that has it, in which years, and the columns that carry it.", "Esta página consulta um código (um diagnóstico, um procedimento, uma ocupação, um lugar) e mostra o que ele significa em cada tabela de códigos que o tem, em quais anos, e as colunas que o contêm.")}</Shows>
   {!c.present ? (
     <p class="note">{c.reason === "map" ? tr("This edition's map does not hold vocabularies (its vocabularies table is absent)", "O mapa desta edição não contém vocabulários (a sua tabela de vocabulários está ausente)") : tr("This edition was published without its code tables", "Esta edição foi publicada sem as suas tabelas de códigos")}{tr(", so codes cannot be looked up here. Every vocabulary's page still says which columns use it.", ", portanto os códigos não podem ser consultados aqui. A página de cada vocabulário ainda diz quais colunas o usam.")}</p>
   ) : (

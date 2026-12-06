@@ -3,6 +3,9 @@
 // availability grid, datasets × years, each cell coloured by where that system's meaning comes from.
 import { withLangs } from "../../../lib/i18n";
 import Base from "../../../layouts/Base.astro";
+import Term from "../../../components/Term.astro";
+import HowToRead from "../../../components/HowToRead.astro";
+import Shows from "../../../components/Shows.astro";
 import Badge from "../../../components/Badge.astro";
 import Codes from "../../../components/Codes.astro";
 import { rung, rungText, LADDER } from "../../../lib/ladder";
@@ -22,12 +25,12 @@ const srcBySys = new Map(v.definitions.map((d: any) => [d.system, rung(d.source)
 const occ = [...v.occurrences].sort((a: any, b: any) => a.system.localeCompare(b.system) || a.dataset.localeCompare(b.dataset));
 const TYPE = (t: string) => (t === "C" ? tr("text", "texto") : t === "N" ? tr("number", "número") : t === "D" ? tr("date", "data") : t);
 ---
-<Base title={v.name} description={head?.translated_name ?? undefined} index kind={tr("Column", "Coluna")} nav="variables">
-  <div class="crumbs" data-pagefind-ignore><a href={h("/variables/")}>{tr("Columns", "Colunas")}</a> / <span class="mono">{v.name}</span></div>
+<Base title={v.name} description={head?.translated_name ?? undefined} index kind={tr("Column", "Coluna")} nav="variables" crumb={v.name}>
   <div class="page-head">
     <h1 class="mono" style="font-weight:600;font-size:1.75rem" data-pagefind-weight="8" data-pagefind-meta={`title:${v.name}${head?.translated_name ? " — " + head.translated_name : ""}`}>{v.name}</h1>
     {head && <span class="muted"><span {...(head.translated_name ? en() : {})}>{pt ? head.official_name ?? head.translated_name : head.translated_name ?? head.official_name}</span></span>}
   </div>
+  <Shows>{tr(`This page shows what the column ${v.name} means in each system that has it, where each meaning comes from, and which datasets have it in which years.`, `Esta página mostra o que a coluna ${v.name} significa em cada sistema que a tem, de onde vem cada significado, e quais bases a têm em quais anos.`)}</Shows>
   <dl class="facts" data-pagefind-ignore>
     <div><dt>{tr("Datasets carrying it", "Bases que a contêm")}</dt><dd>{fmt(v.occurrences.length)}</dd></div>
     <div><dt>{tr("Defined by", "Definida por")}</dt><dd>{v.definitions.map((d: any) => d.system).join(", ")}</dd></div>
@@ -38,7 +41,7 @@ const TYPE = (t: string) => (t === "C" ? tr("text", "texto") : t === "N" ? tr("n
     {v.definitions.length > 1 && <span class="aside">{tr("The same name can mean different things in different systems: read the one you use.", "O mesmo nome pode significar coisas diferentes em sistemas diferentes: leia a do sistema que você usa.")}</span>}</div>
   <div class="table-wrap">
     <table class="data">
-      <thead><tr><th>{tr("System", "Sistema")}</th><th>{tr("Meaning", "Significado")}</th><th>{tr("Source", "Origem")}</th><th>{tr("Type", "Tipo")}</th><th>{tr("Codes", "Códigos")}</th></tr></thead>
+      <thead><tr><th>{tr("System", "Sistema")}</th><th>{tr("Meaning", "Significado")}</th><th><Term k="source">{tr("Source of meaning", "Origem do significado")}</Term></th><th>{tr("Type", "Tipo")}</th><th>{tr("Codes", "Códigos")}</th></tr></thead>
       <tbody>
         {v.definitions.map((d: any) => (
           <tr>
@@ -65,7 +68,8 @@ const TYPE = (t: string) => (t === "C" ? tr("text", "texto") : t === "N" ? tr("n
     </table>
   </div>
 
-  <div class="section-head"><h2>{tr("Where and when it occurs", "Onde e quando ocorre")}</h2>
+  <p class="small muted" style="max-width:var(--measure)">{pt ? <>A origem vai, da mais à menos confiável: documento oficial de layout, arquivo DEF, curada à mão, dicionário web, inferida dos dados. Uma coluna sem documento fica <Term k="undocumented">não documentada</Term>. Aponte para o selo para ler a origem; abra “Fonte” para o documento exato. <a href={h("/guide/#provenance")}>Mais sobre as origens</a></> : <>Sources run from the most to the least trustworthy: official layout document, DEF file, curated by hand, web dictionary, inferred from the data. A column no document defines is <Term k="undocumented" />. Point at a badge to read its source; open “Source” for the exact document. <a href={h("/guide/#provenance")}>More on sources</a></>}</p>
+  <div class="section-head"><h2>{tr("Datasets and years", "Bases e anos")}</h2>
     <span class="aside">{tr("Each row a dataset, each column a year; a filled cell means the column is in that year's files.", "Cada linha uma base, cada coluna um ano; uma célula preenchida significa que a coluna está nos arquivos daquele ano.")}</span></div>
   {yearList.length > 0 ? (
     <div class="matrix-wrap">
@@ -90,6 +94,7 @@ const TYPE = (t: string) => (t === "C" ? tr("text", "texto") : t === "N" ? tr("n
     <div class="table-wrap"><table class="data"><thead><tr><th>{tr("Dataset", "Base")}</th><th>{tr("Years", "Anos")}</th></tr></thead>
       <tbody>{occ.map((o: any) => <tr><td class="code"><a href={h(`/datasets/${o.dataset}/#col-${v.name}`)}>{o.dataset}</a></td><td class="faint">{tr("not recorded", "não registrado")}</td></tr>)}</tbody></table></div>
   )}
+  {yearList.length > 0 && occ.length > 0 && (() => { const o = occ[0]; const r0 = o.years[0]; return r0 && <HowToRead>{tr(`the ${o.dataset} row is filled from ${r0[0]} to ${r0[1]}: the ${o.dataset} files have a ${v.name} column in those years${o.years.length > 1 ? " (and in the other spans listed at the right)" : ""}. The colour is the source of the meaning in that system.`, `a linha ${o.dataset} está preenchida de ${r0[0]} a ${r0[1]}: os arquivos da ${o.dataset} têm a coluna ${v.name} nesses anos${o.years.length > 1 ? " (e nos outros intervalos listados à direita)" : ""}. A cor é a origem do significado naquele sistema.`)}</HowToRead>; })()}
   <p class="legend">{LADDER.filter((r) => [...srcBySys.values()].includes(r.key)).map((r) => <span><span class={`sw ${r.key === "undocumented" ? "sw-undoc" : ""}`} style={r.key === "undocumented" ? "" : `background:var(--ev-${r.key})`}></span>{rungText(r.key, pt).label}</span>)}</p>
 
   {v.how && (<><div class="section-head"><h2>{tr("How to read it", "Como ler")}</h2></div><pre class="howto">from pegasus_data import query

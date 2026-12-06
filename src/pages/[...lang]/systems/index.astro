@@ -3,6 +3,7 @@
 import { bothLangs } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
+import Shows from "../../../components/Shows.astro";
 import { systems } from "../../../lib/data";
 import { i18n } from "../../../lib/i18n";
 const { pt, tr, h, en, name, altName, years, fmt } = i18n(Astro.url);
@@ -12,9 +13,10 @@ const ss = [...systems()].sort((a, b) => ORDER.indexOf(a.kind ?? "") - ORDER.ind
 ---
 <Base title={tr("Systems", "Sistemas")} nav="systems">
   <div class="page-head"><h1>{tr("Systems", "Sistemas")}</h1>
-    <span class="faint small">{tr(`${ss.length} publishers: the information systems of Brazil's public health service, IBGE and the others read beside them.`, `${ss.length} publicadores: os sistemas de informação do SUS, o IBGE e os demais lidos ao lado deles.`)}</span></div>
+  </div>
+  <Shows>{tr(`This page lists the ${ss.length} information systems and publishers whose datasets are described here: the systems of Brazil's public health service (SUS), IBGE and others. Open one for its datasets.`, `Esta página lista os ${ss.length} sistemas de informação e órgãos cujas bases estão descritas aqui: os sistemas do SUS, o IBGE e outros. Abra um para ver suas bases.`)}</Shows>
   <div class="filter-row">
-    <a class="btn" href={h("/connect/systems/")}>{tr("How the systems connect", "Como os sistemas se conectam")}</a>
+    <a class="btn" href={h("/combine/#systems")}>{tr("How the systems connect", "Como os sistemas se conectam")}</a>
     <span class="spacer"></span>
     <button class="btn" type="button" data-csv="sys" data-name="systems">{tr("Download CSV", "Baixar CSV")}</button>
   </div>

@@ -1,0 +1,139 @@
+---
+// The tour (DESIGN.md §11.5): one real question followed end to end, each step linking into the real page. The
+// question's framing is the site's; every fact on the page (rows, pitfalls, meanings, labels, coverage, verdicts) is
+// read from the map or the code lookup's export at build time, and a fact the map lacks is said to be lacking.
+import { bothLangs, i18n } from "../../../lib/i18n";
+export const getStaticPaths = bothLangs;
+import Base from "../../../layouts/Base.astro";
+import Shows from "../../../components/Shows.astro";
+import Term from "../../../components/Term.astro";
+import Verdict from "../../../components/Verdict.astro";
+import HowToRead from "../../../components/HowToRead.astro";
+import { optional, linkTitle } from "../../../lib/data";
+import { rungText } from "../../../lib/ladder";
+import { codeRows } from "../../../lib/codelabels";
+import { TOPICS, topicDatasets } from "../../../lib/topics";
+const { pt, tr, h, en, fmt, name, years } = i18n(Astro.url);
+const Y0 = 2015, Y1 = 2020;
+const rd = optional<any>("datasets/SIH.RD.json", null);
+const doc = optional<any>("datasets/SIM.DO.json", null);
+const col = (d: any, n: string) => d?.columns?.find((c: any) => c.name === n) ?? null;
+const icdCols = (d: any) => (d?.columns ?? []).filter((c: any) => (c.vocab ?? []).some((v: any) => v.vocabulary === "ICD10"));
+const diag = col(rd, "DIAG_PRINC"), morte = col(rd, "MORTE"), cidMorte = col(rd, "CID_MORTE"), causabas = col(doc, "CAUSABAS");
+// step 1: the admissions and deaths topics, their main datasets
+const tAdm = TOPICS.find((t) => t.slug === "hospital-admissions")!, tDeath = TOPICS.find((t) => t.slug === "deaths")!;
+const adm = topicDatasets(tAdm).filter((x) => x.main && x.d.system === "SIH");
+const dth = topicDatasets(tDeath).filter((x) => x.main);
+// step 3: I21 and its subcategories, as the ICD-10 table holds them
+const i21 = ["I21", "I210", "I211", "I212", "I213", "I214", "I219"].map((c) => ({ c, r: codeRows(c, "icd10")[0] ?? null }));
+const dot = (c: string) => (c.length > 3 ? `${c.slice(0, 3)}.${c.slice(3)}` : c);
+// step 4: coverage of SIH.RD in the period: states with files per year
+const STATES = ["RO","AC","AM","RR","PA","AP","TO","MA","PI","CE","RN","PB","PE","AL","SE","BA","MG","ES","RJ","SP","PR","SC","RS","MS","MT","GO","DF"];
+const cov = (rd?.coverage ?? []) as [number, string, number][];
+const perYear = Array.from({ length: Y1 - Y0 + 1 }, (_, i) => Y0 + i).map((y) => {
+  const rows = cov.filter((c) => c[0] === y && STATES.includes(c[1]));
+  return { y, states: rows.length, files: rows.reduce((t, c) => t + (c[2] ?? 0), 0), missing: STATES.filter((s) => !rows.some((c) => c[1] === s)) };
+});
+const covComplete = perYear.every((p) => p.states === 27);
+// step 5: the two linkages from admissions to death certificates
+const dl = optional<any>("links/sih_deaths_to_sim.json", null);
+const al = optional<any>("links/sih_admissions_to_sim.json", null);
+const inPeriod = (r: any) => r.left_year_from != null && r.left_year_to >= Y0 && r.left_year_from <= Y1;
+const dlRuns = (dl?.runs ?? []).filter(inPeriod).sort((a: any, b: any) => a.left_year_from - b.left_year_from);
+const alI21 = (al?.runs ?? []).filter((r: any) => (r.codes ?? []).some((c: string) => c.startsWith("I21")));
+const pct = (x: number | null | undefined) => (x == null ? "—" : `${x.toLocaleString(pt ? "pt-BR" : "en-US", { maximumFractionDigits: 1 })}%`);
+const share = (x: number | null | undefined) => (x == null ? "—" : pct(x * 100));
+const yearsNoI21 = Array.from({ length: Y1 - Y0 + 1 }, (_, i) => Y0 + i).filter((y) => !alI21.some((r: any) => r.left_year_from <= y && y <= r.left_year_to));
+const notViableI21 = alI21.filter((r: any) => r.verdict === "not viable");
+const geo = (g: string) => (g === "BR" ? tr("Brazil", "Brasil") : g === "XX" ? tr("unknown state", "estado ignorado") : g);
+const gotchaPatient = (rd?.gotchas ?? []).find((g: string) => /patient key|readmitted/i.test(g));
+---
+<Base title={tr("Tour: one question from start to finish", "Roteiro: uma pergunta do começo ao fim")} nav="tour" index kind={tr("Guide", "Guia")}>
+  <div class="page-head"><h1>{tr("Tour: one question from start to finish", "Roteiro: uma pergunta do começo ao fim")}</h1></div>
+  <Shows>{tr("This page follows one real research question through the encyclopedia in six steps, with a link at each step to the page that answers it.", "Esta página segue uma pergunta de pesquisa real pela enciclopédia em seis passos, com um link em cada passo para a página que a responde.")}</Shows>
+  <div class="tour-q">
+    <p class="small muted">{tr("Question", "Pergunta")}</p>
+    <p class="q">{tr(`How many patients admitted to SUS hospitals for an acute myocardial infarction died in hospital, ${Y0} to ${Y1}?`, `Quantos pacientes internados em hospitais do SUS por infarto agudo do miocárdio morreram no hospital, de ${Y0} a ${Y1}?`)}</p>
+  </div>
+
+  <ol class="tour-steps">
+    <li id="step-1">
+      <h2>{tr("Which datasets record admissions and deaths", "Quais bases registram internações e óbitos")}</h2>
+      <p>{pt ? <>O tema <a href={h("/topics/hospital-admissions/")}>Internações hospitalares</a> reúne as bases sobre internações. As do SIH, o sistema que paga as internações do SUS, são:</> : <>The <a href={h("/topics/hospital-admissions/")}>Hospital admissions</a> topic gathers the datasets about admissions. Those of SIH, the system that pays for SUS admissions, are:</>}</p>
+      <ul class="tour-list">{adm.map(({ d }) => <li class={d.code === "SIH.RD" ? "pick" : undefined}><a href={h(`/datasets/${d.code}/`)}>{name(d)}</a> <span class="mono faint small">{d.code}</span> <span class="faint small">{years(d.year_min, d.year_max)}</span>{d.what_one_row_is && <div class="sub" {...en()}>{d.what_one_row_is}</div>}</li>)}</ul>
+      <p>{pt ? <>A base de interesse é a <b>SIH.RD</b>, cujas linhas são as internações pagas. O tema <a href={h("/topics/deaths/")}>Óbitos</a> mostra, do lado dos óbitos, a <b>SIM.DO</b>:</> : <>The dataset to use is <b>SIH.RD</b>, whose rows are the paid admissions. On the deaths side, the <a href={h("/topics/deaths/")}>Deaths</a> topic shows <b>SIM.DO</b>:</>}</p>
+      <ul class="tour-list">{dth.filter(({ d }) => d.code === "SIM.DO").map(({ d }) => <li class="pick"><a href={h(`/datasets/${d.code}/`)}>{name(d)}</a> <span class="mono faint small">{d.code}</span> <span class="faint small">{years(d.year_min, d.year_max)}</span>{d.what_one_row_is && <div class="sub" {...en()}>{d.what_one_row_is}</div>}</li>)}</ul>
+    </li>
+
+    <li id="step-2">
+      <h2>{tr("What one row of SIH.RD is, and its pitfalls", "O que é uma linha da SIH.RD, e suas armadilhas")}</h2>
+      {rd ? <>
+        <p><Term k="one-row">{tr("One row is", "Uma linha é")}</Term> <span {...en()}>{rd.what_one_row_is}</span>.</p>
+        {rd.known_biases && <blockquote class="map-quote" {...en()}>{rd.known_biases}</blockquote>}
+        {rd.gotchas?.length > 0 && <><p>{tr("The first pitfalls the map records:", "As primeiras armadilhas que o mapa registra:")}</p><ul {...en()}>{rd.gotchas.slice(0, 3).map((g: string) => <li>{g}</li>)}</ul></>}
+        <p>{tr("So the question counts admissions (AIHs), not patients, unless a patient can be followed across them. ", "Então a pergunta conta internações (AIHs), não pacientes, a menos que um paciente possa ser seguido entre elas. ")}<a href={h("/datasets/SIH.RD/#pitfalls")}>{tr(`All ${rd.gotchas?.length ?? 0} pitfalls of SIH.RD`, `Todas as ${rd.gotchas?.length ?? 0} armadilhas da SIH.RD`)}</a></p>
+      </> : <p class="note">{tr("This edition's map has no entry for SIH.RD.", "O mapa desta edição não tem entrada para a SIH.RD.")}</p>}
+    </li>
+
+    <li id="step-3">
+      <h2>{tr("The diagnosis column and the I21 codes", "A coluna do diagnóstico e os códigos I21")}</h2>
+      {diag && <>
+        <p>{pt ? <>A coluna <a class="mono" href={h("/variables/diag_princ/")}>DIAG_PRINC</a> traz o diagnóstico principal:</> : <>The column <a class="mono" href={h("/variables/diag_princ/")}>DIAG_PRINC</a> holds the principal diagnosis:</>}</p>
+        <blockquote class="map-quote" {...en()}>{diag.description}</blockquote>
+        <p class="small"><Term k="source">{tr("Source of this meaning", "Origem deste significado")}</Term>: <span class={`ev ev-${diag.source}`}><i></i>{rungText(diag.source, pt).label}</span>{diag.source_ref && <span class="faint" {...en()}> — {diag.source_ref}</span>}</p>
+      </>}
+      <p>{pt ? <>Os códigos do infarto agudo do miocárdio na <Term k="icd10">CID-10</Term> são a categoria I21 e suas subcategorias. Rótulos como a tabela da CID-10 os guarda (em português, como publicada):</> : <>The acute myocardial infarction codes in <Term k="icd10" /> are category I21 and its subcategories. Labels as the ICD-10 table holds them (in Portuguese, as published):</>}</p>
+      {i21.some((x) => x.r) ? (
+        <table class="data compact"><thead><tr><th>{tr("Code", "Código")}</th><th>{tr("Label", "Rótulo")}</th></tr></thead>
+          <tbody>{i21.filter((x) => x.r).map((x) => <tr><td class="code"><a href={h(`/codes/?q=${dot(x.c)}`)}>{dot(x.c)}</a></td><td lang="pt-BR">{x.r[2]}</td></tr>)}</tbody></table>
+      ) : <p class="note">{tr("This edition was published without its code tables, so the labels cannot be shown here.", "Esta edição foi publicada sem suas tabelas de códigos, então os rótulos não podem ser mostrados aqui.")} <a href={h("/codes/?q=I21")}>{tr("Find a code", "Buscar um código")}</a></p>}
+      <p class="small">{tr("Stored without the dot in the files: I21.0 is written I210. Other columns of SIH.RD that hold ICD-10 codes: ", "Nos arquivos, sem o ponto: I21.0 é escrito I210. Outras colunas da SIH.RD com códigos da CID-10: ")}{icdCols(rd).filter((c: any) => c.name !== "DIAG_PRINC").map((c: any, i: number) => <>{i > 0 && ", "}<a class="mono" href={h(`/datasets/SIH.RD/#col-${c.name}`)} data-tip={c.translated_name ?? ""}>{c.name}</a></>)}.</p>
+      {morte && <p>{pt ? <>A morte no hospital está na coluna <a class="mono" href={h("/variables/morte/")}>MORTE</a>:</> : <>Death in hospital is in the column <a class="mono" href={h("/variables/morte/")}>MORTE</a>:</>} <span {...en()}>{morte.description}</span>{cidMorte && <> {tr("Its cause is in", "A causa está em")} <a class="mono" href={h("/variables/cid_morte/")}>CID_MORTE</a>: <span {...en()}>{cidMorte.description}</span></>}</p>}
+    </li>
+
+    <li id="step-4">
+      <h2>{tr(`Coverage for ${Y0}–${Y1}`, `Cobertura em ${Y0}–${Y1}`)}</h2>
+      <p>{tr("Files of SIH.RD released for each year of the period.", "Arquivos da SIH.RD liberados em cada ano do período.")}</p>
+      <table class="data compact"><thead><tr><th class="num">{tr("Year", "Ano")}</th><th class="num">{tr("States with files", "Estados com arquivos")}</th><th class="num">{tr("Files", "Arquivos")}</th><th>{tr("States without files", "Estados sem arquivos")}</th></tr></thead>
+        <tbody>{perYear.map((p) => <tr><td class="num">{p.y}</td><td class="num">{p.states}</td><td class="num">{fmt(p.files)}</td><td class="small">{p.missing.length ? p.missing.join(", ") : <span class="faint">{tr("none", "nenhum")}</span>}</td></tr>)}</tbody></table>
+      <HowToRead>{tr(`the ${perYear[0].y} row shows ${perYear[0].states} states with files and ${fmt(perYear[0].files)} files in all, so every state's admissions of that year were released${perYear[0].states < 27 ? " except those listed" : ""}. A state without a file is missing data, not zero admissions.`, `a linha de ${perYear[0].y} mostra ${perYear[0].states} estados com arquivos e ${fmt(perYear[0].files)} arquivos no total, então as internações de todos os estados daquele ano foram liberadas${perYear[0].states < 27 ? ", exceto as listadas" : ""}. Um estado sem arquivo é dado ausente, não zero internações.`)}</HowToRead>
+      <p>{covComplete ? tr("Coverage is complete for the period. ", "A cobertura está completa no período. ") : ""}<a href={h("/datasets/SIH.RD/#coverage")}>{tr("Year-by-state grid and column layouts of SIH.RD", "Grade ano × estado e layouts de colunas da SIH.RD")}</a></p>
+    </li>
+
+    <li id="step-5">
+      <h2>{tr("Can admissions be linked to death certificates, and how well?", "As internações podem ser ligadas às declarações de óbito, e quão bem?")}</h2>
+      <p>{pt ? <>SIH.RD e SIM.DO não compartilham identificador, então os registros só se ligam por uma <Term k="linkage">vinculação de registros</Term>. O mapa guarda duas que servem a esta pergunta. Ligar à declaração acrescenta a causa básica do óbito ({causabas ? <a class="mono" href={h("/variables/causabas/")}>CAUSABAS</a> : "CAUSABAS"}) e, na segunda, óbitos depois da alta.</> : <>SIH.RD and SIM.DO share no identifier, so their records join only through a <Term k="linkage" />. The map holds two that serve this question. Linking to the certificate adds its underlying cause of death ({causabas ? <a class="mono" href={h("/variables/causabas/")}>CAUSABAS</a> : "CAUSABAS"}) and, with the second, deaths after discharge.</>}</p>
+      {dl && <>
+        <h3><a href={h(`/links/${dl.slug}/`)}>{linkTitle(dl.name)}</a> <Verdict v={dl.best} /></h3>
+        <p class="small" {...en()}>{dl.description}</p>
+        {dlRuns.length > 0 ? <>
+          <table class="data compact"><thead><tr><th>{tr("Place", "Lugar")}</th><th class="num">{tr("Year", "Ano")}</th><th><Term k="verdict">{tr("Verdict", "Veredito")}</Term></th><th class="num"><Term k="chance-rate">{tr("Chance rate (upper 95%)", "Taxa de acaso (limite 95%)")}</Term></th><th class="num"><Term k="held-out">{tr("Held-out check", "Verificação reservada")}</Term></th><th class="num">{tr("Deaths in hospital linked", "Óbitos hospitalares ligados")}</th></tr></thead>
+            <tbody>{dlRuns.map((r: any) => <tr><td>{geo(r.left_geography ?? r.geography)}</td><td class="num">{r.left_year_from === r.left_year_to ? r.left_year_from : `${r.left_year_from}–${r.left_year_to}`}</td><td><Verdict v={r.verdict} /></td><td class="num">{pct(r.chance_upper95_percent)}</td><td class="num">{pct(r.held_out_percent)}</td><td class="num">{share(r.linked_share)}</td></tr>)}</tbody></table>
+          <HowToRead>{tr(`the ${dlRuns[0].left_year_from} row: matching on a shifted copy, where no true pair exists, paired at most ${pct(dlRuns[0].chance_upper95_percent)} of records by chance; ${pct(dlRuns[0].held_out_percent)} of the pairs agreed on facts not used to match them; ${share(dlRuns[0].linked_share)} of the admissions that ended in death found their certificate.`, `a linha de ${dlRuns[0].left_year_from}: pareando uma cópia deslocada, onde não existe par verdadeiro, no máximo ${pct(dlRuns[0].chance_upper95_percent)} dos registros foram pareados por acaso; ${pct(dlRuns[0].held_out_percent)} dos pares concordaram em fatos não usados para pareá-los; ${share(dlRuns[0].linked_share)} das internações que terminaram em óbito encontraram sua declaração.`)}</HowToRead>
+        </> : <p class="note">{tr(`No run of this linkage covers ${Y0}–${Y1}.`, `Nenhuma execução desta vinculação cobre ${Y0}–${Y1}.`)}</p>}
+      </>}
+      {al && <>
+        <h3><a href={h(`/links/${al.slug}/`)}>{linkTitle(al.name)}</a> <Verdict v={al.best} /></h3>
+        <p class="small" {...en()}>{al.description}</p>
+        {alI21.length > 0 ? <>
+          <p>{tr(`Runs judged for I21 admissions: ${alI21.length}.`, `Execuções avaliadas para internações por I21: ${alI21.length}.`)}</p>
+          <table class="data compact"><thead><tr><th>{tr("State", "Estado")}</th><th class="num">{tr("Admissions in", "Internações em")}</th><th>{tr("Verdict", "Veredito")}</th><th>{tr("Why", "Por quê")}</th></tr></thead>
+            <tbody>{alI21.map((r: any) => <tr><td>{geo(r.left_geography)}</td><td class="num">{r.left_year_from === r.left_year_to ? r.left_year_from : `${r.left_year_from}–${r.left_year_to}`}</td><td><Verdict v={r.verdict} /></td><td class="small" {...en()}>{(r.verdict_reasons ?? []).join("; ") || "—"}</td></tr>)}</tbody></table>
+        </> : <p class="note">{tr("No run of this linkage has been judged for I21 admissions.", "Nenhuma execução desta vinculação foi avaliada para internações por I21.")}</p>}
+      </>}
+      {!dl && !al && <p class="note">{tr("This edition's map holds no linkage between SIH.RD and SIM.DO.", "O mapa desta edição não tem vinculação entre SIH.RD e SIM.DO.")}</p>}
+    </li>
+
+    <li id="step-6">
+      <h2>{tr("What cannot be done", "O que não pode ser feito")}</h2>
+      <ul>
+        {gotchaPatient && <li>{tr("Count patients directly: ", "Contar pacientes diretamente: ")}<span {...en()}>“{gotchaPatient}”</span></li>}
+        {rd?.known_biases && <li>{tr("Describe all hospital admissions: SIH.RD holds only those SUS paid for (step 2). Admissions not paid by SUS are in CIH and CIHA, ", "Descrever todas as internações: a SIH.RD só tem as pagas pelo SUS (passo 2). Internações não pagas pelo SUS estão no CIH e no CIHA, ")}<a href={h("/topics/hospital-admissions/")}>{tr("under the same topic", "no mesmo tema")}</a>.</li>}
+        {morte && <li>{tr("Use MORTE to check the discharge reason, or the reverse: one is derived from the other (step 3).", "Usar MORTE para conferir o motivo de saída, ou o contrário: um é derivado do outro (passo 3).")}</li>}
+        {al && (yearsNoI21.length > 0 || notViableI21.length > 0) && <li>{tr("Follow I21 patients to deaths after discharge across the whole period with a judged linkage: ", "Seguir pacientes com I21 até óbitos após a alta em todo o período com uma vinculação avaliada: ")}{yearsNoI21.length > 0 && tr(`no run of ${linkTitle(al.name)} has been judged for I21 admissions of ${yearsNoI21.join(", ")}`, `nenhuma execução de ${linkTitle(al.name)} foi avaliada para internações por I21 de ${yearsNoI21.join(", ")}`)}{yearsNoI21.length > 0 && notViableI21.length > 0 && "; "}{notViableI21.length > 0 && tr(`the runs for ${notViableI21.map((r: any) => `${geo(r.left_geography)} ${r.left_year_from}`).join(", ")} were not viable`, `as execuções de ${notViableI21.map((r: any) => `${geo(r.left_geography)} ${r.left_year_from}`).join(", ")} foram inviáveis`)}.</li>}
+        <li>{pt ? <>Ligar por nome, CPF ou CNS: estes são <Term k="personal">identificadores pessoais</Term>, que este site marca e nunca publica.</> : <>Join on name, CPF or CNS: these are <Term k="personal">personal identifiers</Term>, which this site flags and never publishes.</>}</li>
+      </ul>
+      <p>{tr("Next: ", "A seguir: ")}<a href={h("/routes/?from=SIH.RD&to=SIM.DO")}>{tr("every connection between SIH.RD and SIM.DO", "todas as conexões entre SIH.RD e SIM.DO")}</a> · <a href={h("/guide/glossary/")}>{tr("the glossary", "o glossário")}</a> · <a href={h("/")}>{tr("back to the start", "voltar ao início")}</a></p>
+    </li>
+  </ol>
+</Base>

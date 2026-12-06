@@ -3,6 +3,7 @@
 import { bothLangs } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
+import Shows from "../../../components/Shows.astro";
 import Ladder from "../../../components/Ladder.astro";
 import Badge from "../../../components/Badge.astro";
 import { variables, edition } from "../../../lib/data";
@@ -17,8 +18,9 @@ const c = edition().counts;
 ---
 <Base title={tr("Columns", "Colunas")} nav="variables">
   <div class="page-head"><h1>{tr("Columns", "Colunas")}</h1>
-    <span class="faint small">{tr(`${fmt(c.variable_names)} column names, defined ${fmt(c.variables)} times across the systems. The same name can mean different things in different systems.`, `${fmt(c.variable_names)} nomes de colunas, definidos ${fmt(c.variables)} vezes nos sistemas. O mesmo nome pode significar coisas diferentes em sistemas diferentes.`)}</span></div>
-  <p class="small muted">{tr("Type any column name in the box at the top, in any case, to open it. Or browse by first letter:", "Digite qualquer nome de coluna na caixa do topo, em qualquer caixa, para abri-la. Ou navegue pela letra inicial:")}</p>
+  </div>
+  <Shows>{tr(`This page lists all ${fmt(c.variable_names)} column names, by first letter. Open a name to see what it means in each system that has it; the same name can mean different things in different systems.`, `Esta página lista todos os ${fmt(c.variable_names)} nomes de coluna, pela letra inicial. Abra um nome para ver o que ele significa em cada sistema que o tem; o mesmo nome pode significar coisas diferentes em sistemas diferentes.`)}</Shows>
+  <p class="small muted">{tr("Type a column name in the search box at the top of the page, or choose a first letter:", "Digite um nome de coluna na caixa de busca no topo da página, ou escolha uma letra inicial:")}</p>
   <nav class="letters" aria-label={tr("By first letter", "Por letra inicial")}>
     {[...groups.keys()].sort().map((l) => <a href={h(`/variables/letter/${l === "#" ? "0" : l}/`)}>{l}<span class="faint tiny"> {fmt(groups.get(l))}</span></a>)}
   </nav>

@@ -1,0 +1,95 @@
+---
+// One topic: its main datasets (grouped by system), the other datasets with a column about it, and the subjects it
+// groups, each with the map's own description. The grouping is the site's (lib/topics.ts); every fact is the map's.
+import { withLangs, i18n } from "../../../lib/i18n";
+import Base from "../../../layouts/Base.astro";
+import Shows from "../../../components/Shows.astro";
+import Term from "../../../components/Term.astro";
+import { TOPICS, topicDatasets } from "../../../lib/topics";
+import { subjects, systems } from "../../../lib/data";
+export function getStaticPaths() { return withLangs(TOPICS.map((t) => ({ params: { slug: t.slug } }))); }
+const { pt, tr, h, en, name, years } = i18n(Astro.url);
+const t = TOPICS.find((x) => x.slug === Astro.params.slug)!;
+const all = topicDatasets(t);
+const main = all.filter((x) => x.main), other = all.filter((x) => !x.main);
+const sysList = systems();
+const sysOf = (c: string) => sysList.find((s: any) => s.code === c);
+const groups = t.systems.map((s) => ({ s: sysOf(s), items: main.filter((x) => x.d.system === s) })).filter((g) => g.s && g.items.length);
+const subs = t.subjects.map((k) => subjects().find((s: any) => s.subject === k)).filter(Boolean);
+const title = pt ? t.pt : t.en;
+---
+<Base title={title} nav="topics" crumb={title} description={pt ? t.ptIntro : t.enIntro}>
+  <div class="page-head"><h1>{title}</h1></div>
+  <Shows>{tr(`This page shows the datasets about ${t.en.toLowerCase()}: for each, what one record is and which years exist. Open a dataset for its columns, coverage and pitfalls.`, `Esta página mostra as bases sobre ${t.pt.toLowerCase()}: para cada uma, o que é um registro e quais anos existem. Abra uma base para ver colunas, cobertura e armadilhas.`)}</Shows>
+  <p class="lede">{pt ? t.ptIntro : t.enIntro}</p>
+  <div class="filter-row">
+    <input type="search" id="t-q" placeholder={t.byDisease ? tr("Filter: type a disease, a name or a year", "Filtrar: digite uma doença, um nome ou um ano") : tr("Filter: type a name or a year", "Filtrar: digite um nome ou um ano")} aria-label={tr("Filter the datasets on this page", "Filtrar as bases desta página")} />
+    <span class="count small muted" aria-live="polite"><b data-n>{all.length}</b> {tr("datasets", "bases")}</span>
+  </div>
+
+  {groups.map((g) => (
+    <section class="topic-sys">
+      <h2><a href={h(`/systems/${g.s.code}/`)}>{g.s.code}</a> <span class="muted" style="font-weight:400">{name(g.s)}</span></h2>
+      <div class="table-wrap">
+        <table class="data stack-sm t-list">
+          <thead><tr><th>{t.byDisease && g.s.code === "SINAN" ? tr("Disease or condition", "Doença ou agravo") : tr("Dataset", "Base")}</th><th class="num">{tr("Years", "Anos")}</th><th><Term k="one-row">{tr("One record is", "Um registro é")}</Term></th></tr></thead>
+          <tbody>{g.items.map(({ d }) => (
+            <tr data-text={`${d.code} ${d.translated_name ?? ""} ${d.official_name ?? ""} ${d.year_min ?? ""}-${d.year_max ?? ""}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")} data-y0={d.year_min ?? ""} data-y1={d.year_max ?? ""}>
+              <td><a href={h(`/datasets/${d.code}/`)} style="font-weight:500">{name(d)}</a> <span class="mono faint small">{d.code}</span></td>
+              <td class="num" data-label={tr("Years", "Anos")}>{years(d.year_min, d.year_max)}</td>
+              <td class="desc small" data-label={tr("One record is", "Um registro é")} {...en()}>{d.what_one_row_is ?? <span class="faint">{tr("not stated in the map", "não declarado no mapa")}</span>}</td>
+            </tr>))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  ))}
+
+  {other.length > 0 && (
+    <section class="topic-sys">
+      <h2>{tr("Other datasets", "Outras bases")}</h2>
+      <p class="small muted" style="max-width:var(--measure)">{tr("These belong to other systems, but some of their columns are about ", "Estas pertencem a outros sistemas, mas algumas de suas colunas tratam de ")}{t.core.map((k, i) => <>{i > 0 && ", "}<a href={h(`/subjects/${subjects().find((s: any) => s.subject === k)?.slug ?? k}/`)}>{k}</a></>)}.</p>
+      <div class="table-wrap">
+        <table class="data stack-sm t-list">
+          <thead><tr><th>{tr("Dataset", "Base")}</th><th class="num">{tr("Years", "Anos")}</th><th>{tr("Has columns about", "Tem colunas sobre")}</th></tr></thead>
+          <tbody>{other.map(({ d, via }) => (
+            <tr data-text={`${d.code} ${d.translated_name ?? ""} ${d.official_name ?? ""} ${d.year_min ?? ""}-${d.year_max ?? ""}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")} data-y0={d.year_min ?? ""} data-y1={d.year_max ?? ""}>
+              <td><a href={h(`/datasets/${d.code}/`)}>{name(d)}</a> <span class="mono faint small">{d.code}</span></td>
+              <td class="num" data-label={tr("Years", "Anos")}>{years(d.year_min, d.year_max)}</td>
+              <td class="small" data-label={tr("Has columns about", "Tem colunas sobre")}>{via.join(", ")}</td>
+            </tr>))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )}
+  <p class="note" id="t-empty" hidden>{tr("No dataset on this page matches. Clear the box, or search the whole site with the box at the top.", "Nenhuma base desta página corresponde. Limpe a caixa ou busque no site inteiro com a caixa do topo.")}</p>
+
+  {subs.length > 0 && (
+    <section class="topic-sys">
+      <h2>{tr("Subjects", "Entidades")}</h2>
+      <p class="small muted" style="max-width:var(--measure)">{pt ? <>Cada <Term k="subject">entidade</Term> abre uma grade do que cada base registra sobre ela, coluna por coluna.</> : <>Each <Term k="subject" /> opens a grid of what every dataset records about it, column by column.</>}</p>
+      <ul class="plain entry-list">{subs.map((s: any) => (
+        <li><a href={h(`/subjects/${s.slug}/`)} style="font-weight:500">{s.subject}</a> <span class="faint small">{tr(`${s.datasets} datasets`, `${s.datasets} bases`)}</span>
+          {s.what && <div class="sub" {...en()}>{s.what}</div>}</li>))}
+      </ul>
+    </section>
+  )}
+</Base>
+<script>
+  const q = document.getElementById("t-q") as HTMLInputElement;
+  const rows = [...document.querySelectorAll<HTMLTableRowElement>(".t-list tbody tr")];
+  const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  function run() {
+    const words = fold(q.value).split(/\s+/).filter(Boolean);
+    let n = 0;
+    for (const r of rows) {
+      const ok = words.every((w) => /^\d{4}$/.test(w) ? Number(r.dataset.y0) <= +w && +w <= Number(r.dataset.y1) : r.dataset.text!.includes(w));
+      r.hidden = !ok; if (ok) n++;
+    }
+    for (const s of document.querySelectorAll<HTMLElement>(".topic-sys")) { const t = s.querySelector(".t-list"); if (t) s.hidden = ![...t.querySelectorAll<HTMLTableRowElement>("tbody tr")].some((r) => !r.hidden); }
+    document.querySelector("[data-n]")!.textContent = String(n);
+    (document.getElementById("t-empty") as HTMLElement).hidden = n > 0;
+  }
+  q.addEventListener("input", run);
+</script>

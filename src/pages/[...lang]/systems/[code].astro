@@ -2,6 +2,9 @@
 // One system: what it is, its datasets on a shared year axis, then the same datasets as a table.
 import { withLangs } from "../../../lib/i18n";
 import Base from "../../../layouts/Base.astro";
+import Term from "../../../components/Term.astro";
+import HowToRead from "../../../components/HowToRead.astro";
+import Shows from "../../../components/Shows.astro";
 import Timeline from "../../../components/Timeline.astro";
 import Ladder from "../../../components/Ladder.astro";
 import { systems, datasets } from "../../../lib/data";
@@ -14,13 +17,13 @@ const sources: Record<string, number> = {};
 for (const d of ds) for (const [k, n] of Object.entries(d.sources as Record<string, number>)) sources[k] = (sources[k] ?? 0) + n;
 const title = name(s);
 ---
-<Base title={`${title} (${s.code})`} description={s.what_it_is ?? undefined} index kind={tr("System", "Sistema")} nav="systems">
-  <div class="crumbs" data-pagefind-ignore><a href={h("/systems/")}>{tr("Systems", "Sistemas")}</a> / <span class="mono">{s.code}</span></div>
+<Base title={`${title} (${s.code})`} description={s.what_it_is ?? undefined} index kind={tr("System", "Sistema")} nav="systems" crumb={s.code}>
   <div class="page-head">
     <h1 data-pagefind-meta="title" data-pagefind-weight="8">{title}</h1>
     <span class="code-id">{s.code}</span>
     {altName(s) && <span class="alt-name" data-pagefind-weight="6" {...(pt ? en() : {})}>{altName(s)}</span>}
   </div>
+  <Shows>{tr(`This page shows the ${s.code} information system: what it is, its datasets, the years each covers, and where the meanings of their columns come from.`, `Esta página mostra o sistema de informação ${s.code}: o que é, suas bases, os anos que cada uma cobre e de onde vêm os significados de suas colunas.`)}</Shows>
   {s.what_it_is && <p class="lede" {...en()}>{s.what_it_is}</p>}
   <dl class="facts" data-pagefind-ignore>
     {s.authority && <div><dt>{tr("Published by", "Publicado por")}</dt><dd>{s.authority}</dd></div>}
@@ -30,9 +33,10 @@ const title = name(s);
     {s.status && <div><dt>{tr("Status", "Situação")}</dt><dd {...en()}>{s.status}</dd></div>}
   </dl>
   <div class="chips"><a class="chip" href={h(`/datasets/?system=${s.code}`)}>{tr("Filter the finder to this system", "Filtrar o buscador por este sistema")}</a>
-    <a class="chip" href={h(`/connect/systems/`)}>{tr("What it connects to", "Com o que se conecta")}</a></div>
+    <a class="chip" href={h(`/combine/#systems`)}>{tr("What it connects to", "Com o que se conecta")}</a></div>
 
-  {ds.length > 1 && <><div class="section-head"><h2>{tr("Datasets over time", "Bases ao longo do tempo")}</h2></div><Timeline items={ds} /></>}
+  {ds.length > 1 && <><div class="section-head"><h2>{tr("Datasets over time", "Bases ao longo do tempo")}</h2></div><Timeline items={ds} />
+    {(() => { const d = ds.find((x: any) => x.year_min) ; return d && <HowToRead>{tr(`each bar is one dataset, from its first to its last year with files. The ${d.code} bar runs ${d.year_min}–${d.year_max}: ${name(d)} has files for those years. Point at a bar for its name; click it to open the dataset.`, `cada barra é uma base, do primeiro ao último ano com arquivos. A barra ${d.code} vai de ${d.year_min} a ${d.year_max}: ${name(d)} tem arquivos nesses anos. Aponte para uma barra para ver o nome; clique para abrir a base.`)}</HowToRead>; })()}</>}
 
   <div class="section-head"><h2>{tr("Datasets", "Bases")}</h2>
     <span class="tools"><button class="btn" type="button" data-csv="sysds" data-name={`${s.code}-datasets`}>{tr("Download CSV", "Baixar CSV")}</button></span></div>
@@ -53,5 +57,5 @@ const title = name(s);
       </tbody>
     </table>
   </div>
-  {Object.keys(sources).length > 0 && (<><div class="section-head"><h2>{tr("Where the column meanings come from", "De onde vêm os significados das colunas")}</h2></div><Ladder sources={sources} /></>)}
+  {Object.keys(sources).length > 0 && (<><div class="section-head"><h2>{tr("Sources of meaning", "Origens dos significados")}</h2></div><p class="small muted">{pt ? <>A <Term k="source">origem do significado</Term> de cada coluna das bases deste sistema, da mais à menos confiável.</> : <>The <Term k="source">source of meaning</Term> of every column in this system's datasets, from the most to the least trustworthy.</>}</p><Ladder sources={sources} /></>)}
 </Base>

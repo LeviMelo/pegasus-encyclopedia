@@ -1,0 +1,75 @@
+---
+// Codes and columns (DESIGN.md §11.3): the landing of the look-up section. A code means something only inside its
+// vocabulary and period; a column name means something only inside its dataset. Both are looked up from here.
+import { bothLangs, i18n } from "../../../lib/i18n";
+export const getStaticPaths = bothLangs;
+import Base from "../../../layouts/Base.astro";
+import Shows from "../../../components/Shows.astro";
+import Term from "../../../components/Term.astro";
+import { vocabularies, edition } from "../../../lib/data";
+const { pt, tr, h, fmt } = i18n(Astro.url);
+const MAIN = ["ICD10", "SIGTAP", "CBO2002", "MUNIC_BR7", "CNAE20"];
+const vs = MAIN.map((k) => vocabularies().find((v: any) => v.vocabulary === k)).filter(Boolean);
+const c = edition().counts;
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+<Base title={tr("Codes and columns", "Códigos e colunas")} nav="lookup">
+  <div class="page-head"><h1>{tr("Codes and columns", "Códigos e colunas")}</h1></div>
+  <Shows>{tr("This page is where you look up what a code means (a diagnosis, a procedure, an occupation, a municipality) or what a column name means in each dataset that has it.", "Esta página é onde você consulta o que um código significa (um diagnóstico, um procedimento, uma ocupação, um município) ou o que um nome de coluna significa em cada base que o tem.")}</Shows>
+  <p class="lede">{pt ? <>Um código só tem significado dentro do seu <Term k="vocabulary">vocabulário</Term> e do seu <Term k="validity">período de validade</Term>: o mesmo código pode significar coisas diferentes em duas tabelas de códigos ou em dois períodos. Um nome de coluna só tem significado dentro da sua base: o mesmo nome pode significar coisas diferentes em dois sistemas.</> : <>A code means something only inside its <Term k="vocabulary" /> and its <Term k="validity" />: the same code can mean different things in two code tables or two periods. A column name means something only inside its dataset: the same name can mean different things in two systems.</>}</p>
+
+  <div class="two-col">
+    <section class="card">
+      <h2>{tr("Look up a code", "Consultar um código")}</h2>
+      <p class="small">{tr("Type a code, with or without its dot, or words from its label. The result shows its meaning in every code table that has it, the years each meaning was valid, and the columns that carry it.", "Digite um código, com ou sem ponto, ou palavras do seu rótulo. O resultado mostra o significado em cada tabela de códigos que o tem, os anos em que cada significado valeu e as colunas que o contêm.")}</p>
+      <form action={h("/codes/")} method="get" class="filter-row" role="search">
+        <label class="visually-hidden" for="lk-code">{tr("Code or words", "Código ou palavras")}</label>
+        <input id="lk-code" name="q" type="search" required placeholder={tr("I21.0, 0303010037, infarto", "I21.0, 0303010037, infarto")} style="flex:1 1 12rem" />
+        <button class="btn primary" type="submit">{tr("Look up code", "Consultar código")}</button>
+      </form>
+      <p class="eg small">{tr("For example", "Por exemplo")}: <a href={h("/codes/?q=I21.0")}>I21.0</a> {tr("(ICD-10)", "(CID-10)")}, <a href={h("/codes/?q=0303010037")}>0303010037</a> {tr("(SIGTAP procedure)", "(procedimento SIGTAP)")}, <a href={h("/codes/?q=225125")}>225125</a> {tr("(CBO occupation)", "(ocupação CBO)")}, <a href={h("/codes/?q=dengue")}>dengue</a></p>
+    </section>
+    <section class="card">
+      <h2>{tr("Look up a column", "Consultar uma coluna")}</h2>
+      <p class="small">{tr(`Type a column name exactly as it appears in the files, in any case. The result shows what it means in every dataset that has it, the source of each meaning, and the years it exists. ${fmt(c.variable_names)} column names are described.`, `Digite um nome de coluna como aparece nos arquivos, em qualquer caixa. O resultado mostra o que ele significa em cada base que o tem, a origem de cada significado e os anos em que existe. ${fmt(c.variable_names)} nomes de coluna estão descritos.`)}</p>
+      <form id="lk-col-form" class="filter-row" role="search">
+        <label class="visually-hidden" for="lk-col">{tr("Column name", "Nome da coluna")}</label>
+        <input id="lk-col" type="search" required placeholder="DIAG_PRINC, CAUSABAS, CNES" style="flex:1 1 12rem" autocomplete="off" spellcheck="false" />
+        <button class="btn primary" type="submit">{tr("Open column", "Abrir coluna")}</button>
+      </form>
+      <div id="lk-col-out" aria-live="polite"></div>
+      <p class="eg small">{tr("For example", "Por exemplo")}: <a href={h("/variables/diag_princ/")}>DIAG_PRINC</a>, <a href={h("/variables/causabas/")}>CAUSABAS</a>, <a href={h("/variables/")}>{tr("all columns A to Z", "todas as colunas de A a Z")}</a></p>
+    </section>
+  </div>
+
+  <section>
+    <h2>{tr("Main code systems", "Principais sistemas de códigos")}</h2>
+    <ul class="plain entry-list">{vs.map((v: any) => (
+      <li><a href={h(`/vocabularies/${v.slug}/`)} style="font-weight:500">{v.label}</a> <span class="faint small">{tr(`used by ${v.datasets} datasets`, `usado por ${v.datasets} bases`)}</span>
+        {v.what && <div class="sub" lang={pt ? "en" : undefined}>{v.what}</div>}</li>))}
+    </ul>
+    <p><a href={h("/vocabularies/")}>{tr("All vocabularies", "Todos os vocabulários")}</a> · <a href={h("/search/")}>{tr("Search the text of every page", "Buscar no texto de todas as páginas")}</a></p>
+  </section>
+</Base>
+<script is:inline define:vars={{ BASE, PT: pt }}>
+  (function () {
+    var f = document.getElementById("lk-col-form"), i = document.getElementById("lk-col"), out = document.getElementById("lk-col-out"), cols = null;
+    var P = PT ? "/pt" : "";
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var q = i.value.trim().toUpperCase();
+      if (!q) return;
+      (cols ? Promise.resolve(cols) : fetch(BASE + "/omni.json").then(function (r) { return r.json(); }).then(function (d) { cols = d.filter(function (r) { return r[0] === "c"; }); return cols; }))
+        .then(function (cs) {
+          var hit = cs.find(function (r) { return String(r[1]).toUpperCase() === q; });
+          if (hit) { location.href = BASE + P + hit[3]; return; }
+          var near = cs.filter(function (r) { return String(r[1]).toUpperCase().indexOf(q) >= 0; }).slice(0, 10);
+          out.innerHTML = '<p class="note">' + (PT ? "Nenhuma coluna se chama " : "No column is named ") + "<b>" + esc(q) + "</b>." +
+            (near.length ? (PT ? " Colunas com esse texto no nome: " : " Columns with that text in their name: ") + near.map(function (r) { return '<a class="mono" href="' + BASE + P + r[3] + '">' + esc(r[1]) + "</a>"; }).join(", ") + "."
+              : (PT ? " Confira a grafia, ou procure pelo significado na caixa de busca do topo." : " Check the spelling, or search for what it means in the search box at the top.")) + "</p>";
+        })
+        .catch(function () { out.innerHTML = '<p class="note">' + (PT ? "A lista de colunas não carregou. Recarregue a página ou use a lista de A a Z." : "The list of columns did not load. Reload the page, or use the A to Z list.") + "</p>"; });
+    });
+  })();
+</script>

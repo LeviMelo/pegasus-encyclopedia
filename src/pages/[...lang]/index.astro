@@ -1,90 +1,106 @@
 ---
+// Home (DESIGN.md §11.2): what the site is, a search that says what it finds, five things a visitor comes to do with a
+// real example each, what is covered, the tour, and the edition as one quiet line.
 import { bothLangs } from "../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../layouts/Base.astro";
 import Omni from "../../components/Omni.astro";
-import SystemMatrix from "../../components/SystemMatrix.astro";
-import { datasets, edition, subjects, connected, KIND_LABEL, kindLabel } from "../../lib/data";
-import { LADDER } from "../../lib/ladder";
+import Term from "../../components/Term.astro";
+import { systems, edition } from "../../lib/data";
 import { i18n } from "../../lib/i18n";
-const { pt, tr, h, fmt } = i18n(Astro.url);
-const ds = datasets();
+const { pt, tr, h, fmt, name, years } = i18n(Astro.url);
+const sys = systems();
 const ed = edition();
 const c = ed.counts;
-const sources: Record<string, number> = {};
-for (const d of ds) for (const [k, n] of Object.entries(d.sources as Record<string, number>)) sources[k] = (sources[k] ?? 0) + n;
-const subs = subjects();
-const kinds = Object.keys(KIND_LABEL).filter((k) => subs.some((s) => s.kind === k));
-const dsSorted = [...ds].sort((a, b) => a.code.localeCompare(b.code));
-const tag = ed.edition?.edition;
+const tag = ed.edition?.edition?.replace("edition-", "");
+// the main systems, each with what it records in plain words (the site's own wording); names, years and counts
+// come from the map
+const MAIN: [string, string, string][] = [
+  ["SIM", "Deaths: every death certificate", "Óbitos: todas as declarações de óbito"],
+  ["SINASC", "Live births: every live-birth declaration", "Nascidos vivos: todas as declarações de nascido vivo"],
+  ["SIH", "Hospital admissions paid by SUS", "Internações hospitalares pagas pelo SUS"],
+  ["SIA", "Outpatient care paid by SUS", "Atendimento ambulatorial pago pelo SUS"],
+  ["SINAN", "Notifiable diseases, one dataset per disease", "Doenças de notificação, uma base por agravo"],
+  ["CNES", "Health facilities: hospitals, clinics, beds, staff", "Estabelecimentos de saúde: hospitais, clínicas, leitos, profissionais"],
+  ["IBGE", "Population counts and projections", "Contagens e projeções de população"],
+];
+const main = MAIN.map(([code, en, p]) => ({ s: sys.find((x: any) => x.code === code), what: pt ? p : en })).filter((x) => x.s);
 ---
-<Base home title={tr("Pegasus Encyclopedia", "Enciclopédia Pegasus")} description={tr("What each Brazilian public health dataset observes, what every column means and where that meaning comes from, and how the datasets connect.", "O que cada base pública de saúde do Brasil observa, o que cada coluna significa e de onde vem esse significado, e como as bases se conectam.")}>
-  <div class="launch">
-    <section>
-      <h1 style="font-size:1.3rem;margin:0.6rem 0 0.6rem">{tr("Brazilian public health data: what each dataset observes, what every column means, how they connect", "Dados públicos de saúde do Brasil: o que cada base observa, o que cada coluna significa, como se conectam")}</h1>
+<Base home title={tr("Pegasus Encyclopedia", "Enciclopédia Pegasus")} description={tr("A guide to Brazil's public health datasets: what each one records, which years and states exist, what every column and code means, and how datasets can be combined.", "Um guia das bases públicas de saúde do Brasil: o que cada uma registra, quais anos e estados existem, o que cada coluna e código significa, e como as bases podem ser combinadas.")}>
+  <div class="home">
+    <section class="intro" aria-labelledby="intro-h">
+      <h1 id="intro-h">{tr("Pegasus Encyclopedia", "Enciclopédia Pegasus")}</h1>
+      <p class="intro-lead">{tr("A guide to Brazil's public health datasets.", "Um guia das bases públicas de saúde do Brasil.")}</p>
+      {pt ? (
+        <div class="intro-body">
+          <p>O Ministério da Saúde (pelo <Term k="datasus" />), o IBGE e outros órgãos publicam centenas de bases de dados: óbitos, nascimentos, internações hospitalares, atendimento ambulatorial, doenças de notificação, estabelecimentos de saúde, população e dados de contexto.</p>
+          <p>Para cada <Term k="dataset">base</Term>, esta enciclopédia explica o que é um registro, quais anos e estados existem, o que significa cada coluna e cada código e <Term k="source">de onde vem esse significado</Term>, e como as bases podem ser combinadas.</p>
+          <p>É feita para pesquisadores que planejam estudos com esses dados. Cada página é gerada a partir do <Term k="map">mapa</Term> mantido pela biblioteca Python <a href="https://github.com/LeviMelo/pegasus_data">pegasus_data</a>, que também lê os próprios dados.</p>
+        </div>
+      ) : (
+        <div class="intro-body">
+          <p>The Ministry of Health (through <Term k="datasus" />), IBGE and other agencies publish hundreds of datasets: deaths, births, hospital admissions, outpatient care, notifiable diseases, health facilities, population and context data.</p>
+          <p>For each <Term k="dataset" />, this encyclopedia explains what one record is, which years and states exist, what every column and code means and <Term k="source">where that meaning comes from</Term>, and how datasets can be combined.</p>
+          <p>It is for researchers planning studies with this data. Every page is generated from the <Term k="map">map</Term> kept by the <a href="https://github.com/LeviMelo/pegasus_data">pegasus_data</a> Python library, which also reads the data itself.</p>
+        </div>
+      )}
+    </section>
+
+    <section class="home-search" aria-labelledby="search-h">
+      <h2 id="search-h">{tr("Search", "Buscar")}</h2>
+      <p class="small">{tr("Finds datasets, information systems, columns, codes (ICD-10, procedures, occupations), subjects and record linkages. Type a name, a code or a disease.", "Encontra bases, sistemas de informação, colunas, códigos (CID-10, procedimentos, ocupações), entidades e vinculações de registros. Digite um nome, um código ou uma doença.")}</p>
       <Omni size="big" />
-      <p class="omni-eg">{tr("For example", "Por exemplo")}:
-        <a href={h("/codes/?q=I21.0")}>I21.0</a> <a href={h("/codes/?q=0303010037")}>0303010037</a> <a href={h("/variables/diag_princ/")}>DIAG_PRINC</a>
-        <a href={h("/datasets/SIH.RD/")}>SIH.RD</a> <a href={h("/subjects/facility/")}>facility</a></p>
     </section>
 
-    <section class="grid-3" aria-label={tr("Common tasks", "Tarefas comuns")}>
-      <div class="card task">
-        <h2>{tr("Which datasets observe my subject?", "Quais bases observam minha entidade?")}</h2>
-        <p>{tr("Datasets with columns about it, filtered by years.", "Bases com colunas sobre ele, filtradas por anos.")}</p>
-        <form action={h("/datasets/")} method="get">
-          <select name="subject" aria-label={tr("Subject", "Entidade")} required>
-            <option value="" disabled selected>{tr("Choose a subject", "Escolha uma entidade")}</option>
-            {kinds.map((k) => <optgroup label={kindLabel(k, pt)}>{subs.filter((s) => s.kind === k).sort((a, b) => a.subject.localeCompare(b.subject)).map((s) => <option value={s.subject}>{s.subject} ({s.datasets})</option>)}</optgroup>)}
-          </select>
-          <input name="from" type="number" min="1979" max="2030" placeholder={tr("from", "de")} aria-label={tr("First year", "Primeiro ano")} style="width:5.2rem" />
-          <input name="to" type="number" min="1979" max="2030" placeholder={tr("to", "até")} aria-label={tr("Last year", "Último ano")} style="width:5.2rem" />
-          <button class="btn primary" type="submit">{tr("Find datasets", "Encontrar bases")}</button>
-        </form>
-      </div>
-      <div class="card task">
-        <h2>{tr("What does this code or column mean?", "O que significa este código ou coluna?")}</h2>
-        <p>{tr("A code in every vocabulary that holds it, by validity window; a column in every dataset that carries it.", "Um código em cada vocabulário que o contém, por período de validade; uma coluna em cada base que a contém.")}</p>
-        <form action={h("/codes/")} method="get" data-lookup>
-          <input name="q" type="search" required placeholder="I21.0, 225125, DIAG_PRINC" aria-label={tr("Code or column name", "Código ou nome de coluna")} style="flex:1 1 10rem" />
-          <button class="btn primary" type="submit">{tr("Look up code", "Consultar código")}</button>
-          <button class="btn" type="button" data-column>{tr("Open column", "Abrir coluna")}</button>
-        </form>
-      </div>
-      <div class="card task">
-        <h2>{tr("Can I connect dataset A to B?", "Posso ligar a base A à base B?")}</h2>
-        <p>{tr("The route between them, with record-level joins kept apart from aggregate comparisons.", "A rota entre elas, com uniões de registros separadas de comparações de agregados.")}</p>
-        <form action={h("/routes/")} method="get">
-          <select name="from" aria-label={tr("From", "De")}>{dsSorted.map((d) => <option value={d.code} selected={d.code === "SIH.RD"}>{d.code}</option>)}</select>
-          <span class="faint">→</span>
-          <select name="to" aria-label={tr("To", "Para")}>{dsSorted.map((d) => <option value={d.code} selected={d.code === "SIM.DO"}>{d.code}</option>)}</select>
-          <button class="btn primary" type="submit">{tr("Show route", "Ver rota")}</button>
-        </form>
-      </div>
+    <section aria-labelledby="todo-h">
+      <h2 id="todo-h">{tr("What do you want to do?", "O que você quer fazer?")}</h2>
+      <ul class="tasks">
+        <li>
+          <h3><a href={h("/topics/")}>{tr("Find datasets on a topic", "Encontrar bases sobre um tema")}</a></h3>
+          <p>{tr("Deaths, births, admissions, a disease: which datasets record it, and for which years.", "Óbitos, nascimentos, internações, uma doença: quais bases registram, e em quais anos.")}</p>
+          <p class="eg">{tr("For example", "Por exemplo")}: <a href={h("/datasets/?q=maternal")}>{tr("maternal deaths", "óbitos maternos")}</a>, <a href={h("/datasets/?q=dengue")}>{tr("dengue cases", "casos de dengue")}</a></p>
+        </li>
+        <li>
+          <h3><a href={h("/datasets/")}>{tr("Understand one dataset", "Entender uma base")}</a></h3>
+          <p>{tr("What one record is, its known pitfalls, its years and states, and every column.", "O que é um registro, suas armadilhas conhecidas, seus anos e estados, e todas as colunas.")}</p>
+          <p class="eg">{tr("For example", "Por exemplo")}: <a href={h("/datasets/SIM.DO/")}>{tr("SIM death certificates", "declarações de óbito do SIM")}</a></p>
+        </li>
+        <li>
+          <h3><a href={h("/lookup/")}>{tr("Look up a code or a column", "Consultar um código ou uma coluna")}</a></h3>
+          <p>{tr("What a code means, in which years, and which columns carry it; what a column name means in each dataset.", "O que um código significa, em quais anos, e quais colunas o contêm; o que um nome de coluna significa em cada base.")}</p>
+          <p class="eg">{tr("For example", "Por exemplo")}: <a href={h("/codes/?q=I21.0")}>{tr("I21.0, an acute myocardial infarction code", "I21.0, um código de infarto agudo do miocárdio")}</a>, <a href={h("/variables/diag_princ/")}>{tr("DIAG_PRINC, the principal diagnosis column", "DIAG_PRINC, a coluna do diagnóstico principal")}</a></p>
+        </li>
+        <li>
+          <h3><a href={h("/combine/")}>{tr("Combine two datasets", "Combinar duas bases")}</a></h3>
+          <p>{tr("Whether the records of two datasets can be joined, through what, and how reliably; or whether only their counts can be compared.", "Se os registros de duas bases podem ser ligados, por meio de quê, e com que confiabilidade; ou se só as contagens podem ser comparadas.")}</p>
+          <p class="eg">{tr("For example", "Por exemplo")}: <a href={h("/routes/?from=SIH.RD&to=SIM.DO")}>{tr("hospital admissions with death certificates", "internações com declarações de óbito")}</a></p>
+        </li>
+        <li>
+          <h3><a href={h("/guide/")}>{tr("Learn how this data works", "Entender como estes dados funcionam")}</a></h3>
+          <p>{tr("Short explanations, and a glossary of the terms these pages use.", "Explicações curtas e um glossário dos termos que estas páginas usam.")}</p>
+          <p class="eg">{tr("For example", "Por exemplo")}: <a href={h("/guide/#grain")}>{tr("what one row is", "o que é uma linha")}</a>, <a href={h("/guide/glossary/")}>{tr("the glossary", "o glossário")}</a></p>
+        </li>
+      </ul>
     </section>
 
-    {connected() && (
-      <section>
-        <div class="section-head" style="margin-top:0.4rem"><h2>{tr("How the systems connect", "Como os sistemas se conectam")}</h2>
-          <span class="aside">{tr("Record-level (teal): follow one admission, death or facility across datasets. Aggregate only (amber): compare counts.", "Nível de registro (verde-azulado): seguir uma internação, um óbito ou um estabelecimento entre bases. Só agregados (âmbar): comparar contagens.")}</span>
-          <span class="tools"><a class="btn" href={h("/connect/")}>{tr("Join matrix by identifier", "Matriz por identificador")}</a></span></div>
-        <SystemMatrix />
-      </section>
-    )}
-
-    <section class="prov-bar" aria-label={tr("What this edition holds", "O que esta edição contém")}>
-      <span><b>{fmt(c.datasets)}</b> {tr("datasets", "bases")} · <b>{fmt(c.systems)}</b> {tr("systems", "sistemas")}</span>
-      <span><b>{fmt(c.dataset_columns_described)}</b> {tr("of", "de")} {fmt(c.dataset_columns)} {tr("columns described; the source of each meaning:", "colunas descritas; a origem de cada significado:")}</span>
-      <span style="display:inline-flex;gap:0.7rem;flex-wrap:wrap">{LADDER.filter((r) => sources[r.key]).map((r) => <span class={`ev ev-${r.key}`} data-tip={pt ? r.ptLong : r.long}><i></i>{pt ? r.pt : r.label} {fmt(sources[r.key])}</span>)}</span>
-      <span style="margin-left:auto">{tag ? <>{tr("Edition", "Edição")} <a href={h("/editions/")}>{tag.replace("edition-", "")}</a>, pegasus_data <a href={`https://github.com/LeviMelo/pegasus_data/tree/${ed.edition.pegasus_data.commit}`} class="mono">{ed.edition.pegasus_data.commit.slice(0, 8)}</a></> : tr("Local build", "Versão local")}</span>
+    <section class="tour-call" aria-labelledby="tour-h">
+      <h2 id="tour-h">{tr("New here? Follow one question from start to finish", "Primeira visita? Siga uma pergunta do começo ao fim")}</h2>
+      <p>{tr("In-hospital deaths after an acute myocardial infarction, in SUS admissions from 2015 to 2020: which datasets to use, what their records are, which codes to select, which years exist, whether admissions can be linked to death certificates, and what cannot be done.", "Óbitos hospitalares após infarto agudo do miocárdio, em internações do SUS de 2015 a 2020: quais bases usar, o que são seus registros, quais códigos selecionar, quais anos existem, se as internações podem ser ligadas às declarações de óbito, e o que não pode ser feito.")}</p>
+      <p><a class="btn primary" href={h("/tour/")}>{tr("Take the tour", "Fazer o roteiro")}</a></p>
     </section>
+
+    <section aria-labelledby="cov-h">
+      <h2 id="cov-h">{tr("What is covered", "O que está coberto")}</h2>
+      <p class="small">{tr(`${fmt(c.datasets)} datasets from ${fmt(c.systems)} information systems and publishers. The main ones:`, `${fmt(c.datasets)} bases de ${fmt(c.systems)} sistemas de informação e órgãos. Os principais:`)}</p>
+      <ul class="covered">
+        {main.map(({ s, what }) => (
+          <li><a href={h(`/systems/${s.code}/`)}><b>{s.code}</b> <span>{what}</span></a>
+            <span class="sub">{name(s)}; {years(s.year_min, s.year_max)}; {tr(`${s.datasets} datasets`, `${s.datasets} bases`)}</span></li>
+        ))}
+      </ul>
+      <p><a href={h("/systems/")}>{tr(`All ${fmt(c.systems)} systems`, `Todos os ${fmt(c.systems)} sistemas`)}</a> · <a href={h("/datasets/")}>{tr(`All ${fmt(c.datasets)} datasets`, `Todas as ${fmt(c.datasets)} bases`)}</a> · <a href={h("/topics/")}>{tr("Browse by topic", "Navegar por tema")}</a></p>
+    </section>
+
+    <p class="quiet-line">{tag ? <>{tr("Edition", "Edição")} <a href={h("/editions/")}>{tag}</a>. {tr(`${fmt(c.dataset_columns_described)} of ${fmt(c.dataset_columns)} columns described, each with the source of its meaning.`, `${fmt(c.dataset_columns_described)} de ${fmt(c.dataset_columns)} colunas descritas, cada uma com a origem do seu significado.`)} <a href={h("/about/")}>{tr("How to cite", "Como citar")}</a></> : tr("Local build, not a published edition.", "Versão local, não uma edição publicada.")}</p>
   </div>
 </Base>
-<script>
-  const f = document.querySelector<HTMLFormElement>("form[data-lookup]");
-  f?.querySelector("[data-column]")?.addEventListener("click", () => {
-    const q = (f.querySelector("input") as HTMLInputElement).value.trim();
-    if (!q) return;
-    location.href = f.action.replace(/codes\/$/, "variables/") + q.toLowerCase().replace(/[^a-z0-9_.]+/g, "-") + "/";
-  });
-</script>

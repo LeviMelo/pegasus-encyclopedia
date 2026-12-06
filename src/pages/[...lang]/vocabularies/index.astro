@@ -3,6 +3,7 @@
 import { bothLangs, i18n } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
+import Shows from "../../../components/Shows.astro";
 import Missing from "../../../components/Missing.astro";
 import { vocabularies, connected } from "../../../lib/data";
 const { tr, h, fmt, n } = i18n(Astro.url);
@@ -12,7 +13,9 @@ const own = vs.filter((v) => v.scope === "system").sort((a, b) => a.system.local
 ---
 <Base title={tr("Vocabularies", "Vocabulários")} nav="vocabularies">
   <div class="page-head"><h1>{tr("Vocabularies", "Vocabulários")}</h1>
-    <span class="faint small">{tr("The code systems columns are written in. A shared classification lets datasets be compared in aggregate; it does not join their records.", "Os sistemas de códigos em que as colunas são escritas. Uma classificação compartilhada permite comparar bases em agregado; não liga os seus registros.")}</span></div>
+    </div>
+  <Shows>{tr("This page lists the code systems that columns are written in (ICD-10, SIGTAP, CBO, IBGE municipality codes and the publishers' own tables). Open one for its codes and the columns that use it.", "Esta página lista os sistemas de códigos em que as colunas são escritas (CID-10, SIGTAP, CBO, códigos de município do IBGE e as tabelas próprias dos órgãos). Abra um para ver seus códigos e as colunas que o usam.")}</Shows>
+    <p class="small muted">{tr("A shared classification lets the counts of two datasets be compared; it does not join their records.", "Uma classificação compartilhada permite comparar as contagens de duas bases; não liga os seus registros.")}</p>
   <div class="chips"><a class="chip" href={h("/codes/")}>{tr("Look up a code", "Consultar um código")}</a><a class="chip" href={h("/crosswalks/")}>{tr("Crosswalks and code bridges", "Equivalências e pontes de códigos")}</a></div>
   {!connected() ? <Missing what={tr("vocabularies", "os vocabulários")} table="vocabularies" /> : (
     <>

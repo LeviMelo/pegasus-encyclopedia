@@ -3,6 +3,7 @@ import { bothLangs, i18n } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
 import Conn from "../../../components/Conn.astro";
+import Shows from "../../../components/Shows.astro";
 import { LADDER, rungText } from "../../../lib/ladder";
 import { optional, md, links } from "../../../lib/data";
 const { pt, tr, h, fmt, en } = i18n(Astro.url);
@@ -15,10 +16,16 @@ for (const l of links()) {
   for (const r of full?.runs ?? []) methods[r.method ?? "not recorded"] = (methods[r.method ?? "not recorded"] ?? 0) + 1;
 }
 ---
-<Base title={tr("Guide: reading the encyclopedia", "Guia: como ler a enciclopédia")} nav="guide" index kind={tr("Guide", "Guia")}>
-  <h1>{tr("Guide", "Guia")}</h1>
-  <p class="lede">{tr("Five short explanations of what the pages assume: how datasets connect, where a meaning comes from, what one row is, why a join has a date, and how records are linked when nothing is shared.", "Cinco explicações curtas sobre o que as páginas pressupõem: como as bases se conectam, de onde vem um significado, o que é uma linha, por que uma ligação tem data e como os registros são vinculados quando nada é compartilhado.")}</p>
-  <nav class="toc sans small" aria-label={tr("On this page", "Nesta página")}><a href="#connections">{tr("Five kinds of connection", "Cinco tipos de conexão")}</a> <a href="#provenance">{tr("Where a meaning comes from", "De onde vem um significado")}</a> <a href="#grain">{tr("Grain", "Granularidade")}</a> <a href="#as-of">{tr("Joins with a date", "Ligações com data")}</a> <a href="#linkage">{tr("Linking records", "Vinculando registros")}</a></nav>
+<Base title={tr("Guide", "Guia")} nav="guide" index kind={tr("Guide", "Guia")}>
+  <div class="page-head"><h1>{tr("Guide", "Guia")}</h1></div>
+  <Shows>{tr("This page explains the ideas the rest of the site relies on, in plain words, and points to the tour and the glossary.", "Esta página explica, em palavras simples, as ideias de que o resto do site depende, e aponta para o roteiro e o glossário.")}</Shows>
+  <ul class="guide-start">
+    <li><a href={h("/tour/")}><b>{tr("Tour: one question from start to finish", "Roteiro: uma pergunta do começo ao fim")}</b></a><span>{tr("A real study question followed through the site, step by step. Start here if this is your first visit.", "Uma pergunta real de estudo seguida pelo site, passo a passo. Comece aqui se esta é sua primeira visita.")}</span></li>
+    <li><a href={h("/guide/glossary/")}><b>{tr("Glossary", "Glossário")}</b></a><span>{tr("Every term these pages use, in plain words. Underlined terms on any page show their definition when you point at them.", "Todos os termos que estas páginas usam, em palavras simples. Termos sublinhados em qualquer página mostram a definição quando você aponta para eles.")}</span></li>
+    <li><a href={h("/questions/")}><b>{tr("Open and settled questions", "Questões em aberto e resolvidas")}</b></a><span>{tr("What is not yet known about the data, and what was asked and answered.", "O que ainda não se sabe sobre os dados, e o que foi perguntado e respondido.")}</span></li>
+  </ul>
+  <h2 class="guide-h">{tr("Concepts", "Conceitos")}</h2>
+  <nav class="toc sans small" aria-label={tr("On this page", "Nesta página")}><a href="#connections">{tr("Five kinds of connection", "Cinco tipos de conexão")}</a> <a href="#provenance">{tr("Where a meaning comes from", "De onde vem um significado")}</a> <a href="#grain">{tr("What one row is", "O que é uma linha")}</a> <a href="#as-of">{tr("Joins with a date", "Ligações com data")}</a> <a href="#linkage">{tr("Linking records", "Vinculando registros")}</a></nav>
 
   <h2 id="connections">{tr("Five kinds of connection", "Cinco tipos de conexão")}</h2>
   {pt ? <>
@@ -58,7 +65,7 @@ for (const l of links()) {
   <ul class="plain entry-list">{LADDER.map((r) => { const t = rungText(r.key, pt); return <li><span class={`ev ev-${r.key}`}><i aria-hidden="true"></i>{t.label}</span> <span class="sub">{tr(`The meaning comes from ${t.long}.`, `O significado vem de ${t.long}.`)}</span></li>; })}</ul>
   <p>{tr("Code labels have a source too: the publisher's own tables for each system, read in the period each label was valid. The same code can mean different things in two systems, or in two years of one system. ", "Os rótulos de códigos também têm fonte: as tabelas do próprio órgão para cada sistema, lidas no período em que cada rótulo valeu. O mesmo código pode significar coisas diferentes em dois sistemas, ou em dois anos de um mesmo sistema. ")}<a href={h("/codes/")}>{tr("Find a code", "Buscar um código")}</a> {tr("shows every reading.", "mostra todas as leituras.")}</p>
 
-  <h2 id="grain">{tr("Grain: what one row is", "Granularidade: o que é uma linha")}</h2>
+  <h2 id="grain">{tr("What one row is (grain)", "O que é uma linha (granularidade)")}</h2>
   {pt ? <>
   <p>Cada entrada de base diz o que é uma linha: uma internação, uma declaração de óbito, uma linha de procedimento de uma cobrança mensal. Contar linhas conta isso e nada mais. Uma internação com três procedimentos pode ser três linhas de uma base e uma linha de outra.</p>
   <p>Um identificador compartilhado tem uma granularidade de cada lado: uma linha por valor, ou várias. Ligar um lado com várias linhas por valor repete as linhas do outro lado. Ligue primeiro e conte depois, e você conta a coisa errada: cada internação com dez procedimentos é contada dez vezes. Onde o mapa mediu a granularidade de uma chave, a página de rotas diz isso em cada passo; onde não mediu, diz que a granularidade não foi medida.</p>

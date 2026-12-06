@@ -2,6 +2,7 @@
 import { bothLangs, i18n } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
+import Shows from "../../../components/Shows.astro";
 import Missing from "../../../components/Missing.astro";
 import { optional, md } from "../../../lib/data";
 const { tr, en, n } = i18n(Astro.url);
@@ -12,6 +13,7 @@ const areas = [...new Set(settled.map((r) => r.area ?? "other"))].sort((a, b) =>
 ---
 <Base title={tr("Open and settled questions", "Questões em aberto e resolvidas")} nav="questions" index kind={tr("Questions", "Questões")}>
   <div class="page-head"><h1>{tr("Open and settled questions", "Questões em aberto e resolvidas")}</h1></div>
+  <Shows>{tr("This page lists what is not yet known about the data, and questions that were asked and answered.", "Esta página lista o que ainda não se sabe sobre os dados, e as perguntas que foram feitas e respondidas.")}</Shows>
   <p class="lede">{tr("What is not yet known about the data and its reading, and what was asked and answered on the way. A gap is shown, not hidden: a question still open here is a place where a study should look twice.", "O que ainda não se sabe sobre os dados e a sua leitura, e o que foi perguntado e respondido pelo caminho. Uma lacuna é mostrada, não escondida: uma questão ainda em aberto aqui é um lugar onde um estudo deve olhar duas vezes.")}</p>
   {q.length === 0 ? <Missing what={tr("open questions", "as questões em aberto")} table="open_questions" /> : (
     <>

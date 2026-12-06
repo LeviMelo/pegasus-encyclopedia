@@ -1,28 +1,44 @@
 ---
-// One shared hover tooltip for every chart: any element with data-tip shows its text.
+// One shared tooltip: any element with data-tip shows its text on hover or keyboard focus. On a touch screen the first
+// tap on a glossary term shows its definition and a second tap follows its link.
 ---
 <div class="chart-tip" id="chart-tip" role="tooltip"></div>
 <script is:inline>
   (function () {
     if (window.__tip) return; window.__tip = 1;
-    var tip = document.getElementById("chart-tip");
-    function show(e) {
-      var t = e.target.closest && e.target.closest("[data-tip]");
-      if (!t) { tip.classList.remove("on"); return; }
+    var tip = document.getElementById("chart-tip"), touch = false, shownFor = null;
+    function place(t, x0, y0) {
       tip.textContent = t.getAttribute("data-tip");
-      var x = e.clientX + 14, y = e.clientY + 14;
+      var x = x0 + 14, y = y0 + 14;
       tip.classList.add("on");
       var w = tip.offsetWidth, h = tip.offsetHeight;
-      if (x + w > innerWidth - 8) x = e.clientX - w - 14;
-      if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+      if (x + w > innerWidth - 8) x = Math.max(8, x0 - w - 14);
+      if (y + h > innerHeight - 8) y = y0 - h - 14;
       tip.style.left = x + "px"; tip.style.top = y + "px";
     }
-    document.addEventListener("pointermove", show);
-    document.addEventListener("pointerleave", function () { tip.classList.remove("on"); });
+    function hide() { tip.classList.remove("on"); shownFor = null; }
+    document.addEventListener("pointermove", function (e) {
+      if (e.pointerType === "touch") return;
+      var t = e.target.closest && e.target.closest("[data-tip]");
+      if (!t) { hide(); return; }
+      place(t, e.clientX, e.clientY); shownFor = t;
+    });
+    document.addEventListener("pointerdown", function (e) { touch = e.pointerType === "touch" || e.pointerType === "pen"; });
+    document.addEventListener("click", function (e) {
+      var t = e.target.closest && e.target.closest("[data-tip]");
+      if (!t) { hide(); return; }
+      if (touch && shownFor !== t) {
+        if (t.matches("a.term")) e.preventDefault();
+        var r = t.getBoundingClientRect(); place(t, r.left, r.bottom); shownFor = t;
+      }
+    }, true);
+    document.addEventListener("pointerleave", hide);
+    addEventListener("scroll", function () { if (touch) hide(); }, { passive: true });
     document.addEventListener("focusin", function (e) {
       var t = e.target.closest && e.target.closest("[data-tip]");
-      if (!t) return; var r = t.getBoundingClientRect();
-      show({ target: t, clientX: r.right, clientY: r.bottom });
+      if (!t || touch) return; var r = t.getBoundingClientRect();
+      place(t, r.left, r.bottom); shownFor = t;
     });
+    document.addEventListener("focusout", hide);
   })();
 </script>

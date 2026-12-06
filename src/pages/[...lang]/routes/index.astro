@@ -2,6 +2,9 @@
 import { bothLangs, i18n } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
+import DatasetPicker from "../../../components/DatasetPicker.astro";
+import Term from "../../../components/Term.astro";
+import Shows from "../../../components/Shows.astro";
 import Missing from "../../../components/Missing.astro";
 import Conn from "../../../components/Conn.astro";
 import { connected, datasets, systems, optional, md, linkTitle } from "../../../lib/data";
@@ -15,17 +18,16 @@ const sysCodes = systems().map((s: any) => s.code as string);
 const neSys = (n: any) => { const w = new Set(String(n.want ?? "").split(/[^A-Za-z0-9]+/)); return sysCodes.filter((c) => w.has(c)).join(" "); };
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
-<Base title={tr("Routes between datasets", "Rotas entre bases")} nav="routes">
-  <div class="page-head"><h1>{tr("Connect two datasets", "Conectar duas bases")}</h1></div>
-  <p class="lede">{tr("How to get from one dataset to another, hop by hop. A route through shared identifiers or a judged linkage joins records; a route through a shared classification or a place only lets you compare aggregates. Treating the second as the first is an ecological inference passed off as an individual one.", "Como ir de uma base a outra, passo a passo. Uma rota por identificadores compartilhados ou por uma vinculação avaliada liga registros; uma rota por uma classificação compartilhada ou por um lugar só permite comparar agregados. Tratar a segunda como se fosse a primeira é fazer passar uma inferência ecológica por uma individual.")}</p>
-  <p class="legend" style="margin:0.4rem 0 1.4rem"><Conn level="record" label={tr("record level", "nível de registro")} /> <Conn level="aggregate" label={tr("aggregates only", "somente agregados")} /></p>
+<Base title={tr("Route between two datasets", "Rota entre duas bases")} nav="routes">
+  <div class="page-head"><h1>{tr("Route between two datasets", "Rota entre duas bases")}</h1></div>
+  <Shows>{tr("This page answers, for any two datasets you choose, whether their records can be joined and through what, step by step, and by which codes or places their counts can be compared.", "Esta página responde, para quaisquer duas bases que você escolher, se seus registros podem ser ligados e por meio de quê, passo a passo, e por quais códigos ou lugares suas contagens podem ser comparadas.")}</Shows>
+  <p class="small muted" style="max-width:var(--measure)">{pt ? <>Um passo por <Term k="key">identificador compartilhado</Term> ou por <Term k="linkage">vinculação de registros</Term> liga registros; um passo por um código ou lugar comum só permite <Term k="aggregate">comparar contagens</Term>. Tratar o segundo como o primeiro é fazer passar uma inferência ecológica por uma individual.</> : <>A step through a <Term k="key">shared identifier</Term> or a <Term k="linkage" /> joins records; a step through a shared code or place only lets you <Term k="aggregate">compare counts</Term>. Treating the second as the first passes an ecological inference off as an individual one.</>}</p>
+  <p class="legend" style="margin:0.4rem 0 1rem"><Conn level="record" label={tr("joins records", "liga registros")} /> <Conn level="aggregate" label={tr("compares counts only", "só compara contagens")} /></p>
   {!connected() || !g ? <Missing what={tr("the connections between datasets", "as conexões entre bases")} table="subjects" /> : (
     <>
-      <form class="filter-row" id="route-form" onsubmit="return false">
-        <label class="small" for="from">{tr("From", "De")}</label>
-        <select id="from">{ds.map((d) => <option value={d.code}>{d.code}: {name(d)}</option>)}</select>
-        <label class="small" for="to">{tr("to", "para")}</label>
-        <select id="to">{ds.map((d) => <option value={d.code}>{d.code}: {name(d)}</option>)}</select>
+      <form class="pick-row" id="route-form" onsubmit="return false" style="margin-bottom:1rem">
+        <DatasetPicker id="from" label={tr("First dataset", "Primeira base")} />
+        <DatasetPicker id="to" label={tr("Second dataset", "Segunda base")} />
       </form>
       <div id="route-out" aria-live="polite"></div>
       <script is:inline type="application/json" id="graph-data" set:html={JSON.stringify(g)}></script>

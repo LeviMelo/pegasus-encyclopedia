@@ -2,6 +2,8 @@
 import { bothLangs, i18n } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
+import Term from "../../../components/Term.astro";
+import Shows from "../../../components/Shows.astro";
 import Missing from "../../../components/Missing.astro";
 import Verdict from "../../../components/Verdict.astro";
 import { links, connected, linkTitle, verdictOf } from "../../../lib/data";
@@ -14,7 +16,9 @@ const dsList = [...new Set(ls.flatMap((l: any) => [l.left, l.right]).filter(Bool
 const verdicts = [...new Set(ls.map((l: any) => l.best).filter(Boolean))].sort((a: any, b: any) => rank(b) - rank(a)) as string[];
 ---
 <Base title={tr("Record linkages", "Vinculações de registros")} nav="links">
-  <h1>{tr("Record linkages", "Vinculações de registros")}</h1>
+  <div class="page-head"><h1>{tr("Record linkages", "Vinculações de registros")}</h1></div>
+  <Shows>{tr("This page lists every record linkage: a way to pair the records of two datasets that share no identifier, with how reliable it was when tried.", "Esta página lista cada vinculação de registros: uma maneira de parear os registros de duas bases que não compartilham identificador, com quão confiável ela foi quando testada.")}</Shows>
+  <p class="small muted" style="max-width:var(--measure)">{pt ? <>Cada vinculação foi testada em <Term k="run">execuções</Term> por estado e período. Cada execução recebe um <Term k="verdict">veredito</Term> pela sua <Term k="chance-rate">taxa de acaso</Term> e pela sua <Term k="held-out">verificação reservada</Term>.</> : <>Each linkage was tried in <Term k="run">runs</Term> by state and period. Each run gets a <Term k="verdict" /> from its <Term k="chance-rate" /> and its <Term k="held-out" />.</>}</p>
   <p class="small muted">{tr("Where no identifier is shared, records of two datasets can be linked on what both state about the same person or event. Each linkage is judged by how often it matches by chance and how well its matches agree on facts held out of the matching. Open one to see the keys and every stored run.", "Onde não há identificador em comum, os registros de duas bases podem ser vinculados pelo que ambas declaram sobre a mesma pessoa ou o mesmo evento. Cada vinculação é julgada por quão frequentemente acerta por acaso e por quanto seus pares concordam em fatos deixados de fora do pareamento. Abra uma para ver as chaves e todas as execuções guardadas.")}</p>
   {!connected() ? <Missing what={tr("record linkages", "as vinculações de registros")} table="links" /> : (
     <>

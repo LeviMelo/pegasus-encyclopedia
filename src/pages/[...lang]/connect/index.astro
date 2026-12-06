@@ -4,6 +4,8 @@
 import { bothLangs } from "../../../lib/i18n";
 export const getStaticPaths = bothLangs;
 import Base from "../../../layouts/Base.astro";
+import HowToRead from "../../../components/HowToRead.astro";
+import Shows from "../../../components/Shows.astro";
 import { connections } from "../../../lib/connect";
 import { datasets, systems } from "../../../lib/data";
 import { i18n } from "../../../lib/i18n";
@@ -25,9 +27,14 @@ const mark = (r: any, cells: any[]) => (r.kind === "place" ? "" : cells.some((c)
 const tipOf = (r: any, code: string, cells: any[]) => `${r.label} · ${code}: ${cells.map((c) => c.column).join(", ")}` +
   (cells.some((c) => c.grain) ? `. ${cells[0].grain === "one" ? tr("one row per value", "uma linha por valor") : tr("many rows per value", "várias linhas por valor")}` : "") +
   (cells.some((c) => c.as_of) ? `. ${tr("Join as of the record's", "Unir conforme o")} ${cells.find((c) => c.as_of).as_of}` : "");
+// a worked reading: the CNES row, SIH.RD column when both exist, else the first key row's first cell
+const jmRow = rows.find((r: any) => r.kind === "key" && r.label === "CNES") ?? rows.find((r: any) => r.kind === "key");
+const jmDs = jmRow ? (jmRow.cells["SIH.RD"] ? "SIH.RD" : Object.keys(jmRow.cells)[0]) : null;
+const jmEx = jmRow && jmDs ? { key: jmRow.label, ds: jmDs, col: jmRow.cells[jmDs][0].column, n: Object.keys(jmRow.cells).length } : null;
 ---
 <Base title={tr("Join matrix", "Matriz de ligação")} nav="connect" description={tr("Which identifiers and places each dataset carries, so you can see what joins to what.", "Quais identificadores e lugares cada base carrega, para ver o que se liga a quê.")}>
-  <div class="page-head"><h1>{tr("Join matrix: identifiers × datasets", "Matriz de ligação: identificadores × bases")}</h1></div>
+  <div class="page-head"><h1>{tr("Join matrix", "Matriz de ligação")}</h1></div>
+  <Shows>{tr("This page shows, for every identifier (AIH, CNES, CNS…) and every place code, the datasets that carry it, so you can see which datasets can be joined through it.", "Esta página mostra, para cada identificador (AIH, CNES, CNS…) e cada código de lugar, as bases que o trazem, para ver quais bases podem ser ligadas por ele.")}</Shows>
   <p class="lede">{tr("Across a row: every dataset you can join through that identifier. Down a column: everything a dataset can be joined by. Record keys join records; places only let you compare aggregates.", "Ao longo de uma linha: todas as bases que se ligam por aquele identificador. Ao longo de uma coluna: tudo pelo que uma base pode ser ligada. Chaves de registro unem registros; lugares só permitem comparar agregados.")}</p>
   <div class="filter-row">
     <button class="btn" type="button" id="jm-toggle" aria-pressed="false">{tr("Collapse to systems", "Agrupar por sistema")}</button>
@@ -39,6 +46,7 @@ const tipOf = (r: any, code: string, cells: any[]) => `${r.label} · ${code}: ${
       <span class="faint">·t = {tr("join as of the record's date", "unir pela data do registro")}</span>
     </span>
   </div>
+  {jmEx && <HowToRead>{tr(`the ${jmEx.key} row, ${jmEx.ds} column: ${jmEx.ds}'s column ${jmEx.col} holds the ${jmEx.key} code, so ${jmEx.ds} records can be joined to every other dataset marked in the ${jmEx.key} row (${jmEx.n} in all). Reading down a column instead lists everything one dataset can be joined by. "1" means one row per value; "n", many rows per value, so a join repeats rows.`, `a linha ${jmEx.key}, coluna ${jmEx.ds}: a coluna ${jmEx.col} da ${jmEx.ds} traz o código ${jmEx.key}, então registros da ${jmEx.ds} podem ser ligados a todas as outras bases marcadas na linha ${jmEx.key} (${jmEx.n} ao todo). Lendo uma coluna de cima a baixo, vê-se tudo pelo que uma base pode ser ligada. "1" quer dizer uma linha por valor; "n", várias linhas por valor, então a ligação repete linhas.`)}</HowToRead>}
   <p class="tiny muted" style="margin:0 0 0.3rem">{tr(`${used.size} datasets in ${sysOrder.length} systems: the grid scrolls sideways; the button above groups it by system to fit one screen.`, `${used.size} bases em ${sysOrder.length} sistemas: a grade rola para o lado; o botão acima a agrupa por sistema para caber numa tela.`)}</p>
   <div class="matrix-wrap">
     <table class="matrix" id="jm">

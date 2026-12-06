@@ -13,8 +13,7 @@ const { tr, h, fmt, en } = i18n(Astro.url);
 const { l } = Astro.params;
 const vs = variables().filter((v) => letter(v.name) === l).sort((a, b) => a.name.localeCompare(b.name));
 ---
-<Base title={`${tr("Columns", "Colunas")}: ${l === "0" ? tr("other", "outras") : l}`} nav="variables">
-  <div class="crumbs"><a href={h("/variables/")}>{tr("Columns", "Colunas")}</a> / {l === "0" ? tr("other", "outras") : l}</div>
+<Base title={`${tr("Columns", "Colunas")}: ${l === "0" ? tr("other", "outras") : l}`} nav="variables" crumb={l === "0" ? tr("other", "outras") : l}>
   <div class="page-head"><h1>{tr("Columns starting with", "Colunas que começam com")} {l === "0" ? tr("a digit or symbol", "um dígito ou símbolo") : l}</h1><span class="faint small">{fmt(vs.length)}</span></div>
   <div class="filter-row">
     <input type="search" id="lq" placeholder={tr("Filter by name or meaning", "Filtrar por nome ou significado")} aria-label={tr("Filter columns", "Filtrar colunas")} />

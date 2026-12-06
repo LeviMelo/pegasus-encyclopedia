@@ -1,0 +1,13 @@
+---
+// A term's first use on a page: the glossary's definition on hover, focus or first tap; a second tap (or a click)
+// opens the term in the glossary.
+import { glossary } from "../lib/glossary";
+import { i18n } from "../lib/i18n";
+interface Props { k: string }
+const { k } = Astro.props;
+const { pt, h } = i18n(Astro.url);
+const e = glossary(k);
+if (!e) throw new Error(`glossary: no term "${k}"`);
+const has = Astro.slots.has("default");
+---
+<a class="term" href={h(`/guide/glossary/#${k}`)} data-tip={pt ? e.ptDef : e.enDef}>{has ? <slot /> : pt ? e.pt : e.en}</a>

@@ -6,6 +6,7 @@
 import { connections, routeHref } from "../lib/connect";
 import { systems } from "../lib/data";
 import { i18n } from "../lib/i18n";
+import HowToRead from "./HowToRead.astro";
 interface Props { compact?: boolean }
 const { compact = false } = Astro.props;
 const { pt, tr, h } = i18n(Astro.url);
@@ -37,13 +38,30 @@ const L = {
   key: tr("shared record key", "chave de registro compartilhada"), link: tr("judged record linkage (viable or with caution)", "vinculação de registros avaliada (viável ou com cautela)"),
   agg: tr("aggregate only: a shared classification or place", "só agregados: classificação ou lugar compartilhado"),
 };
+// a worked reading of one real cell: the first record-level pair among the best-known systems
+const EX = [["SIH", "CNES"], ["SIH", "SIM"], ["SIM", "SINASC"]];
+let ex: { a: string; b: string; n: number; level: string; how: string } | null = null;
+for (const [a, b] of EX) {
+  const c = cell(a, b);
+  if (c && ["key", "link"].includes(c.level)) {
+    const p = c.pairs.find((p: any) => p.how.some((x: any) => x.kind === "key" || x.kind === "link"));
+    const x = p?.how.find((x: any) => x.kind === "key" || x.kind === "link");
+    ex = { a, b, n: recCount(c), level: c.level, how: x ? (x.kind === "key" ? x.name : x.name) : "" };
+    break;
+  }
+}
+const pairsAll = order.flatMap((a) => order.map((b) => [a, b]));
+const aggEx = pairsAll.find(([a, b]) => a !== b && !aggOnly.has(a) && !aggOnly.has(b) && cell(a, b)?.level === "aggregate") ?? pairsAll.find(([a, b]) => a !== b && cell(a, b)?.level === "aggregate");
 ---
 <div class="sysmatrix" data-sysmatrix>
   <div class="matrix-legend">
     <span><i class="rec"></i>{L.key}</span><span><i class="link"></i>{L.link}</span><span><i class="agg"></i>{L.agg}</span>
     <span><i class="none"></i>{tr("no declared connection", "nenhuma conexão declarada")}</span><span><i class="self"></i>{tr("same system, its datasets not joined", "mesmo sistema, bases não ligadas")}</span>
-    <span class="faint">{tr("The number is the dataset pairs that join at record level; on the diagonal, pairs within one system. Click a cell for the pairs and their routes.", "O número é o de pares de bases que se ligam no nível de registro; na diagonal, pares dentro de um sistema. Clique numa célula para ver os pares e suas rotas.")}</span>
+    <span class="faint">{tr("The number in a cell counts the pairs of datasets whose records can be joined; on the diagonal, pairs inside one system.", "O número numa célula conta os pares de bases cujos registros podem ser ligados; na diagonal, pares dentro de um mesmo sistema.")}</span>
   </div>
+  {ex && <HowToRead>{pt
+    ? <>a linha {ex.a}, coluna {ex.b}, mostra {ex.n}: {ex.n} pares de uma base do {ex.a} com uma base do {ex.b} ligam registros ({ex.level === "key" ? `pelo identificador compartilhado ${ex.how}` : `pela vinculação ${ex.how}`}), então um registro de um lado pode ser seguido até o outro. {aggEx && <>Uma célula âmbar, como {aggEx[0]} × {aggEx[1]}, significa que só as contagens podem ser comparadas, por um código ou lugar comum. </>}Clique numa célula para ver os pares de bases e abrir a rota de cada um.</>
+    : <>the {ex.a} row, {ex.b} column shows {ex.n}: {ex.n} pairs of an {ex.a} dataset and a {ex.b} dataset join records ({ex.level === "key" ? `through the shared identifier ${ex.how}` : `through the linkage ${ex.how}`}), so a record on one side can be followed to the other. {aggEx && <>An amber cell, such as {aggEx[0]} × {aggEx[1]}, means only counts can be compared, through a shared code or place. </>}Click a cell to list the dataset pairs and open the route for each.</>}</HowToRead>}
   {aggOnly.size > 0 && <p class="small" style="margin:0.2rem 0 0.4rem"><button class="btn" type="button" data-agg-toggle aria-pressed="false"
     data-show={tr(`Show the ${aggOnly.size} systems linked only through aggregates`, `Mostrar os ${aggOnly.size} sistemas ligados só por agregados`)}
     data-hide={tr(`Hide the ${aggOnly.size} systems linked only through aggregates`, `Ocultar os ${aggOnly.size} sistemas ligados só por agregados`)}>{tr(`Show the ${aggOnly.size} systems linked only through aggregates`, `Mostrar os ${aggOnly.size} sistemas ligados só por agregados`)}</button></p>}

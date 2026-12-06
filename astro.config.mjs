@@ -10,8 +10,9 @@ export default defineConfig({
   redirects: Object.fromEntries(Object.entries({
     linkages: "links", linkage: "links", link: "links", vocabulary: "vocabularies", subject: "subjects",
     dataset: "datasets", system: "systems", columns: "variables", column: "variables", variable: "variables",
-    route: "routes", code: "codes", lookup: "codes", guides: "guide", edition: "editions", cite: "about",
+    route: "routes", code: "codes", guides: "guide", edition: "editions", cite: "about",
     crosswalk: "crosswalks", bridges: "crosswalks", geography: "context", "open-questions": "questions",
-  }).map(([from, to]) => [`/${from}/`, `/pegasus-encyclopedia/${to}/`])),
+    topic: "topics", themes: "topics", glossary: "guide/glossary", combining: "combine", "connect/systems": "combine",
+  }).flatMap(([from, to]) => [[`/${from}/`, `/pegasus-encyclopedia/${to}/`], [`/pt/${from}/`, `/pegasus-encyclopedia/pt/${to}/`]])),
   vite: { build: { chunkSizeWarningLimit: 2000 } },
 });

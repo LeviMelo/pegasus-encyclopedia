@@ -1,0 +1,6 @@
+---
+// "How to read this": under every chart, matrix and grid, one line with a worked reading of one real cell (§11.4).
+import { i18n } from "../lib/i18n";
+const { tr } = i18n(Astro.url);
+---
+<p class="how-read" data-pagefind-ignore><b>{tr("How to read this:", "Como ler:")}</b> <slot /></p>

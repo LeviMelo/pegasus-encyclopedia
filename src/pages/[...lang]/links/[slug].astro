@@ -1,6 +1,9 @@
 ---
 import { withLangs, i18n } from "../../../lib/i18n";
 import Base from "../../../layouts/Base.astro";
+import Term from "../../../components/Term.astro";
+import HowToRead from "../../../components/HowToRead.astro";
+import Shows from "../../../components/Shows.astro";
 import Verdict from "../../../components/Verdict.astro";
 import VerdictChart from "../../../components/VerdictChart.astro";
 import { links, loadFresh, optional, linkTitle, verdictOf } from "../../../lib/data";
@@ -34,16 +37,20 @@ const title = linkTitle(l.name);
 const tally = Object.entries(l.tally ?? {}).sort((a: any, b: any) => rank(b[0]) - rank(a[0]));
 const n = (x: number | null | undefined) => (x == null ? "" : String(x));
 ---
-<Base title={title} description={undefined} index kind={tr("Linkage", "Vinculação")} nav="links">
-  <div class="crumbs sans" data-pagefind-ignore><a href={h("/links/")}>{tr("Record linkages", "Vinculações de registros")}</a> / <span class="mono">{l.name}</span></div>
+<Base title={title} description={undefined} index kind={tr("Linkage", "Vinculação")} nav="links" crumb={title}>
   <h1 data-pagefind-meta="title" data-pagefind-weight="8"><span {...en()}>{title}</span> <span class="mono muted" style="font-size:0.9rem;font-weight:400">{l.name}</span></h1>
+  <Shows>{tr("This page shows one record linkage: which records of the two datasets it pairs, on what facts, and how reliable each of its runs was.", "Esta página mostra uma vinculação de registros: quais registros das duas bases ela pareia, por quais fatos, e quão confiável foi cada uma de suas execuções.")}</Shows>
+  <div class="in-short">
+    <p><b>{tr("Summary", "Resumo")}:</b> {pt ? <>{l.left ?? l.left_dataset} e {l.right ?? l.right_dataset} não compartilham identificador; esta <Term k="linkage">vinculação</Term> pareia {l.same_event ? "registros do mesmo evento" : "dois eventos da mesma pessoa"} pelos fatos que os dois declaram.</> : <>{l.left ?? l.left_dataset} and {l.right ?? l.right_dataset} share no identifier; this <Term k="linkage" /> pairs {l.same_event ? "records of the same event" : "two events of the same person"} on facts both state.</>}{" "}
+      {runs.length > 0 ? <>{tr(`It has been tried in ${runs.length} `, `Foi testada em ${runs.length} `)}<Term k="run">{tr(runs.length === 1 ? "run" : "runs", runs.length === 1 ? "execução" : "execuções")}</Term>{tally.length > 0 && <> ({tally.map(([k, c], i) => <>{i > 0 && ", "}{c} <Verdict v={k} /></>)})</>}. {tr("Whether you can rely on it depends on your state and years: find them in the runs below.", "Se você pode confiar nela depende do seu estado e dos seus anos: procure-os nas execuções abaixo.")}</> : tr("No run of it is stored, so its reliability is unknown.", "Nenhuma execução está guardada, então sua confiabilidade é desconhecida.")}</p>
+  </div>
   {"parameters" in l && l.description && <p style="max-width:70ch" {...en()}>{l.description}</p>}
   <dl class="facts" data-pagefind-ignore>
     <div><dt>{tr("From", "De")}</dt><dd>{l.left ? <a class="mono" href={h(`/datasets/${l.left}/`)}>{l.left}</a> : l.left_dataset} <span class="muted">{dsName(l.left, l.left_name)}</span></dd></div>
     <div><dt>{tr("To", "Para")}</dt><dd>{l.right ? <a class="mono" href={h(`/datasets/${l.right}/`)}>{l.right}</a> : l.right_dataset} <span class="muted">{dsName(l.right, l.right_name)}</span></dd></div>
     <div><dt>{tr("Joins", "Liga")}</dt><dd>{l.same_event ? tr("the same event on both sides", "o mesmo evento nos dois lados") : tr("the same person, in two events", "a mesma pessoa, em dois eventos")}</dd></div>
-    <div><dt>{stale ? tr("Best verdict found (not recomputed)", "Melhor veredito encontrado (não recalculado)") : tr("Best verdict", "Melhor veredito")}</dt><dd style={stale ? "opacity:0.7" : undefined}><Verdict v={l.best} />{stale && <span class="small muted"> {tr("historical", "histórico")}</span>}</dd></div>
-    <div><dt>{tr("Runs", "Execuções")}</dt><dd>{runs.length}, {nowCurrent} {tr("current", "atuais")}{tally.length > 0 && <span class="small muted"> ({tally.map(([k, c]) => `${c} ${verdictOf(k, pt)?.label.toLowerCase()}`).join(", ")})</span>}</dd></div>
+    <div><dt><Term k="verdict">{tr("Best verdict", "Melhor veredito")}</Term></dt><dd style={stale ? "opacity:0.7" : undefined}><Verdict v={l.best} />{stale && <span class="small muted"> {tr("on an earlier version of the data", "numa versão anterior dos dados")}</span>}</dd></div>
+    <div><dt>{tr("Runs", "Execuções")}</dt><dd>{runs.length}{nowCurrent > 0 && nowCurrent < runs.length && <>, {nowCurrent} {tr("on today's data", "sobre os dados de hoje")}</>}{tally.length > 0 && <span class="small muted"> ({tally.map(([k, c]) => `${c} ${verdictOf(k, pt)?.label.toLowerCase()}`).join(", ")})</span>}</dd></div>
   </dl>
   {vb && cb && (
     <p class="small muted" style="margin-top:0.6rem">
@@ -53,7 +60,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
       )}
     </p>
   )}
-  {(l.left_where || l.right_where) && <p class="small muted">{tr("Records read: ", "Registros lidos: ")}{l.left_where && <>{tr("from", "de")} {l.left}, <code>{l.left_where}</code></>}{l.left_where && l.right_where && "; "}{l.right_where && <>{tr("from", "de")} {l.right}, <code>{l.right_where}</code></>}.</p>}
+  {(l.left_where || l.right_where) && <p class="small muted">{tr("Records used: ", "Registros usados: ")}{l.left_where && <>{tr("from", "de")} {l.left}, <code>{l.left_where}</code></>}{l.left_where && l.right_where && "; "}{l.right_where && <>{tr("from", "de")} {l.right}, <code>{l.right_where}</code></>}.</p>}
 
   <div class="section-head"><h2>{tr("Keys and passes", "Chaves e passagens")}</h2><span class="aside">{tr("strictest pass first; a pair matched earlier is not offered to a later pass", "da passagem mais estrita à menos; um par pareado antes não é oferecido a uma passagem posterior")}</span></div>
   {l.passes.length === 0 ? <p class="muted small">{tr("This linkage declares no deterministic pass", "Esta vinculação não declara passagem determinística")}{l.compared ? tr("; it compares records probabilistically", "; ela compara os registros de forma probabilística") : ""}.</p> : (
@@ -70,17 +77,17 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
     <p class="small muted">{tr("Held-out checks (never used to match): ", "Verificações reservadas (nunca usadas no pareamento): ")}<span {...en()}>{l.validations.join("; ")}</span>.</p>
   )}
 
-  <div class="section-head"><h2>{tr("Runs", "Execuções")}</h2><span class="aside">{tr("each row is one stored run: a period and place, under the codes it was restricted to", "cada linha é uma execução guardada: um período e um lugar, sob os códigos a que foi restrita")}</span></div>
+  <div class="section-head"><h2>{tr("Runs", "Execuções")}</h2><span class="aside">{tr("one row per run: a period and a place, and the codes it was limited to", "uma linha por execução: um período e um lugar, e os códigos a que foi limitada")}</span></div>
   {stale && (() => { const best = [...runs].sort((x: any, y: any) => rank(y.verdict) - rank(x.verdict) || (y.pairs ?? 0) - (x.pairs ?? 0))[0];
-    return best && <p class="small" style="margin:0 0 0.4rem"><b>{tr("No run is on current inputs.", "Nenhuma execução está sobre as entradas atuais.")}</b> {tr("The best historical run:", "A melhor execução histórica:")} <Verdict v={best.verdict} /> <span class="mono">{placeOf(best)} {yearsOf(best)}</span>, {fmt(best.pairs)} {tr("pairs compared", "pares comparados")}.</p>; })()}
-  {stale && <p class="note">{tr("These runs were made under earlier inputs or an earlier version of this linkage, and are recomputed before use. Read the verdicts as the record of what was found, not as today's result.", "Estas execuções foram feitas com entradas anteriores ou com uma versão anterior desta vinculação, e são recalculadas antes do uso. Leia os vereditos como o registro do que foi encontrado, não como o resultado de hoje.")}</p>}
+    return best && <p class="small" style="margin:0 0 0.4rem">{tr("Best run:", "Melhor execução:")} <Verdict v={best.verdict} /> <span class="mono">{placeOf(best)} {yearsOf(best)}</span>, {fmt(best.pairs)} {tr("pairs compared", "pares comparados")}.</p>; })()}
+  {stale && <p class="note">{tr("These runs were made on an earlier version of the data or of this linkage. Their verdicts record what was found then; pegasus_data recomputes a linkage before using it.", "Estas execuções foram feitas numa versão anterior dos dados ou desta vinculação. Seus vereditos registram o que foi encontrado então; o pegasus_data recalcula a vinculação antes de usá-la.")}</p>}
   {runs.length === 0 ? <p class="muted small">{tr("No run is stored for this linkage.", "Nenhuma execução está guardada para esta vinculação.")}</p> : (
     <>
       <form class="filter-row" onsubmit="return false">
         <input id="rn-q" type="search" placeholder={tr("Filter by period, place or code", "Filtrar por período, lugar ou código")} aria-label={tr("Filter runs", "Filtrar execuções")} />
         <select id="rn-v" aria-label={tr("Verdict", "Veredito")}><option value="">{tr("Any verdict", "Qualquer veredito")}</option>{verdictsHere.map((v) => <option value={v}>{verdictOf(v, pt)?.label}</option>)}</select>
         <select id="rn-g" aria-label={tr("Geography", "Geografia")}><option value="">{tr("Any geography", "Qualquer geografia")}</option>{geos.map((g) => <option value={g}>{g}</option>)}</select>
-        <label class="small"><input id="rn-c" type="checkbox" /> {tr("current only", "apenas atuais")}</label>
+        <label class="small"><input id="rn-c" type="checkbox" /> {tr("on today's data only", "apenas sobre os dados de hoje")}</label>
         <span class="count" id="rn-n"></span>
         <span class="spacer"></span>
         <button type="button" class="btn" data-csv="rn-table" data-name={l.name + "-runs"}>{tr("Export CSV", "Exportar CSV")}</button>
@@ -94,11 +101,11 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
             <th data-sort>{tr("Restricted to codes", "Restrita aos códigos")}</th>
             <th data-sort="num">{tr("Verdict", "Veredito")}</th>
             <th>{tr("Why", "Por quê")}</th>
-            <th class="num" data-sort="num">{tr("Chance (upper 95%)", "Acaso (limite 95%)")}</th>
-            <th class="num" data-sort="num">{tr("Held-out agreement", "Concordância reservada")}</th>
+            <th class="num" data-sort="num"><Term k="chance-rate">{tr("Chance (upper 95%)", "Acaso (limite 95%)")}</Term></th>
+            <th class="num" data-sort="num"><Term k="held-out">{tr("Held-out agreement", "Concordância reservada")}</Term></th>
             <th class="num" data-sort="num">{tr("Pairs compared", "Pares comparados")}</th>
             <th class="num" data-sort="num">{tr("Linked share", "Parcela vinculada")}</th>
-            <th data-sort>{tr("Current", "Atual")}</th>
+            <th data-sort>{tr("On today's data", "Dados de hoje")}</th>
           </tr></thead>
           <tbody>{[...runs].sort((a: any, b: any) => (a.selected_nothing ? 1 : 0) - (b.selected_nothing ? 1 : 0) || (b.current ? 1 : 0) - (a.current ? 1 : 0) || rank(b.verdict) - rank(a.verdict) || (b.pairs ?? 0) - (a.pairs ?? 0)).map((r: any) => (
             <tr data-v={r.selected_nothing ? "" : r.verdict ?? ""} data-g={geoKey(r) ?? ""} data-cur={r.current ? "1" : "0"} data-f={`${yearsOf(r)} ${placeOf(r)} ${codesOf(r).join(" ")} ${r.method ?? ""}`.toLowerCase()}>
@@ -112,13 +119,14 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
               <td class="num" data-label={tr("Held-out agreement", "Concordância reservada")} data-v={n(r.held_out_percent)} data-csv={n(r.held_out_percent)}>{pct(r.held_out_percent)}</td>
               <td data-label={tr("Pairs compared", "Pares comparados")} class="num" data-v={n(r.pairs)} data-csv={n(r.pairs)}>{fmt(r.pairs)}</td>
               <td class="num" data-label={tr("Linked share", "Parcela vinculada")} data-v={n(r.linked_share)} data-csv={n(r.linked_share == null ? null : Math.round(r.linked_share * 1000) / 10)}>{r.linked_share == null ? "—" : `${Math.round(r.linked_share * 1000) / 10}%`}</td>
-              <td class="opt-sm small" data-label={tr("Current", "Atual")} data-csv={r.current ? "yes" : "no"}>{r.current ? tr("yes", "sim") : tr("no", "não")}</td>
+              <td class="opt-sm small" data-label={tr("On today's data", "Dados de hoje")} data-csv={r.current ? "yes" : "no"}>{r.current ? tr("yes", "sim") : tr("no", "não")}</td>
             </tr>
           ))}</tbody>
         </table>
         {runs.length > 10 && <p class="sm-only-block"><button class="btn" type="button" onclick="document.getElementById('rn-table').classList.remove('fold-sm');this.parentNode.remove()">{tr(`Show all ${runs.length} runs`, `Mostrar as ${runs.length} execuções`)}</button></p>}
       </div>
       <p class="tiny muted" style="margin-top:0.4rem">{structured ? tr("Years and place are each side's; an arrow separates the left side from the right when they differ. A run that selected no records on a side is no evidence and is listed last. The linked share", "Anos e lugar são os de cada lado; uma seta separa o lado esquerdo do direito quando diferem. Uma execução que não selecionou registros num lado não é evidência e vem por último. A parcela vinculada") + (pt ? " é a parte dos registros do lado esquerdo que encontrou par. No CSV, a parcela é uma porcentagem." : " is the part of the left-hand records that found a partner. In the CSV the share is a percentage.") : tr("Period and geography are shown exactly as the map stores them. The linked share is the part of the left-hand records that found a partner. In the CSV the share is a percentage.", "Período e geografia aparecem exatamente como o mapa os guarda. A parcela vinculada é a parte dos registros do lado esquerdo que encontrou par. No CSV, a parcela é uma porcentagem.")}{empties > 0 && ` ${empties} ${tr(empties === 1 ? "run selected no records." : "runs selected no records.", empties === 1 ? "execução não selecionou registros." : "execuções não selecionaram registros.")}`}</p>
+      {(() => { const r = runs.find((x: any) => !x.selected_nothing && x.verdict && x.chance_upper95_percent != null); return r && <HowToRead>{tr(`the row for ${placeOf(r)}, ${yearsOf(r)}: run on a shifted copy where no true pair exists, the matching paired at most ${pct(r.chance_upper95_percent)} of records by chance (lower is better); ${r.held_out_percent == null ? "no held-out check compared enough pairs" : `${pct(r.held_out_percent)} of its pairs agreed on facts not used to match them (higher is better)`}; so the run was judged "${verdictOf(r.verdict, false)?.label.toLowerCase()}".`, `a linha de ${placeOf(r)}, ${yearsOf(r)}: numa cópia deslocada, onde não existe par verdadeiro, o pareamento ligou no máximo ${pct(r.chance_upper95_percent)} dos registros por acaso (quanto menor, melhor); ${r.held_out_percent == null ? "nenhuma verificação reservada comparou pares suficientes" : `${pct(r.held_out_percent)} dos pares concordaram em fatos não usados no pareamento (quanto maior, melhor)`}; por isso a execução foi julgada "${verdictOf(r.verdict, true)?.label.toLowerCase()}".`)}</HowToRead>; })()}
       {/* A state x year verdict heatmap waits for the map's structured run columns: a run's period and geography are
           strings today ("2019-2019-2020", "AC-BR") and this page does not parse them. */}
 

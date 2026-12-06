@@ -8,13 +8,15 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 <Base title="Page not found / Página não encontrada">
   <div id="nf">
     <h1>No page at this address <span class="faint" style="font-weight:400">· Nenhuma página neste endereço</span></h1>
-    <p class="lede">The address may be mistyped, or the page may belong to an earlier edition. Use the box above, or one of these:
-      <br /><span lang="pt-BR">O endereço pode estar errado, ou a página pode ser de uma edição anterior. Use a caixa acima, ou uma destas:</span></p>
+    <p class="lede">The address may be mistyped, or the page may have moved in a later edition. Search with the box at the top of the page, or start from one of these:
+      <br /><span lang="pt-BR">O endereço pode estar errado, ou a página pode ter mudado numa edição posterior. Busque com a caixa no topo da página, ou comece por uma destas:</span></p>
     <ul class="plain chips">
-      <li><a class="chip" href={`${BASE}/datasets/`}>Find datasets / Encontrar bases</a></li>
-      <li><a class="chip" href={`${BASE}/codes/`}>Look up a code / Consultar código</a></li>
-      <li><a class="chip" href={`${BASE}/connect/`}>Join matrix / Matriz de ligação</a></li>
-      <li><a class="chip" href={`${BASE}/variables/`}>Columns / Colunas</a></li>
+      <li><a class="chip" href={`${BASE}/`}>Home / Início</a></li>
+      <li><a class="chip" href={`${BASE}/datasets/`}>Datasets / Bases de dados</a></li>
+      <li><a class="chip" href={`${BASE}/topics/`}>Topics / Temas</a></li>
+      <li><a class="chip" href={`${BASE}/lookup/`}>Codes and columns / Códigos e colunas</a></li>
+      <li><a class="chip" href={`${BASE}/combine/`}>Combining datasets / Combinar bases</a></li>
+      <li><a class="chip" href={`${BASE}/guide/`}>Guide / Guia</a></li>
     </ul>
   </div>
 </Base>

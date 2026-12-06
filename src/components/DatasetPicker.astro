@@ -1,0 +1,48 @@
+---
+// A dataset chooser (§11.3): readable names grouped by system ("SIM — Mortality Information System" › "Death
+// certificate (SIM.DO)"), with a box above it that narrows the list as you type.
+import { datasets, systems } from "../lib/data";
+import { i18n } from "../lib/i18n";
+interface Props { id: string; name?: string; label: string; selected?: string }
+const { id, name, label, selected } = Astro.props;
+const { tr, name: nm } = i18n(Astro.url);
+const sys = systems();
+const ds = datasets();
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const groups = sys.map((s: any) => ({ s, items: ds.filter((d: any) => d.system === s.code).sort((a: any, b: any) => a.code.localeCompare(b.code)) })).filter((g: any) => g.items.length);
+---
+<div class="ds-picker" data-ds-picker>
+  <label for={id}>{label}</label>
+  <input type="search" class="ds-filter" placeholder={tr("Type to narrow: death, dengue, SIH…", "Digite para filtrar: óbito, dengue, SIH…")} aria-label={`${label}: ${tr("type to narrow the list", "digite para filtrar a lista")}`} autocomplete="off" />
+  <select id={id} name={name}>
+    {groups.map((g: any) => (
+      <optgroup label={`${g.s.code} — ${nm(g.s)}`}>
+        {g.items.map((d: any) => <option value={d.code} selected={d.code === selected} data-f={fold(`${d.code} ${d.translated_name ?? ""} ${d.official_name ?? ""} ${g.s.translated_name ?? ""} ${g.s.official_name ?? ""}`)}>{nm(d)} ({d.code}){d.year_min ? `, ${d.year_min}–${d.year_max}` : ""}</option>)}
+      </optgroup>
+    ))}
+  </select>
+  <span class="ds-none tiny" hidden>{tr("No dataset matches; clear the box to see them all.", "Nenhuma base corresponde; limpe a caixa para ver todas.")}</span>
+</div>
+<script>
+  const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  for (const p of document.querySelectorAll<HTMLElement>("[data-ds-picker]")) {
+    if (p.dataset.ready) continue; p.dataset.ready = "1";
+    const box = p.querySelector<HTMLInputElement>(".ds-filter")!, sel = p.querySelector("select")!, none = p.querySelector<HTMLElement>(".ds-none")!;
+    box.addEventListener("input", () => {
+      const words = fold(box.value).split(/\s+/).filter(Boolean);
+      let first: HTMLOptionElement | null = null, n = 0;
+      for (const g of sel.querySelectorAll("optgroup")) {
+        let any = false;
+        for (const o of g.querySelectorAll("option")) {
+          const ok = words.every((w) => o.dataset.f!.includes(w));
+          o.hidden = !ok; o.disabled = !ok;
+          if (ok) { any = true; n++; first ??= o; }
+        }
+        g.hidden = !any;
+      }
+      none.hidden = n > 0;
+      const cur = sel.selectedOptions[0];
+      if (first && (!cur || cur.hidden)) { sel.value = first.value; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+    });
+  }
+</script>
