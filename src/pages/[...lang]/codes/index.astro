@@ -155,7 +155,10 @@ const CHUNK = c.chunk ?? 256;
             all.forEach(function (h) { counts[h.vi] = (counts[h.vi] || 0) + 1; });
             var list = vf ? all.filter(function (h) { return listing[h.vi][0] === vf; }) : all;
             sortHits(list);
-            state = { my: my, list: list, counts: counts, total: all.length, cursor: 0, shown: [], yr: yr, vf: vf, q: s };
+            // the shared classifications answer first; the same characters in other code tables wait behind a button
+            var canon = vf ? list : list.filter(function (h) { return listing[h.vi][2] === "canonical"; });
+            var held = canon.length && canon.length < list.length ? list.length - canon.length : 0;
+            state = { my: my, list: held ? canon : list, full: list, held: held, counts: counts, total: all.length, cursor: 0, shown: [], yr: yr, vf: vf, q: s };
             if (!list.length) {
               out.innerHTML = '<p class="note">' + (all.length ? T("None of the matches is in that vocabulary.", "Nenhuma das correspondências está nesse vocabulário.") : T('Nothing in this edition matches "', 'Nada nesta edição corresponde a "') + esc(s) + T('". Codes are matched from their start, with or without dots; words are matched as the start of a word in a label.', '". Os códigos são comparados desde o início, com ou sem pontos; as palavras são comparadas com o começo de uma palavra do rótulo.')) + "</p>";
               if (all.length) facets();
@@ -185,6 +188,7 @@ const CHUNK = c.chunk ?? 256;
             var v = listing[vi], t = (v[3] ? v[3] + ": " : "") + v[1];
             return (v[2] === "column" ? esc(t) : '<a href="' + BASE + P + "/vocabularies/" + v[0] + '/">' + esc(t) + "</a>") + ' <span class="tag">' + esc(SCOPE[v[2]] || v[2]) + "</span>";
           }
+          function st0() { return state && state.q; }
           function rowHtml(h, r) {
             var v = listing[h.vi], dot = function (c) { return v[0] === "icd10" && /^[A-Z][0-9]{3}$/.test(c) ? c.slice(0, 3) + "." + c.slice(3) : c; };
             var code = r[0] === r[1] ? dot(r[0]) : dot(r[0]) + "–" + dot(r[1]);
@@ -192,7 +196,8 @@ const CHUNK = c.chunk ?? 256;
             if (v[6] && r[0] === r[1]) lab += ' <details class="code-hier" data-tree="' + esc(v[6]) + '" data-code="' + esc(r[0]) + '" data-v="' + esc(v[0]) + '"><summary class="tiny">' + T("hierarchy", "hierarquia") + "</summary></details>";
             var w = winText(r[3]);
             var carried = v[7] ? '<details class="code-cols" data-vi="' + h.vi + '"><summary class="small">' + v[7].toLocaleString(PT ? "pt-BR" : "en") + " " + (v[7] === 1 ? T("column", "coluna") : T("columns", "colunas")) + "</summary></details>" : '<span class="faint small" data-tip="' + T("No column in this edition is declared to carry this vocabulary", "Nenhuma coluna desta edição é declarada como portadora deste vocabulário") + '">' + T("none declared", "nenhuma declarada") + "</span>";
-            return '<tr><td class="code">' + esc(code) + "</td><td>" + lab + "</td><td>" + vocabCell(h.vi) + '</td><td class="small">' + (w ? esc(w) : '<span class="faint">' + T("all periods", "todos os períodos") + "</span>") + "</td><td>" + carried + "</td></tr>";
+            var how = [T("exact", "exato"), T("in range", "na faixa"), T("starts with", "começa com"), T("label", "rótulo")][h.cls];
+            return '<tr><td class="code" data-label="' + T("Code", "Código") + '">' + esc(code) + (st0() && how ? ' <span class="tag">' + how + "</span>" : "") + '</td><td data-label="' + T("Label", "Rótulo") + '">' + lab + "</td><td data-label=\"" + T("Vocabulary", "Vocabulário") + "\">" + vocabCell(h.vi) + '</td><td class="small" data-label="' + T("Valid", "Válido") + '">' + (w ? esc(w) : '<span class="faint">' + T("all periods", "todos os períodos") + "</span>") + '</td><td data-label="' + T("Carried by", "Carregado por") + '">' + carried + "</td></tr>";
           }
           async function more() {
             var st = state; if (!st) return;
@@ -213,18 +218,20 @@ const CHUNK = c.chunk ?? 256;
             if (!st.vf) h += facets(); else h += facets();
             if (st.yr) h += '<p class="tiny muted">' + T("Rows not valid in " + st.yr + " are left out; the counts above are before that filter.", "As linhas não válidas em " + st.yr + " ficam de fora; as contagens acima são anteriores a esse filtro.") + "</p>";
             if (!shown.length) h += '<p class="note">' + T("No matching row is valid in that year.", "Nenhuma linha correspondente é válida nesse ano.") + "</p>";
-            else h += '<div class="table-wrap"><table class="data code-table"><thead><tr><th>' + T("Code", "Código") + "</th><th>" + T("Label", "Rótulo") + "</th><th>" + T("Vocabulary", "Vocabulário") + "</th><th>" + T("Valid", "Válido") + "</th><th>" + T("Carried by", "Carregado por") + "</th></tr></thead><tbody>" + shown.map(function (x, i) {
+            else h += '<div class="table-wrap"><table class="data code-table stack-sm"><thead><tr><th>' + T("Code", "Código") + "</th><th>" + T("Label", "Rótulo") + "</th><th>" + T("Vocabulary", "Vocabulário") + "</th><th>" + T("Valid", "Válido") + "</th><th>" + T("Carried by", "Carregado por") + "</th></tr></thead><tbody>" + shown.map(function (x, i) {
               // the same characters in another vocabulary can mean something else: say so where the shared classifications end
               var cur = listing[x[0].vi][2] === "canonical", prev = i > 0 && listing[shown[i - 1][0].vi][2] === "canonical";
               var sep = !cur && prev ? '<tr class="grp-row"><td colspan="5">' + T("Below: the same characters in other code tables, where they may mean something else. Read the vocabulary before using a row.", "Abaixo: os mesmos caracteres em outras tabelas de códigos, onde podem significar outra coisa. Leia o vocabulário antes de usar uma linha.") + "</td></tr>" : "";
               return sep + rowHtml(x[0], x[1]); }).join("") + "</tbody></table></div>";
             if (st.shown.length > shown.length || st.cursor < st.list.length) h += '<p><button type="button" class="btn" id="code-more">' + T("Show more", "Mostrar mais") + "</button></p>";
+            else if (st.held) h += '<p class="small muted" style="margin-top:0.6rem"><button type="button" class="btn" id="code-others">' + T("Show " + st.held + " matches in other code tables", "Mostrar " + st.held + " correspondências em outras tabelas de códigos") + "</button> " + T("The same characters can mean something else there.", "Os mesmos caracteres podem significar outra coisa lá.") + "</p>";
             out.innerHTML = h;
           }
           out.addEventListener("click", function (e) {
             var b = e.target.closest && e.target.closest("button[data-v]");
             if (b) { vs.value = b.getAttribute("data-v"); if (vs.value !== b.getAttribute("data-v")) { var v0 = listing.find(function (v) { return v[0] === b.getAttribute("data-v"); }); if (v0) { vs.insertAdjacentHTML("beforeend", '<option value="' + esc(v0[0]) + '">' + esc(v0[1]) + "</option>"); vs.value = v0[0]; } } run(); return; }
             if (e.target.id === "code-more" && state) { state.page += PAGE; render(); }
+            if (e.target.id === "code-others" && state) { state.list = state.full; state.held = 0; state.page += PAGE; render(); }
           });
           out.addEventListener("toggle", async function (e) {
             var d = e.target; if (!d.open || d.dataset.done) return; d.dataset.done = "1";

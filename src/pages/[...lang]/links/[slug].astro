@@ -60,6 +60,8 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
   )}
 
   <div class="section-head"><h2>{tr("Runs", "Execuções")}</h2><span class="aside">{tr("each row is one stored run: a period and place, under the codes it was restricted to", "cada linha é uma execução guardada: um período e um lugar, sob os códigos a que foi restrita")}</span></div>
+  {stale && (() => { const best = [...runs].sort((x: any, y: any) => rank(y.verdict) - rank(x.verdict) || (y.pairs ?? 0) - (x.pairs ?? 0))[0];
+    return best && <p class="small" style="margin:0 0 0.4rem"><b>{tr("No run is on current inputs.", "Nenhuma execução está sobre as entradas atuais.")}</b> {tr("The best historical run:", "A melhor execução histórica:")} <Verdict v={best.verdict} /> <span class="mono">{best.geography ?? ""} {best.period ?? ""}</span>, {fmt(best.pairs)} {tr("pairs compared", "pares comparados")}.</p>; })()}
   {stale && <p class="note">{tr("These runs were made under earlier inputs or an earlier version of this linkage, and are recomputed before use. Read the verdicts as the record of what was found, not as today's result.", "Estas execuções foram feitas com entradas anteriores ou com uma versão anterior desta vinculação, e são recalculadas antes do uso. Leia os vereditos como o registro do que foi encontrado, não como o resultado de hoje.")}</p>}
   {runs.length === 0 ? <p class="muted small">{tr("No run is stored for this linkage.", "Nenhuma execução está guardada para esta vinculação.")}</p> : (
     <>
@@ -73,7 +75,7 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
         <button type="button" class="btn" data-csv="rn-table" data-name={l.name + "-runs"}>{tr("Export CSV", "Exportar CSV")}</button>
       </form>
       <div class="table-wrap">
-        <table class="data" id="rn-table">
+        <table class="data stack-sm" id="rn-table">
           <thead><tr>
             <th data-sort>{tr("Method", "Método")}</th>
             <th data-sort>{tr("Period (as held)", "Período (como guardado)")}</th>
@@ -87,19 +89,19 @@ const n = (x: number | null | undefined) => (x == null ? "" : String(x));
             <th class="num" data-sort="num">{tr("Linked share", "Parcela vinculada")}</th>
             <th data-sort>{tr("Current", "Atual")}</th>
           </tr></thead>
-          <tbody>{runs.map((r: any) => (
+          <tbody>{[...runs].sort((a: any, b: any) => (b.current ? 1 : 0) - (a.current ? 1 : 0) || rank(b.verdict) - rank(a.verdict) || (b.pairs ?? 0) - (a.pairs ?? 0)).map((r: any) => (
             <tr data-v={r.verdict ?? ""} data-g={r.geography ?? ""} data-cur={r.current ? "1" : "0"} data-f={`${r.period ?? ""} ${r.geography ?? ""} ${codesOf(r).join(" ")} ${r.method ?? ""}`.toLowerCase()}>
-              <td class="small">{r.method}</td>
-              <td class="mono small nowrap">{r.period ?? "—"}</td>
-              <td class="mono small nowrap">{r.geography ?? "—"}</td>
-              <td data-csv={codesOf(r).join(" ")} class="small">{codesOf(r).length ? <span class="mono">{codesOf(r).join(", ")}</span> : <span class="faint">{tr("none", "nenhum")}</span>}{otherParams(r) && <div class="tiny muted">{otherParams(r)}</div>}</td>
-              <td data-v={rank(r.verdict)} data-csv={r.verdict ?? ""}><Verdict v={r.verdict} /></td>
-              <td class="small desc" style="min-width:11rem" data-csv={(r.verdict_reasons ?? []).join("; ")}>{(r.verdict_reasons ?? []).length ? <span {...en()}>{r.verdict_reasons.join("; ")}</span> : <span class="faint">—</span>}</td>
-              <td class="num" data-v={n(r.chance_upper95_percent)} data-csv={n(r.chance_upper95_percent)}>{pct(r.chance_upper95_percent)}</td>
-              <td class="num" data-v={n(r.held_out_percent)} data-csv={n(r.held_out_percent)}>{pct(r.held_out_percent)}</td>
-              <td class="num" data-v={n(r.pairs)} data-csv={n(r.pairs)}>{fmt(r.pairs)}</td>
-              <td class="num" data-v={n(r.linked_share)} data-csv={n(r.linked_share == null ? null : Math.round(r.linked_share * 1000) / 10)}>{r.linked_share == null ? "—" : `${Math.round(r.linked_share * 1000) / 10}%`}</td>
-              <td class="small" data-csv={r.current ? "yes" : "no"}>{r.current ? tr("yes", "sim") : tr("no", "não")}</td>
+              <td data-label={tr("Method", "Método")} class="small">{r.method}</td>
+              <td data-label={tr("Period (as held)", "Período (como registrado)")} class="mono small nowrap">{r.period ?? "—"}</td>
+              <td data-label={tr("Geography", "Geografia")} class="mono small nowrap">{r.geography ?? "—"}</td>
+              <td data-label={tr("Restricted to codes", "Restrita aos códigos")} data-csv={codesOf(r).join(" ")} class="small">{codesOf(r).length ? <span class="mono">{codesOf(r).join(", ")}</span> : <span class="faint">{tr("none", "nenhum")}</span>}{otherParams(r) && <div class="tiny muted">{otherParams(r)}</div>}</td>
+              <td data-label={tr("Verdict", "Veredito")} data-v={rank(r.verdict)} data-csv={r.verdict ?? ""}><Verdict v={r.verdict} /></td>
+              <td data-label={tr("Why", "Por quê")} class="small desc" style="min-width:11rem" data-csv={(r.verdict_reasons ?? []).join("; ")}>{(r.verdict_reasons ?? []).length ? <span {...en()}>{r.verdict_reasons.join("; ")}</span> : <span class="faint">—</span>}</td>
+              <td data-label={tr("Chance (upper 95%)", "Acaso (limite 95%)")} class="num" data-v={n(r.chance_upper95_percent)} data-csv={n(r.chance_upper95_percent)}>{pct(r.chance_upper95_percent)}</td>
+              <td data-label={tr("Held-out agreement", "Concordância reservada")} class="num" data-v={n(r.held_out_percent)} data-csv={n(r.held_out_percent)}>{pct(r.held_out_percent)}</td>
+              <td data-label={tr("Pairs compared", "Pares comparados")} class="num" data-v={n(r.pairs)} data-csv={n(r.pairs)}>{fmt(r.pairs)}</td>
+              <td data-label={tr("Linked share", "Parcela vinculada")} class="num" data-v={n(r.linked_share)} data-csv={n(r.linked_share == null ? null : Math.round(r.linked_share * 1000) / 10)}>{r.linked_share == null ? "—" : `${Math.round(r.linked_share * 1000) / 10}%`}</td>
+              <td data-label={tr("Current", "Atual")} class="small" data-csv={r.current ? "yes" : "no"}>{r.current ? tr("yes", "sim") : tr("no", "não")}</td>
             </tr>
           ))}</tbody>
         </table>

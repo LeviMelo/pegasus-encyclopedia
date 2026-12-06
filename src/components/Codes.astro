@@ -18,10 +18,10 @@ const empty = listed.length + named.length + curatedMissing.length + others.leng
 ---
 {empty ? <span class="faint">—</span> : (
   <div class="codes-cell">
-    {named.map((v) => (
-      v.scope === "column" ? <span>{v.label} <span class="faint">({tr("list not in this edition", "lista não está nesta edição")})</span></span>
-      : <span><a href={h(`/vocabularies/${v.slug}/`)}>{v.label}</a>{v.scope === "canonical" && v.label !== v.vocabulary && <span class="mono faint"> {v.vocabulary}</span>}</span>
-    ))}
+    {named.slice(0, named.length > 3 ? 2 : 3).map((v) => (v.scope === "column" ? <span>{v.label} <span class="faint">({tr("list not in this edition", "lista não está nesta edição")})</span></span>
+  : <span><a href={h(`/vocabularies/${v.slug}/`)}>{v.label}</a>{v.scope === "canonical" && v.label !== v.vocabulary && <span class="mono faint"> {v.vocabulary}</span>}</span>))}
+    {named.length > 3 && <details><summary>{tr(`+ ${named.length - 2} more`, `+ ${named.length - 2} outros`)}</summary><div class="codes-cell">{named.slice(2).map((v) => (v.scope === "column" ? <span>{v.label} <span class="faint">({tr("list not in this edition", "lista não está nesta edição")})</span></span>
+  : <span><a href={h(`/vocabularies/${v.slug}/`)}>{v.label}</a>{v.scope === "canonical" && v.label !== v.vocabulary && <span class="mono faint"> {v.vocabulary}</span>}</span>))}</div></details>}
     {listed.map((id) => (
       <details>
         <summary>{codes[id].length} {codes[id].length > 1 ? tr("codes", "códigos") : tr("code", "código")}</summary>

@@ -88,7 +88,7 @@
   --conn-record: #43b8a8;
   --conn-record-soft: #173a37;
   --conn-aggregate: #d6a64e;
-  --conn-aggregate-soft: #3a3020;
+  --conn-aggregate-soft: #5a4512;
   --personal: #ef7b72;
   --good: #5cc283;
   --caution: #e0a644;
@@ -387,7 +387,7 @@ table.matrix thead th.sys { height: 1.65rem; box-sizing: border-box; }
 
 /* the data dictionary: fixed widths, so a long meaning wraps inside its column and never pushes the years off-screen */
 table.cols-table { table-layout: fixed; width: 100%; }
-table.cols-table td { overflow-wrap: anywhere; }
+table.cols-table td { overflow-wrap: break-word; }
 @media (max-width: 900px) { table.cols-table { min-width: 860px; } }
 @media (max-width: 900px) {
   .table-wrap { overflow-x: auto; }
@@ -399,3 +399,19 @@ table.matrix td.c.link b.n, table.matrix td.c.agg b.n { background: var(--surfac
 .matrix-legend i.none { background: var(--surface); outline: 1px solid var(--rule-strong); outline-offset: -1px; }
 .matrix-legend i.self { background: var(--sunk); outline: 1px solid var(--rule); outline-offset: -1px; }
 table.data tr.grp-row td { background: var(--sunk); color: var(--ink-2); font-size: 0.8rem; padding: 0.35rem 0.6rem; }
+.codes-cell { display: flex; flex-direction: column; gap: 0.1rem; align-items: flex-start; }
+table.cols-table td.codes { white-space: normal; }
+table.cols-table .ev { white-space: normal; align-items: flex-start; }
+table.cols-table .ev i { margin-top: 0.2rem; }
+/* on a phone, a wide results table becomes a stack of labelled rows */
+@media (max-width: 600px) {
+  table.stack-sm thead { display: none; }
+  table.stack-sm, table.stack-sm tbody, table.stack-sm tr, table.stack-sm td { display: block; width: auto; }
+  table.stack-sm { min-width: 0 !important; }
+  table.stack-sm tr { border-bottom: 1px solid var(--rule-strong); padding: 0.35rem 0; }
+  table.stack-sm td { border: 0; padding: 0.12rem 0.6rem; text-align: left !important; white-space: normal; }
+  table.stack-sm td[data-label] { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.5rem; }
+  table.stack-sm td[data-label]::before { content: attr(data-label); color: var(--ink-3); font-size: 0.78rem; font-family: var(--sans); }
+}
+:root[data-theme="dark"] .btn.primary { background: #2f63b8; border-color: #2f63b8; color: #fff; }
+.sysmatrix .matrix-wrap { width: fit-content; max-width: 100%; }

@@ -36,8 +36,11 @@ const rows = [...props.entries()].sort((a, b) => (b[1].names ? 1 : 0) - (a[1].na
 // columns: datasets grouped by system, systems with the most datasets first
 const bySys = new Map<string, any[]>();
 for (const d of ds) { const sy = sysOf.get(d.dataset) ?? "?"; (bySys.get(sy) ?? bySys.set(sy, []).get(sy)!).push(d); }
-const sysOrder = [...bySys.keys()].sort((a, b) => bySys.get(b)!.length - bySys.get(a)!.length || a.localeCompare(b));
-const cols = sysOrder.flatMap((sy) => bySys.get(sy)!.sort((a, b) => a.dataset.localeCompare(b.dataset)));
+// datasets that record the most about the subject first, and their systems first: the grid opens on what matters
+const filled = (d: any) => [...props.values()].filter((p) => p.cells.has(d.dataset)).length;
+const sysFill = (sy: string) => bySys.get(sy)!.reduce((t, d) => t + filled(d), 0);
+const sysOrder = [...bySys.keys()].sort((a, b) => sysFill(b) - sysFill(a) || a.localeCompare(b));
+const cols = sysOrder.flatMap((sy) => bySys.get(sy)!.sort((a, b) => filled(b) - filled(a) || a.dataset.localeCompare(b.dataset)));
 const best = (d: string, cs: any[]) => cs.map((c) => srcOf.get(`${d}|${c.column_name}`) ?? "undocumented").sort((a, b) => rank(a) - rank(b))[0];
 const yrs = (cs: any[]) => { const y = cs.flatMap((c) => [c.first_year, c.last_year]).filter(Boolean); return y.length ? `${Math.min(...y)}–${Math.max(...y)}` : tr("years not stated", "anos não declarados"); };
 ---
@@ -64,6 +67,7 @@ const yrs = (cs: any[]) => { const y = cs.flatMap((c) => [c.first_year, c.last_y
     <select id="sg-s" aria-label={tr("System", "Sistema")}><option value="">{tr("Every system", "Todos os sistemas")}</option>{sysOrder.map((sy) => <option value={sy}>{sy} ({bySys.get(sy)!.length})</option>)}</select>
     <span class="legend" style="margin:0">{LADDER.map((r) => <span><span class={`sw ${r.key === "undocumented" ? "sw-undoc" : ""}`} style={r.key === "undocumented" ? "" : `background:var(--ev-${r.key})`}></span>{rungText(r.key, pt).label}</span>)}</span>
   </div>
+  {cols.length > 24 && <p class="tiny muted" style="margin:0 0 0.3rem">{tr(`${cols.length} datasets: the grid scrolls sideways; the system filter above narrows it.`, `${cols.length} bases: a grade rola para o lado; o filtro de sistema acima a estreita.`)}</p>}
   <div class="matrix-wrap">
     <table class="matrix" id="sg">
       <thead>

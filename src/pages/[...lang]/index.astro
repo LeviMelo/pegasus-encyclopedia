@@ -21,7 +21,7 @@ const tag = ed.edition?.edition;
 <Base title={tr("Pegasus Encyclopedia", "Enciclopédia Pegasus")} description={tr("What each Brazilian public health dataset observes, what every column means and where that meaning comes from, and how the datasets connect.", "O que cada base pública de saúde do Brasil observa, o que cada coluna significa e de onde vem esse significado, e como as bases se conectam.")}>
   <div class="launch">
     <section>
-      <h1 style="font-size:1.3rem;margin-bottom:0.5rem">{tr("Brazilian public health data: what each dataset observes, what every column means, how they connect", "Dados públicos de saúde do Brasil: o que cada base observa, o que cada coluna significa, como se conectam")}</h1>
+      <h1 style="font-size:1.3rem;margin:0.6rem 0 0.6rem">{tr("Brazilian public health data: what each dataset observes, what every column means, how they connect", "Dados públicos de saúde do Brasil: o que cada base observa, o que cada coluna significa, como se conectam")}</h1>
       <Omni size="big" />
       <p class="omni-eg">{tr("For example", "Por exemplo")}:
         <a href={h("/codes/?q=I21.0")}>I21.0</a> <a href={h("/codes/?q=0303010037")}>0303010037</a> <a href={h("/variables/diag_princ/")}>DIAG_PRINC</a>
@@ -67,7 +67,7 @@ const tag = ed.edition?.edition;
         <div class="section-head" style="margin-top:0.4rem"><h2>{tr("How the systems connect", "Como os sistemas se conectam")}</h2>
           <span class="aside">{tr("Record-level (teal): follow one admission, death or facility across datasets. Aggregate only (amber): compare counts.", "Nível de registro (verde-azulado): seguir uma internação, um óbito ou um estabelecimento entre bases. Só agregados (âmbar): comparar contagens.")}</span>
           <span class="tools"><a class="btn" href={h("/connect/")}>{tr("Join matrix by identifier", "Matriz por identificador")}</a></span></div>
-        <SystemMatrix compact />
+        <SystemMatrix />
       </section>
     )}
 

@@ -39,6 +39,7 @@ const tipOf = (r: any, code: string, cells: any[]) => `${r.label} · ${code}: ${
       <span class="faint">·t = {tr("join as of the record's date", "unir pela data do registro")}</span>
     </span>
   </div>
+  <p class="tiny muted" style="margin:0 0 0.3rem">{tr(`${used.size} datasets in ${sysOrder.length} systems: the grid scrolls sideways. "Collapse to systems" fits it on one screen.`, `${used.size} bases em ${sysOrder.length} sistemas: a grade rola para o lado. "Agrupar por sistema" a cabe numa tela.`)}</p>
   <div class="matrix-wrap">
     <table class="matrix" id="jm">
       <thead>
@@ -81,7 +82,8 @@ const tipOf = (r: any, code: string, cells: any[]) => `${r.label} · ${code}: ${
   const btn = document.getElementById("jm-toggle") as HTMLButtonElement;
   const PT = document.documentElement.lang === "pt-BR";
   const expanded = new Set<string>();
-  let collapsed = false;
+  // a phone starts with the systems, which fit its width
+  let collapsed = matchMedia("(max-width: 600px)").matches;
   function apply() {
     for (const el of t.querySelectorAll<HTMLElement>("[data-level]")) {
       const s = el.dataset.sys!, showDs = !collapsed || expanded.has(s);
@@ -98,6 +100,7 @@ const tipOf = (r: any, code: string, cells: any[]) => `${r.label} · ${code}: ${
     expanded.has(s) ? expanded.delete(s) : expanded.add(s);
     apply();
   });
+  if (collapsed) apply();
   if (location.hash) document.querySelector(location.hash)?.classList.add("hl");
 </script>
 <style>
