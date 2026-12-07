@@ -1,18 +1,18 @@
 {
-  "edition": "edition-2026-12-06.3",
+  "edition": "edition-2026-12-06.4",
   "date": "2026-12-06",
-  "published_at": "2026-12-06T15:03:53+00:00",
-  "content_sha256": "3eef966a0649c1c431b90852ce3576a6b8c8e97801dd62ce44734bb8c45191a0",
-  "previous": "edition-2026-12-06.2",
+  "published_at": "2026-12-07T00:57:02+00:00",
+  "content_sha256": "14c45e35e1775058ac031288b632d6fcf68ae8da29a42a67bd3a43dfecc895db",
+  "previous": "edition-2026-12-06.3",
   "pegasus_data": {
     "repository": "https://github.com/LeviMelo/pegasus_data",
-    "commit": "7ca9b410f14cc68b252b857871141f346359deab",
-    "uncommitted_changes": true
+    "commit": "01dceae3306f3480f7a6f96608270bc69097b285",
+    "uncommitted_changes": false
   },
   "map": {
-    "generated_at": "2026-12-06T15:03:17+00:00",
-    "crawl_last_seen": "2026-12-06T07:00:25+00:00",
-    "fingerprint": "72bd95b5c483f2ccd1a58bffc2e69e8b",
+    "generated_at": "2026-12-07T00:56:35+00:00",
+    "crawl_last_seen": "2026-12-06T17:19:22+00:00",
+    "fingerprint": "70c75ca63305c6d457a1f9b3fff6b5d3",
     "options": {
       "systems": "all",
       "codes": "internal",
@@ -45,11 +45,11 @@
       "codes_excluded_count": 96
     },
     "schema_version": "55e8a351bcae",
-    "sha256": "505b687e612c2b9e55de8848661e1b07fd7c59ff88447fd6712adfb4211e0f27",
-    "content_sha256": "ad48c50cccb838971924e7f1a8bbf6142e3e4e1ae73890c03e9c7d0e7b24dcec",
-    "bytes": 40529920,
+    "sha256": "9cd8c51301b3280b791ef54244bb0b9a1e082d03b7efecbc665eb8de6ccbd8a8",
+    "content_sha256": "bb5748ccb805c62c5cee36d911294fea0d3412a49462508eb9f6579d58dd1c89",
+    "bytes": 41144320,
     "asset": "map.sqlite.gz",
-    "asset_bytes": 7653632,
+    "asset_bytes": 7747188,
     "tables": {
       "aggregates": 60,
       "aliases": 23,
@@ -57,7 +57,7 @@
       "codelist_vintages": 990,
       "codelists": 163,
       "codes": 22780,
-      "coverage": 24049,
+      "coverage": 26754,
       "crosswalks": 1,
       "dataset_names": 193,
       "dataset_variables": 12399,
@@ -77,7 +77,7 @@
       "link_verdict_bands": 2,
       "links": 21,
       "meta": 7,
-      "open_questions": 790,
+      "open_questions": 791,
       "operations": 239,
       "product_members": 7,
       "products": 53,
